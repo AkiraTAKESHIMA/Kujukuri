@@ -1,8 +1,9 @@
 module c3_jflw_io
   use c2_jflw_io, only: &
-    jflw_tilename => tilename, &
-    jflw_strId    => strId, &
-    jflw_intId    => intId, &
+    jflw_tilename       => tilename      , &
+    jflw_get_tile_index => get_tile_index, &
+    jflw_strId          => strId, &
+    jflw_intId          => intId, &
 !
     jflw_read_basin_domain_from_all  => read_basin_domain_from_all, &
     jflw_read_basin_domain_from_each => read_basin_domain_from_each, &
