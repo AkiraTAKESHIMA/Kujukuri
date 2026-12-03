@@ -1219,17 +1219,17 @@ recursive subroutine errend(ec, msg, mod, prc, stp, opt)
 
   do i = n_err, 1, -1
     call echo_lines(STDERR, errType(err(i)%code)//' in '//strprc(err(i)%mod, err(i)%prc, err(i)%stp), 0, .true.)
-    call echo_lines(STDERR, err(i)%msg, 2, .true.)
+    call echo_lines(STDERR, err(i)%msg, 0, .true.)
+  enddo
+
+  write(STDERR, "(a)") '------ PROCESSES ------'
+  do i = depth, 1, -1
+    call echo_lines(STDERR, strprc(set%mod(i), set%prc(i), set%stp(i)), 0, .true.)
   enddo
 
   if( echoBar )then
     call echo_lines(STDERR, '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!', 0, .true.)
   endif
-
-!  write(STDOUT, "(a)") '------ PROCESSES ------'
-!  do i = 1, depth
-!    call echo_lines(STDERR, strprc(set%mod(i), set%prc(i), set%stp(i)), 0, .true.)
-!  enddo
   !-------------------------------------------------------------
   ! Clear stored error messages
   !-------------------------------------------------------------
