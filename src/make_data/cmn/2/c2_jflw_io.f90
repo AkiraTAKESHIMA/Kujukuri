@@ -20,6 +20,7 @@ module c2_jflw_io
   ! Public procedures
   !-------------------------------------------------------------
   public :: tilename
+  public :: get_tile_index
   public :: intId
   public :: strId
 
@@ -44,6 +45,7 @@ module c2_jflw_io
     module procedure read_map_from_tile__int1
     module procedure read_map_from_tile__int4
     module procedure read_map_from_tile__real
+    module procedure read_map_from_tile__dble
   end interface
 
   interface read_basin_map_from_tile
@@ -77,6 +79,22 @@ character(7) function tilename(tx, ty)
   tilename = 'n'//str(int(REGION_NORTH-1)-ty+1,-2)//&
              'e'//str(int(REGION_WEST)+tx-1,-3)
 end function tilename
+!===============================================================
+!
+!===============================================================
+subroutine get_tile_index(tilename, tx, ty)
+  implicit none
+  character(*), intent(in) :: tilename
+  integer, intent(out) :: tx, ty
+
+  integer :: south, west
+
+  read(tilename(2:3),*) south
+  read(tilename(5:7),*) west
+
+  ty = nint(((REGION_NORTH-TILESIZE_LAT) - south) / TILESIZE_LAT) + 1
+  tx = nint((west - REGION_WEST) / TILESIZE_LON) + 1
+end subroutine get_tile_index
 !===============================================================
 !
 !===============================================================
@@ -362,8 +380,9 @@ end subroutine read_map_from_tile__int1
 !
 !===============================================================
 subroutine read_map_from_tile__int4(&
-    resl, var, dtype, miss, gxs, gys, &
-    dat)
+  resl, var, dtype, miss, gxs, gys, &
+  dat &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__int4'
   character(*), intent(in)  :: resl
@@ -422,8 +441,9 @@ end subroutine read_map_from_tile__int4
 !
 !===============================================================
 subroutine read_map_from_tile__real(&
-    resl, var, dtype, miss, gxs, gys, &
-    dat)
+  resl, var, dtype, miss, gxs, gys, &
+  dat &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__real'
   character(*), intent(in)  :: resl
@@ -481,8 +501,70 @@ end subroutine read_map_from_tile__real
 !===============================================================
 !
 !===============================================================
+subroutine read_map_from_tile__dble(&
+  resl, var, dtype, miss, gxs, gys, &
+  dat &
+)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__dble'
+  character(*), intent(in)  :: resl
+  character(*), intent(in)  :: var
+  character(*), intent(in)  :: dtype
+  real(8)     , intent(in)  :: miss
+  integer     , intent(in)  :: gxs, gys
+  real(8)     , intent(out) :: dat(gxs:,gys:)
+
+  integer :: gxe, gye
+  integer :: txs, txe, tys, tye
+  integer :: xs, xe, ys, ye
+  integer :: itx, ity
+  integer :: xs_this, xe_this, ys_this, ye_this
+  integer :: gxs_this, gxe_this, gys_this, gye_this
+  character(CLEN_PATH) :: f
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  gxe = gxs + size(dat,1) - 1
+  gye = gys + size(dat,2) - 1
+
+  call gxy_to_xy(gxs, gys, txs, xs, tys, ys)
+  call gxy_to_xy(gxe, gye, txe, xe, tye, ye)
+
+  dat(:,:) = miss
+  do ity = tys, tye
+    ys_this = 1
+    ye_this = MY
+    if( ity == tys ) ys_this = ys
+    if( ity == tye ) ye_this = ye
+    gys_this = gy_of_y(ity, ys_this)
+    gye_this = gy_of_y(ity, ye_this)
+    do itx = txs, txe
+      xs_this = 1
+      xe_this = MX
+      if( itx == txs ) xs_this = xs
+      if( itx == txe ) xe_this = xe
+      gxs_this = gx_of_x(itx, xs_this)
+      gxe_this = gx_of_x(itx, xe_this)
+
+      f = get_f_map_tile(resl, var, itx, ity)
+      if( access(f, ' ') /= 0 ) cycle
+
+      call traperr( rbin(&
+             dat(gxs_this:gxe_this,gys_this:gye_this), f, &
+             dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8)) )
+    enddo  ! itx/
+  enddo  ! ity/
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine read_map_from_tile__dble
+!===============================================================
+!
+!===============================================================
 subroutine read_basin_map_from_tile__int1(&
-    resl, id, var, dat, dtype, gxs, gys, miss, bsn)
+  resl, id, var, dat, dtype, gxs, gys, miss, bsn &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__int1'
   character(*), intent(in)  :: resl
@@ -548,7 +630,8 @@ end subroutine read_basin_map_from_tile__int1
 !
 !===============================================================
 subroutine read_basin_map_from_tile__int4(&
-    resl, id, var, dat, dtype, gxs, gys, miss, bsn)
+  resl, id, var, dat, dtype, gxs, gys, miss, bsn &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__int4'
   character(*), intent(in)  :: resl
@@ -614,7 +697,8 @@ end subroutine read_basin_map_from_tile__int4
 !
 !===============================================================
 subroutine read_basin_map_from_tile__real(&
-    resl, id, var, dat, dtype, gxs, gys, miss, bsn)
+  resl, id, var, dat, dtype, gxs, gys, miss, bsn &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__real'
   character(*), intent(in)  :: resl
@@ -680,7 +764,8 @@ end subroutine read_basin_map_from_tile__real
 !
 !===============================================================
 subroutine read_basin_map_from_tile__dble(&
-    resl, id, var, dat, dtype, gxs, gys, miss, bsn)
+  resl, id, var, dat, dtype, gxs, gys, miss, bsn &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__dble'
   character(*), intent(in)  :: resl
@@ -754,14 +839,25 @@ end subroutine read_basin_map_from_tile__dble
 !
 !===============================================================
 character(CLEN_PATH) function get_f_map_tile(&
-    resl, var, tx, ty) result(f)
+  resl, var, tx, ty, opt_var &
+) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_map_tile'
   character(*), intent(in) :: resl
   character(*), intent(in) :: var
   integer     , intent(in), optional :: tx, ty
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
 
   call logbgn(PRCNAM, MODNAM, '-p')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+  !-------------------------------------------------------------
+  !
   !-------------------------------------------------------------
   selectcase( var )
 
@@ -770,10 +866,10 @@ character(CLEN_PATH) function get_f_map_tile(&
         'upg', &
         'upa', &
         'wth' )
-    if( resl == RESOLUTION_1SEC )then
+    if( resl == RESOLUTION_1SEC .and. opt_var_ == '' )then
       f = joined(DIR_ORG, trim(var)//'/'//tilename(tx,ty)//'_'//trim(var)//'.bin')
     else
-      f = joined(DIR_TILED, trim(resl)//'/'//trim(var)//'/'//tilename(tx,ty)//'.bin')
+      f = joined(DIR_TILED, trim(resl)//'/'//trim(var)//trim(opt_var_)//'/'//tilename(tx,ty)//'.bin')
     endif
   
   case( 'bsn_parts'     , &
@@ -797,7 +893,8 @@ end function get_f_map_tile
 !
 !===============================================================
 character(CLEN_PATH) function get_f_lst_tile(&
-    resl, var, tx, ty) result(f)
+  resl, var, tx, ty &
+) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_tile'
   character(*), intent(in) :: resl
@@ -858,7 +955,8 @@ end function get_f_map_basin
 !
 !===============================================================
 character(CLEN_PATH) function get_f_dat_basin(&
-    resl, var, id) result(f)
+  resl, var, id &
+) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_dat_basin'
   character(*), intent(in) :: resl
@@ -889,7 +987,8 @@ end function get_f_dat_basin
 !
 !===============================================================
 character(CLEN_PATH) function get_dir_bsnara_tile(&
-    tx,ty) result(res)
+  tx, ty &
+) result(res)
   implicit none
   integer, intent(in) :: tx, ty
 
@@ -898,7 +997,9 @@ end function get_dir_bsnara_tile
 !===============================================================
 !
 !===============================================================
-character(CLEN_PATH) function get_f_lst_all(resl, var) result(res)
+character(CLEN_PATH) function get_f_lst_all(&
+  resl, var &
+) result(res)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_all'
   character(*), intent(in) :: resl
@@ -920,7 +1021,9 @@ end function get_f_lst_all
 !===============================================================
 !
 !===============================================================
-character(CLEN_PATH) function get_dir_rt(resl_src, resl_tgt) result(res)
+character(CLEN_PATH) function get_dir_rt(&
+  resl_src, resl_tgt &
+) result(res)
   implicit none
   character(*), intent(in) :: resl_src, resl_tgt
 

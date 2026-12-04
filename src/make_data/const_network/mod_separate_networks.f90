@@ -8,11 +8,12 @@ module mod_separate_networks
   use lib_io
   use c1_const
   use c1_util, only: &
-        slonlat, &
-        sBBox
+    dist_earth, &
+    slonlat   , &
+    sBBox
   use c2_strnk_type
   use c2_nlni_const, only: &
-        DGT_WSCODE
+    DGT_WSCODE
   implicit none
   private
   !-------------------------------------------------------------
@@ -26,8 +27,6 @@ module mod_separate_networks
   character(CLEN_PROC), parameter :: MODNAM = 'mod_separate_networks'
 
   type, extends(cmn_nwknode_) :: nwknode_
-    integer :: iCh_down
-    integer :: iNode_down
   end type
 
   type, extends(cmn_node_) :: node_
@@ -99,14 +98,9 @@ subroutine separateNetworks(tmpid_in)
   use c2_strnk_io, only: &
     get_f_lst_tmp_networks           , &
     get_f_lst_tmp_networks_separation, &
-    get_f_tmp_network_separation     , &
-    get_f_tmp_network_channel        , &
-    get_f_network_channel            , &
-    write_network
+    get_f_tmp_network_separation     
   use c3_jflw_const, only: &
     jflw_set_resolution
-  use mod_util, only: &
-    comma_json
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'separateNetworks'
   character(*), intent(in) :: tmpid_in
@@ -396,7 +390,6 @@ subroutine separate_network(id)
 
     allocate(ch%lon(ch%n))
     allocate(ch%lat(ch%n))
-
     read(un) ch%lon
     read(un) ch%lat
 
@@ -412,7 +405,7 @@ subroutine separate_network(id)
       node => ch%node(jNode)
       read(un) node%typ, node%elv
     enddo
-  enddo  ! jCh/
+  enddo  ! jCh
 
   close(un)
 
@@ -488,27 +481,6 @@ subroutine separate_network(id)
   call make_list_nwknode(nwk)
 
   dgt_nNode = dgt(nwk%nNode)
-
-  do iNode = 1, nwk%nNode
-    nwknode => nwk%node(iNode)
-
-    do iiCh = 1, nwknode%nCh
-      node => nwk%channel(nwknode%jCh(iiCh))%node(nwknode%jNode(iiCh))
-      node%iNode = iNode
-    enddo
-
-    nwknode%elv = node%elv
-  enddo  ! iNode/
-
-  do iNode = 1, nwk%nNode
-    nwknode => nwk%node(iNode)
-    allocate(nwknode%iNode(nwknode%nCh))
-    do iiCh = 1, nwknode%nCh
-      jCh = nwknode%jCh(iiCh)
-      jNode = nwknode%jNode(iiCh)
-      nwknode%iNode(iiCh) = nwk%channel(jCh)%node(3-jNode)%iNode
-    enddo  ! iCh/
-  enddo  ! iNode/
 
   call logext()
   !-------------------------------------------------------------
@@ -1342,6 +1314,8 @@ subroutine makeSeparatedNetworkData(id)
   use c2_strnk_io, only: &
     get_f_lst_tmp_networks_separation, &
     get_f_lst_networks_channel
+  use c2_jflw_const, only: &
+    set_resolution
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'makeSeparatedNetworkData'
   character(*), intent(in) :: id
@@ -1358,7 +1332,13 @@ subroutine makeSeparatedNetworkData(id)
   integer :: dgt_nCh
   character :: c_
 
+  integer :: info
+
   call logbgn(PRCNAM, MODNAM)
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  call set_resolution(RESOLUTION_1SEC)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
@@ -1379,7 +1359,7 @@ subroutine makeSeparatedNetworkData(id)
     call traperr( mkdir(dirname(f)) )
     open(newunit=un_lst, file=f, status='replace')
     write(un_lst,"(a)") 'n '//str(nNwk)
-    write(un_lst,"(a)") 'i id nCh leng'
+    write(un_lst,"(a)") 'i id info nCh leng_sum'
   endif
 
   rewind(un)
@@ -1390,18 +1370,33 @@ subroutine makeSeparatedNetworkData(id)
     read(un,*) c_, id_, tmpid, jNwk
     if( id /= '' .and. id_ /= id ) cycle
 
-    call make_separated_network_data(id_, tmpid, jNwk, nCh, leng)
+    call make_separated_network_data(&
+      id_, tmpid, jNwk, nCh, leng, info &
+    )
 
     if( id == '' )then
       write(un_lst,"(a)") &
-        str(iNwk,dgt(nNwk))//' '//str(id_)//' '//str(nCh,dgt_nCh)//' '//&
-        str(leng)
+        str(iNwk,dgt(nNwk))//' '//str(id_)//' '//str(info)//' '//&
+        str(nCh,dgt_nCh)//' '//str(leng)
     endif
   enddo  ! iNwk
 
   close(un)
 
   if( id == '' )then
+    ! Report
+    rewind(un_lst)
+
+    read(un_lst,*)
+    read(un_lst,*)
+    do iNwk = 1, nNwk
+      read(un_lst,*) c_, id_, info, nCh, leng
+      if( info /= 0 )then
+        call logmsg('Network#'//str(iNwk,dgt(nNwk))//' ('//str(id_)//'): failure.'//&
+          ' channels: '//str(nCh))
+      endif
+    enddo  ! iNwk
+
     close(un_lst)
   endif
   !-------------------------------------------------------------
@@ -1411,8 +1406,9 @@ end subroutine makeSeparatedNetworkData
 !
 !===============================================================
 subroutine make_separated_network_data(&
-  id, tmpid, jNwk, nCh, leng &
+  id, tmpid, jNwk, nCh, leng, info &
 )
+  use c2_strnk_const
   use c2_strnk_io, only: &
     write_network               , &
     get_f_lst_tmp_networks      , &
@@ -1420,7 +1416,18 @@ subroutine make_separated_network_data(&
     get_f_tmp_network_channel   , &
     get_f_network_channel       
   use c2_strnk_util, only: &
+    str_nodetype_new , &
     clear_cmn_network
+  use c2_jflw_const
+  use c2_jflw_grid, only: &
+    gxs_of_lon, &
+    gxe_of_lon, &
+    gys_of_lat, &
+    gye_of_lat, &
+    center_of_gx, &
+    center_of_gy
+  use c2_jflw_io, only: &
+    read_map_from_tile
   use mod_util, only: &
     jNode2jPt , &
     comma_json
@@ -1431,6 +1438,7 @@ subroutine make_separated_network_data(&
   integer, intent(in) :: jNwk
   integer, intent(out) :: nCh
   real(8), intent(out) :: leng
+  integer, intent(out) :: info
 
   type(network_), pointer :: nwk
   type(network_), target :: nwk_old, nwk_new
@@ -1439,6 +1447,7 @@ subroutine make_separated_network_data(&
   type(node_), pointer :: node
   type(nwknode_), pointer :: nwknode
   type(cmn_network_) :: cmnnwk
+  integer(1), allocatable :: landuse(:,:)
   integer :: mNwk, jjNwk
   integer :: nWsys, jWsys
   integer :: nCh_removed, jCh, jCh2, iiCh
@@ -1446,6 +1455,11 @@ subroutine make_separated_network_data(&
   integer :: jPt
   integer(4), allocatable :: jCh2jNwk(:)
   integer :: cl_wsCode, cl_rvCode, cl_rvName
+  real(8) :: xsize, ysize, dist
+  integer :: xrange, yrange, ixrange, iyrange, irange
+  integer :: ixrange_prev, iyrange_prev
+  integer :: gxs, gxe, gys, gye, gx, gy, igx, igy, xint
+  real(8) :: DIST_OUTLET_THRESH = 100.d0  ! [m]
 
   character(CLEN_PATH) :: f
   integer :: un
@@ -1454,6 +1468,7 @@ subroutine make_separated_network_data(&
 
   call logbgn(PRCNAM, MODNAM)
   call logmsg('Network '//str(id))
+  info = 0
   !-------------------------------------------------------------
   ! Read channel index in the tmp network
   !-------------------------------------------------------------
@@ -1580,6 +1595,10 @@ subroutine make_separated_network_data(&
     read(un) ch%lat(:)
     read(un) ch%leng
 
+    if( ch%lon(1) == ch%lon(ch%n) .and. ch%lat(1) == ch%lat(ch%n) )then
+      call logmsg('channel#'//str(iiCh)//' is closed')
+    endif
+
     allocate(ch%node(2))
     ch%node(1)%lon = ch%lon(1)
     ch%node(1)%lat = ch%lat(1)
@@ -1589,27 +1608,19 @@ subroutine make_separated_network_data(&
     do jNode = 1, 2
       node => ch%node(jNode)
       read(un) node%typ, node%elv
-    enddo  ! jNode/
+    enddo  ! jNode
 
     nwk%west = min(nwk%west, ch%west)
     nwk%east = max(nwk%east, ch%east)
     nwk%south = min(nwk%south, ch%south)
     nwk%north = max(nwk%north, ch%north)
-  enddo  ! jCh/
+  enddo  ! jCh
 
   close(un)
 
   deallocate(jCh2jNwk)
 
   call make_list_nwknode(nwk)
-
-  do iNode = 1, nwk%nNode
-    nwknode => nwk%node(iNode)
-    do iiCh = 1, nwknode%nCh
-      node => nwk%channel(nwknode%jCh(iiCh))%node(nwknode%jNode(iiCh))
-      node%iNode = iNode
-    enddo  ! iiCh/
-  enddo  ! iNode/
 
   call logext()
   !-----------------------------------------------------------
@@ -1629,91 +1640,130 @@ subroutine make_separated_network_data(&
     ch2 => nwk%channel(jCh2)
 
     call logmsg('node#'//str(iNode,dgt(nwk%nNode))//&
-      ' integ. ch#'//str(jCh2,dgt_nCh)//' to ch#'//str(jCh,dgt_nCh)//&
-    '\n  ch# '//str(jCh,dgt_nCh)//' '//slonlat(ch%node(1)%lon,ch%node(1)%lat)//&
-         ' - '//slonlat(ch%node(2)%lon,ch%node(2)%lat)//&
-    '\n  ch# '//str(jCh2,dgt_nCh)//' '//slonlat(ch2%node(1)%lon,ch2%node(1)%lat)//&
-         ' - '//slonlat(ch2%node(2)%lon,ch2%node(2)%lat))
+      ' concat. ch#'//str(jCh2,dgt_nCh)//' and ch#'//str(jCh,dgt_nCh)//&
+    '\n   ch#'//str(jCh,dgt_nCh)//' n '//str(ch%n)//&
+      ' [typ'//str(ch%node(1)%typ,2)//'] '//slonlat(ch%node(1)%lon,ch%node(1)%lat)//&
+      ' - [typ'//str(ch%node(2)%typ,2)//'] '//slonlat(ch%node(2)%lon,ch%node(2)%lat)//&
+    '\n   ch#'//str(jCh2,dgt_nCh)//' n '//str(ch2%n)//&
+      ' [typ'//str(ch2%node(1)%typ,2)//'] '//slonlat(ch2%node(1)%lon,ch2%node(1)%lat)//&
+      ' - [typ'//str(ch2%node(2)%typ,2)//'] '//slonlat(ch2%node(2)%lon,ch2%node(2)%lat))
 
-    if( ch%n == 0 .or. ch2%n == 0 )then
-      call errend(ERROR_CODE__CONDITION, &
-          'ch#'//str(jCh)//' n: '//str(ch%n)//&
-          ', ch#'//str(jCh2)//' n: '//str(ch2%n))
+    selectcase( ch%node(jNode)%typ )
+    case( NODETYPE_NEW__SRC, &
+          NODETYPE_NEW__OUT )
+      call logmsg('Source or outlet. Not integrated.')
+      cycle
+    case( NODETYPE_NEW__SRC_INTER, &
+          NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT  , &
+          NODETYPE_NEW__ALLMIXED )
+      call logmsg('Mixed type. Not integrated.')
+      cycle
+    case( NODETYPE_NEW__INTER )
+      continue
+    case( NODETYPE_NEW__UNKNOWN )
+      continue
+    case default
+      call errend(ERROR_CODE__VALUE, &
+        'ch%node(jNode)%typ == '//str(ch%node(jNode)%typ))
+    endselect
+    !-----------------------------------------------------------
+    ! Concat. channels
+    !-----------------------------------------------------------
+    ! Case A: src --- this --- *
+    !             ch       ch2
+    if( ch%node(3-jNode)%typ == NODETYPE_NEW__SRC )then
+      if( ch2%node(3-jNode2)%typ == NODETYPE_NEW__SRC )then
+        call errend(ERROR_CODE__CONDITION, &
+          'Type of both nodes on the opposite side of both edges is SRC.'//&
+        '\nchannel#'//str(jCh)//', channel#'//str(jCh2)//&
+        '\nch%node('//str(jNode)//') (self) typ: '//str(ch%node(jNode)%typ)//&
+        '\nch%node('//str(3-jNode)//') (opposite) typ: '//str(ch%node(3-jNode)%typ)//&
+        '\nch2%node('//str(jNode2)//') (self) typ: '//str(ch2%node(jNode2)%typ)//&
+        '\nch2%node('//str(3-jNode2)//') (opposite) typ: '//str(ch2%node(3-jNode2)%typ)&
+        , opt='-q')
+        info = 1
+        call logret(PRCNAM, MODNAM)
+        return
+      endif
+      if( jNode == 1 ) call reverse_channel(ch)
+      if( jNode2 == 2 ) call reverse_channel(ch2)
+      call concat_channels(jCh, jCh2, 'A')
+    !-----------------------------------------------------------
+    ! Case B: * --- this --- src
+    !           ch       ch2
+    elseif( ch2%node(3-jNode2)%typ == NODETYPE_NEW__SRC )then
+      if( jNode == 2 ) call reverse_channel(ch)
+      if( jNode2 == 1 ) call reverse_channel(ch2)
+      call concat_channels(jCh2, jCh, 'B')
+    !-----------------------------------------------------------
+    ! Case C: out --- this --- *
+    !             ch       ch2
+    elseif( ch%node(3-jNode)%typ == NODETYPE_NEW__OUT )then
+      if( ch2%node(3-jNode2)%typ == NODETYPE_NEW__OUT )then
+        call errend(ERROR_CODE__CONDITION, &
+          'Type of both nodes on the opposite side of both edges is OUT.'//&
+        '\nchannel#'//str(jCh)//', channel#'//str(jCh2)//&
+        '\nch%node('//str(jNode)//') (self) typ: '//str(ch%node(jNode)%typ)//&
+        '\nch%node('//str(3-jNode)//') (opposite) typ: '//str(ch%node(3-jNode)%typ)//&
+        '\nch2%node('//str(jNode2)//') (self) typ: '//str(ch2%node(jNode2)%typ)//&
+        '\nch2%node('//str(3-jNode2)//') (opposite) typ: '//str(ch2%node(3-jNode2)%typ)&
+        , opt='-q')
+        info = 1
+        call logret(PRCNAM, MODNAM)
+        return
+      endif
+      if( jNode == 2 ) call reverse_channel(ch)
+      if( jNode2 == 1 ) call reverse_channel(ch2)
+      call concat_channels(jCh2, jCh, 'C')
+    !-----------------------------------------------------------
+    ! Case D: * --- this --- out
+    !           ch       ch2
+    elseif( ch2%node(3-jNode2)%typ == NODETYPE_NEW__OUT )then
+      if( jNode == 1 ) call reverse_channel(ch)
+      if( jNode2 == 2 ) call reverse_channel(ch2)
+      call concat_channels(jCh, jCh2, 'D')
+    !-----------------------------------------------------------
+    ! Case E: * --- this --- *
+    !           ch       ch2
+    else
+      if( jNode == 1 ) call reverse_channel(ch)
+      if( jNode2 == 2 ) call reverse_channel(ch2)
+      call concat_channels(jCh, jCh2, 'E')
     endif
 
-    if( jNode == 1 )then
-      call logmsg('  reverse ch#'//str(jCh))
-      call reverse(ch%lon)
-      call reverse(ch%lat)
-      call swap_chnode(ch)
+    if( ch%n == 0 )then
+      call logmsg(&
+        '-> ch#'//str(jCh2,dgt_nCh)//' nodes '//str(ch2%n)//&
+        ' [typ'//str(ch2%node(1)%typ,2)//'] '//slonlat(ch2%node(1)%lon,ch2%node(1)%lat)//&
+        ' - [typ'//str(ch2%node(2)%typ,2)//'] '//slonlat(ch2%node(2)%lon,ch2%node(2)%lat))
+    else
+      call logmsg(&
+        '-> ch#'//str(jCh,dgt_nCh)//' nodes '//str(ch%n)//&
+        ' [typ'//str(ch%node(1)%typ,2)//'] '//slonlat(ch%node(1)%lon,ch%node(1)%lat)//&
+        ' - [typ'//str(ch%node(2)%typ,2)//'] '//slonlat(ch%node(2)%lon,ch%node(2)%lat))
     endif
-    if( jNode2 /= 1 )then
-      call logmsg('  reverse ch#'//str(jCh2))
-      call reverse(ch2%lon)
-      call reverse(ch2%lat)
-      call swap_chnode(ch2)
-    endif
-    if( ch%lon(ch%n) /= ch2%lon(1) .or. ch%lat(ch%n) /= ch2%lat(1) )then
-      call errend(ERROR_CODE__CONDITION, &
-        'jNode: '//str(jNode)//' jNode2: '//str(jNode2)//&
-      '\nch  node(1): '//slonlat(ch%node(1)%lon,ch%node(1)%lat)//&
-          ', node(2): '//slonlat(ch%node(2)%lon,ch%node(2)%lat)//&
-      '\nch2 node(1): '//slonlat(ch2%node(1)%lon,ch2%node(1)%lat)//&
-          ', node(2): '//slonlat(ch2%node(2)%lon,ch2%node(2)%lat)//&
-      '\nch  pt(1)  : '//slonlat(ch%lon(1),ch%lat(1))//&
-          ', pt(n)  : '//slonlat(ch%lon(ch%n),ch%lat(ch%n))//&
-      '\nch2 pt(1)  : '//slonlat(ch2%lon(1),ch2%lat(1))//&
-          ', pt(n)  : '//slonlat(ch2%lon(ch2%n),ch2%lat(ch2%n)))
-    endif
-
-    call realloc(ch%lon, ch%n+ch2%n-1, clear=.false.)
-    call realloc(ch%lat, ch%n+ch2%n-1, clear=.false.)
-
-    ch%lon(ch%n+1:) = ch2%lon(2:)  !(ch2%n-1)
-    ch%lat(ch%n+1:) = ch2%lat(2:)
-    ch%n = ch%n + ch2%n - 1
-    ch%node(2)%lon = ch%lon(ch%n)
-    ch%node(2)%lat = ch%lat(ch%n)
-    ch%node(2)%iNode = ch2%node(2)%iNode
-
-    call logmsg(&
-      '  ch# '//str(jCh,dgt_nCh)//' '//slonlat(ch%node(1)%lon,ch%node(1)%lat)//&
-         ' - '//slonlat(ch%node(2)%lon,ch%node(2)%lat))
-
-    nwknode%nCh = 0
-
-    ! Update nwknode of ch%node(1)
-    jNode = 1
-    nwknode => nwk%node(ch%node(jNode)%iNode)
-    do iiCh = 1, nwknode%nCh
-      if( nwknode%jCh(iiCh) /= jCh ) cycle
-      nwknode%jNode(iiCh) = jNode
-    enddo  ! iiCh/
-
-    ! Update nwknode of ch2%node(2)
-    jNode = 2
-    nwknode => nwk%node(ch2%node(jNode)%iNode)
-    if( .not. any(nwknode%jCh(:) == jCh2) )then
-      call errend(ERROR_CODE__CONDITION, 'jCh2 not found in nwknode%jCh')
-    endif
-    do iiCh = 1, nwknode%nCh
-      if( nwknode%jCh(iiCh) /= jCh2 ) cycle
-      nwknode%jCh(iiCh) = jCh
-      nwknode%jNode(iiCh) = jNode
-    enddo
-
-    ch2%n = 0
   enddo  ! iNode/
 
   nullify(ch, ch2, nwknode)
 
   call logmsg('Channels: '//str(nwk%nCh)//' -> '//str(count(nwk%channel(:)%n>0)))
 
-  ! Make new network data
+  call logext()
+  !-----------------------------------------------------------
+  ! Update network data
+  !-----------------------------------------------------------
+  call logent('Updating the network data')
+
   allocate(character(1) :: nwk_new%id)
   allocate(character(1) :: nwk_new%tmpid)
   nwk_new%id = trim(id)
   nwk_new%tmpid = nwk%tmpid
+
+  nwk_new%west = nwk%west
+  nwk_new%east = nwk%east
+  nwk_new%south = nwk%south
+  nwk_new%north = nwk%north
 
   nwk_new%nWsys = nwk%nWsys
   allocate(nwk_new%wsys(nwk%nWsys))
@@ -1770,6 +1820,140 @@ subroutine make_separated_network_data(&
 
   call logext()
   !-----------------------------------------------------------
+  ! Check and modify node types
+  !-----------------------------------------------------------
+  call logent('Checking and modifying node types')
+
+  do iNode = 1, nwk%nNode
+    nwknode => nwk%node(iNode)
+
+    selectcase( nwknode%typ )
+    case( NODETYPE_NEW__SRC      , &
+          NODETYPE_NEW__OUT      , &
+          NODETYPE_NEW__INTER    , &
+          NODETYPE_NEW__SRC_INTER, &
+          NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT  , &
+          NODETYPE_NEW__ALLMIXED , &
+          NODETYPE_NEW__UNKNOWN  )
+      continue
+    case( NODETYPE_NEW__NEWNODE, &
+          NODETYPE_NEW__UNDEF )
+      call errend(ERROR_CODE__VALUE, &
+        'typ == '//str(nwknode%typ)//&
+      '\nThis node type must have been replaced in the former process.')
+    case default
+      call errend(ERROR_CODE__VALUE, &
+        'typ == '//str(nwknode%typ))
+    endselect
+
+    if( nwknode%nCh /= 1 ) cycle
+
+    selectcase( nwknode%typ )
+    !-----------------------------------------------------------
+    ! Case: Source or outlet
+    case( NODETYPE_NEW__SRC, &
+          NODETYPE_NEW__OUT )
+      continue
+    !-----------------------------------------------------------
+    ! Case: Intermediate or mixed
+    ! - Inconsistency due to separation
+    case( NODETYPE_NEW__INTER, &
+          NODETYPE_NEW__SRC_INTER, &
+          NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT, &
+          NODETYPE_NEW__ALLMIXED )
+      continue
+    !-----------------------------------------------------------
+    ! Case: Unknown
+    ! - Automatically set node type later
+    case( NODETYPE_NEW__UNKNOWN )
+      continue
+    !-----------------------------------------------------------
+    endselect
+  enddo  ! iNode
+
+  call logext()
+  !-------------------------------------------------------------
+  ! Modify node type around the coast
+  !-------------------------------------------------------------
+  xrange = 0
+  do iNode = 1, nwk%nNode
+    if( modify_nodetype(nwk%node(iNode)) )then
+      xrange = 1
+      exit
+    endif
+  enddo
+
+  if( xrange == 1 )then
+    call logent('Modifying type of nodes around the coast')
+
+    gxs = gxs_of_lon(nwk%west)
+    gxe = gxe_of_lon(nwk%east)
+    gys = gys_of_lat(nwk%north)
+    gye = gye_of_lat(nwk%south)
+    allocate(landuse(gxs:gxe,gys:gye))
+    call read_map_from_tile(&
+      RESOLUTION_1SEC, 'landuse', DTYPE_INT1, LANDUSE_MISS, gxs, gys, &
+      landuse &
+    )
+
+    do iNode = 1, nwk%nNode
+      nwknode => nwk%node(iNode)
+      if( .not. modify_nodetype(nwknode) ) cycle
+    
+      xsize = dist_earth(0.d0, nwknode%lat, GRIDSIZE_LON, nwknode%lat)
+      ysize = dist_earth(0.d0, nwknode%lat, 0.d0, nwknode%lat+GRIDSIZE_LAT)
+      xrange = ceiling(DIST_OUTLET_THRESH / xsize)
+      yrange = ceiling(DIST_OUTLET_THRESH / ysize)
+      do
+        if( dist_earth(0.d0, nwknode%lat, 0.d0, nwknode%lat+GRIDSIZE_LAT*yrange) &
+              < DIST_OUTLET_THRESH ) exit
+        if( nwknode%lat-GRIDSIZE_LAT*yrange <= nwk%south ) exit
+        if( nwknode%lat+GRIDSIZE_LAT*yrange >= nwk%north ) exit
+        call add(yrange)
+      enddo
+      ! set buffer since node is not on the center of the grid
+      call add(xrange)
+      call add(yrange)
+
+      gx = gxs_of_lon(nwknode%lon)
+      gy = gys_of_lat(nwknode%lat)
+      ixrange = 0
+      iyrange = 0
+      loop_grid:&
+      do irange = 1, max(xrange, yrange)
+        ixrange_prev = ixrange
+        iyrange_prev = iyrange
+        iyrange = min(irange, yrange)
+        ixrange = min(irange, xrange)
+        do igy = gy-iyrange, gy+iyrange
+          if( igy == gy-iyrange .or. igy == gy+iyrange )then
+            if( iyrange == iyrange_prev ) cycle
+            xint = 1
+          else
+            if( ixrange == ixrange_prev ) cycle
+            xint = ixrange * 2
+          endif
+          do igx = gx-ixrange, gx+ixrange, xint
+            dist = dist_earth(nwknode%lon, nwknode%lat, center_of_gx(igx), center_of_gy(igy))
+            if( dist <= DIST_OUTLET_THRESH )then
+              call logmsg('node#'//str(iNode)//' '//str_nodetype_new(nwknode%typ)//&
+                ', n='//str(nwknode%nCh)//', dist='//str(dist))
+              nwknode%typ = NODETYPE_NEW__OUT
+              exit loop_grid
+            endif
+          enddo  ! igx
+        enddo  ! igy
+      enddo& ! irange
+      loop_grid
+    enddo  ! iNode
+
+    if( allocated(landuse) ) deallocate(landuse)
+
+    call logext()
+  endif
+  !-----------------------------------------------------------
   ! Calc. distance from nodes to outlet
   !-----------------------------------------------------------
   call logent('Calculating distance from nodes to outlet')
@@ -1814,21 +1998,24 @@ subroutine make_separated_network_data(&
     write(un,"(6x,a)")  '"lon": ['//str(ch%lon,'f16.11',',')//'],'
     write(un,"(6x,a)")  '"lat": ['//str(ch%lat,'f16.11',',')//'],'
     write(un,"(6x,a)")  '"length": '//str(ch%leng,'es15.8')//','
-    write(un,"(6x,a)")  '"node": ['
-    do jNode = 1, 2
-      node => ch%node(jNode)
-      nwknode => nwk%node(node%iNode)
-      write(un,"(8x,a)")  '{'
-      write(un,"(10x,a)")   '"index": '//str(node%iNode)//','
-      write(un,"(10x,a)")   '"type": '//str(node%typ)//','
-      write(un,"(10x,a)")   '"elevation": '//str(node%elv,'es15.8')//','
-      write(un,"(10x,a)")   '"distToMouth": '//str(nwknode%downleng,'es15.8')
-      write(un,"(8x,a)")  '}'//comma_json(jNode,2)
-    enddo
-    write(un,"(6x,a)")  '],'
+    write(un,"(6x,a)")  '"node_index": ['//str(ch%node(:)%iNode,',')//'],'
     write(un,"(6x,a)")  '"index_in_tmpnwk": '//str(nwk%jCh(iiCh))
     write(un,"(4x,a)")  '}'//comma_json(iiCh,nwk%nCh)
   enddo  ! jCh/
+  write(un,"(2x,a)") '],'
+  write(un,"(2x,a)") '"node": ['
+  do iNode = 1, nwk%nNode
+    nwknode => nwk%node(iNode)
+    write(un,"(4x,a)") '{'
+    write(un,"(6x,a)")   '"lon": '//str(nwknode%lon,'f16.11')//','
+    write(un,"(6x,a)")   '"lat": '//str(nwknode%lat,'f16.11')//','
+    write(un,"(6x,a)")   '"type": '//str(nwknode%typ)//','
+    write(un,"(6x,a)")   '"elevation": '//str(nwknode%elv,'es15.8')//','
+    write(un,"(6x,a)")   '"distToMouth": '//str(nwknode%downleng,'es15.8')//','
+    write(un,"(6x,a)")   '"index_channel_down": '//str(nwknode%jCh_down)//','
+    write(un,"(6x,a)")   '"index_node_down": '//str(nwknode%iNode_down)
+    write(un,"(4x,a)") '}'//comma_json(iNode,nwk%nNode)
+  enddo
   write(un,"(2x,a)") '],'
   write(un,"(2x,a)") '"tmpid": "'//str(nwk%tmpid)//'"'
   write(un,"(a)") '}'
@@ -1855,16 +2042,122 @@ subroutine make_separated_network_data(&
 !---------------------------------------------------------------
 contains
 !---------------------------------------------------------------
-subroutine swap_chnode(ch)
+subroutine concat_channels(jCh, jCh2, caseName)
   implicit none
-  type(channel_), intent(inout) :: ch
+  character(CLEN_PROC), parameter :: PRCNAM = 'IP__concat_channels'
+  integer, intent(in) :: jCh, jCh2
+  character(*), intent(in) :: caseName
 
-  type(node_) :: chnode
+  type(channel_), pointer :: ch, ch2
+  type(nwknode_), pointer :: nwknode
+  integer :: iiCh
 
-  chnode = ch%node(1)
-  ch%node(1) = ch%node(2)
-  ch%node(2) = chnode
-end subroutine swap_chnode
+  ch => nwk%channel(jCh)
+  ch2 => nwk%channel(jCh2)
+
+  if( ch%lon(ch%n) /= ch2%lon(1) .or. ch%lat(ch%n) /= ch2%lat(1) )then
+    call errend(ERROR_CODE__CONDITION, &
+    '\nch  node(1): '//slonlat(ch%node(1)%lon,ch%node(1)%lat)//&
+        ', node(2): '//slonlat(ch%node(2)%lon,ch%node(2)%lat)//&
+    '\nch2 node(1): '//slonlat(ch2%node(1)%lon,ch2%node(1)%lat)//&
+        ', node(2): '//slonlat(ch2%node(2)%lon,ch2%node(2)%lat)//&
+    '\nch  pt(1)  : '//slonlat(ch%lon(1),ch%lat(1))//&
+        ', pt(n)  : '//slonlat(ch%lon(ch%n),ch%lat(ch%n))//&
+    '\nch2 pt(1)  : '//slonlat(ch2%lon(1),ch2%lat(1))//&
+        ', pt(n)  : '//slonlat(ch2%lon(ch2%n),ch2%lat(ch2%n)), &
+    MODNAM, PRCNAM, 'case_'//str(caseName))
+  endif
+!print*, 'ch', jCh, 'ch2', jCh2
+!print*, 'ch%node(1) typ', ch%node(1)%typ, 'ch', nwk%node(ch%node(1)%iNode)%jCh(:)
+!print*, 'ch%node(2) typ', ch%node(2)%typ, 'ch', nwk%node(ch%node(2)%iNode)%jCh(:)
+!print*, 'ch2%node(1) typ', ch2%node(1)%typ, 'ch', nwk%node(ch2%node(1)%iNode)%jCh(:)
+!print*, 'ch2%node(2) typ', ch2%node(2)%typ, 'ch', nwk%node(ch2%node(2)%iNode)%jCh(:)
+
+  call realloc(ch%lon, ch%n+ch2%n-1, clear=.false.)
+  call realloc(ch%lat, ch%n+ch2%n-1, clear=.false.)
+
+  ch%lon(ch%n+1:) = ch2%lon(2:)  !(ch2%n-1)
+  ch%lat(ch%n+1:) = ch2%lat(2:)
+  ch%n = ch%n + ch2%n - 1
+  ch%node(2)%lon = ch%lon(ch%n)
+  ch%node(2)%lat = ch%lat(ch%n)
+  ch%node(2)%iNode = ch2%node(2)%iNode
+
+  ch2%n = 0
+
+  ! Update nwknode of ch%node(1)
+  node => ch%node(1)
+  nwknode => nwk%node(node%iNode)
+  nwknode%typ = NODETYPE_NEW__UNDEF
+  do iiCh = 1, nwknode%nCh
+    if( nwknode%jCh(iiCh) /= jCh ) cycle
+    nwknode%jNode(iiCh) = 1
+    nwknode%typ = node%typ
+    exit
+  enddo
+  if( nwknode%typ == NODETYPE_NEW__UNDEF )then
+    call errend(ERROR_CODE__CONDITION, &
+      'Failed to update nwknode of ch%node(1).', &
+      MODNAM, PRCNAM, 'case_'//str(caseName))
+  endif
+
+  ! Update nwknode of ch2%node(2) 
+  node => ch2%node(2)
+  nwknode => nwk%node(node%iNode)
+  nwknode%typ = NODETYPE_NEW__UNDEF
+  do iiCh = 1, nwknode%nCh
+    if( nwknode%jCh(iiCh) /= jCh2 ) cycle
+!print*, 'jCh', nwknode%jCh(iiCh), '->', jCh
+    nwknode%jCh(iiCh) = jCh
+    nwknode%jNode(iiCh) = 2
+    nwknode%typ = node%typ
+    exit
+  enddo
+  ch%node(2)%typ = nwknode%typ
+!print*, 'ch%node(1) ch', nwk%node(ch%node(1)%iNode)%jCh(:)
+!print*, 'ch%node(2) ch', nwk%node(ch%node(2)%iNode)%jCh(:)
+  if( nwknode%typ == NODETYPE_NEW__UNDEF )then
+    call errend(ERROR_CODE__CONDITION, &
+      'Failed to update nwknode of ch2%node(2).', &
+      MODNAM, PRCNAM, 'case_'//str(caseName))
+  endif
+
+  ! Remove nwknode that is now an intermediate point
+  !nwknode => nwk%node(ch2%node(1)%iNode)
+  !call logmsg('nwknode nCh '//str(nwknode%nCh)//' -> 0')
+  nwk%node(ch2%node(1)%iNode)%nCh = 0
+end subroutine concat_channels
+!---------------------------------------------------------------
+logical function modify_nodetype(nwknode) result(res)
+  implicit none
+  type(nwknode_), intent(in) :: nwknode
+
+  res = .false.
+
+  if( nwknode%nCh == 1 )then
+    selectcase( nwknode%typ )
+    case( NODETYPE_NEW__UNKNOWN  , &
+          NODETYPE_NEW__INTER    , &
+          NODETYPE_NEW__SRC_INTER, &
+          NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT  , &
+          NODETYPE_NEW__ALLMIXED )
+      res = .true.
+    endselect
+  else
+    selectcase( nwknode%typ )
+    !case( NODETYPE_NEW__UNKNOWN  , &
+    !      NODETYPE_NEW__SRC_INTER, &
+    !      NODETYPE_NEW__OUT_INTER, &
+    !      NODETYPE_NEW__SRC_OUT  , &
+    !      NODETYPE_NEW__ALLMIXED )
+    case( NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT  , &
+          NODETYPE_NEW__ALLMIXED )
+      res = .true.
+    endselect
+  endif
+end function modify_nodetype
 !---------------------------------------------------------------
 end subroutine make_separated_network_data
 !===============================================================
@@ -1888,7 +2181,6 @@ subroutine calc_distance_to_outlet(nwk)
   type(channel_), pointer :: ch, ch2
   type(node_), pointer :: node
   type(nwknode_), pointer :: nwknode, nwknode2
-  type(node_) :: node_tmp
   integer :: n_updated, n_updated_next
   integer, allocatable :: iNode_updated(:)
   integer, allocatable :: iNode_updated_next(:)
@@ -1898,26 +2190,35 @@ subroutine calc_distance_to_outlet(nwk)
   integer :: jNode
   integer :: iNode, iNode2
   integer :: i
-  logical :: is_outlet_exist
+  integer :: n_src, n_out
   logical :: is_updated
+  integer :: n_up, n_down
 
-  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !call logbgn(PRCNAM, MODNAM, '-p -x2')
+  call logbgn(PRCNAM, MODNAM)
   !-------------------------------------------------------------
-  ! Check if outlet exists
+  ! Check if source and outlet exist
   !-------------------------------------------------------------
-  call logent('Searching for outlet')
+  n_src = count(nwk%node(:nwk%nNode)%typ == NODETYPE_NEW__SRC)
+  n_out = count(nwk%node(:nwk%nNode)%typ == NODETYPE_NEW__OUT)
+  if( n_src == 0 .or. n_out == 0 )then
+    call logwrn(ERROR_CODE__CONDITION, 'Outlet or source was not found.'//&
+      '\n  Sources: '//str(n_src)//&
+      '\n  Outlets: '//str(n_out))
 
-  call extend_list_nwknode()
+    do iNode = 1, nwk%nNode
+      nwknode => nwk%node(iNode)
+      nwknode%downleng = 0.d0
+      nwknode%iNode_down = 0
+      nwknode%jCh_down = 0
+    enddo
 
-  call search_for_outlet(is_outlet_exist)
-
-  if( .not. is_outlet_exist )then
-    call logwrn(ERROR_CODE__CONDITION, 'Outlet was not found.')
     call logret(PRCNAM, MODNAM)
     return
+  else
+    call logmsg('Sources: '//str(n_src))
+    call logmsg('Outlets: '//str(n_out))
   endif
-
-  call logext()
   !-------------------------------------------------------------
   ! Calc. dist. to river mouth
   !-------------------------------------------------------------
@@ -1929,6 +2230,7 @@ subroutine calc_distance_to_outlet(nwk)
     nwknode => nwk%node(iNode)
     nwknode%downleng = nwk%node(1)%downleng
     nwknode%iNode_down = 0
+    nwknode%jCh_down = 0
   enddo
 
   allocate(is_updated_next(nwk%nNode))
@@ -1944,8 +2246,6 @@ subroutine calc_distance_to_outlet(nwk)
     iNode_updated(n_updated) = iNode
     nwknode%downleng = 0.d0
   enddo
-
-  call logmsg('Outlets: '//str(n_updated))
 
   ! Find shortest way to outlet
   is_updated_next(:) = .false.
@@ -1968,11 +2268,9 @@ subroutine calc_distance_to_outlet(nwk)
           nwknode2%downleng = nwknode%downleng + ch2%leng
           nwknode2%iNode_down = iNode
         endif
-      enddo
-    enddo  ! i/
+      enddo  ! iiCh
+    enddo  ! i
 
-    !call logmsg('Updated: '//str(n_updated_next))
-  
     ! Copy list of updated nodes avoiding duplication
     n_updated = 0
     do i = 1, n_updated_next
@@ -1982,6 +2280,8 @@ subroutine calc_distance_to_outlet(nwk)
         iNode_updated(n_updated) = iNode_updated_next(i)
       endif
     enddo
+
+    !call logmsg('Updated: '//str(n_updated))
   enddo  ! while n_updated > 0
 
   do iNode = 1, nwk%nNode
@@ -1996,18 +2296,15 @@ subroutine calc_distance_to_outlet(nwk)
       '\n  typ: '//str(nwknode%typ))
     endif
 
-    nwknode%iCh_down = 0
     do iiCh = 1, nwknode%nCh
       if( nwknode%iNode(iiCh) == nwknode%iNode_down )then
-        nwknode%iCh_down = iiCh
+        nwknode%jCh_down = nwknode%jCh(iiCh)
       endif
-    enddo
-    if( nwknode%iCh_down == 0 )then
+    enddo  ! iiCh
+
+    if( nwknode%jCh_down == 0 )then
       call errend(ERROR_CODE__CONDITION, &
-        '%iNode_down was not found in %iNode(:).'//&
-      '\n  iNode_down: '//str(nwknode%iNode_down)//&
-      '\n  iNode: '//str(iNode)//&
-      '\n  typ: '//str(nwknode%typ))
+        '%iNode_down was not found in $nwknode%iNode(:)')
     endif
   enddo  ! iNode/
 
@@ -2022,7 +2319,10 @@ subroutine calc_distance_to_outlet(nwk)
 
     do jNode = 1, 2
       node => ch%node(jNode)
-      node%downleng = nwk%node(node%iNode)%downleng
+      nwknode => nwk%node(node%iNode)
+      node%downleng = nwknode%downleng
+      node%iNode_down = nwknode%iNode_down
+      node%jCh_down = nwknode%jCh_down
     enddo  ! jNode/
   enddo  ! jCh/
 
@@ -2040,17 +2340,23 @@ subroutine calc_distance_to_outlet(nwk)
     if( ch%node(1)%downleng > ch%node(2)%downleng ) cycle
 
     if( ch%node(1)%downleng == ch%node(2)%downleng )then
+
+      ! closed
+      if( ch%node(1)%lon == ch%node(2)%lon .and. &
+          ch%node(1)%lat == ch%node(2)%lat )then
+        continue
+
+      else
+        call logwrn(ERROR_CODE__CONDITION, &
+          'Same distance to outlet from both edges.')
+      endif
+
       cycle
     endif
 
     is_updated = .true.
 
-    node_tmp = ch%node(1)
-    ch%node(1) = ch%node(2)
-    ch%node(2) = node_tmp
-
-    call reverse(ch%lon)
-    call reverse(ch%lat)
+    call reverse_channel(ch)
   enddo  ! jCh/
 
   if( is_updated )then
@@ -2059,89 +2365,86 @@ subroutine calc_distance_to_outlet(nwk)
     deallocate(nwk%node)
 
     call make_list_nwknode(nwk)
-
-    call extend_list_nwknode()
-
-    call search_for_outlet(is_outlet_exist)
+  else
+    do iNode = 1, nwk%nNode
+      nwknode => nwk%node(iNode)
+      node => nwk%channel(nwknode%jCh(1))%node(nwknode%jNode(1))
+      nwknode%downleng = node%downleng
+    enddo
   endif
 
   call logext()
   !-------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-!---------------------------------------------------------------
-contains
-!---------------------------------------------------------------
-subroutine extend_list_nwknode()
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = '__IP__extend_list_nwknode'
-
-  call logbgn(PRCNAM, MODNAM, '-p -x2')
-  !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  do iNode = 1, nwk%nNode
-    nwknode => nwk%node(iNode)
-
-    allocate(nwknode%iNode(nwknode%nCh))
-    do iiCh = 1, nwknode%nCh
-      jCh = nwknode%jCh(iiCh)
-      jNode = nwknode%jNode(iiCh)
-      node => nwk%channel(jCh)%node(jNode)
-      node%iNode = iNode
-    enddo  ! iiCh/
-  enddo  ! iNode/
+  call logent('Updating node types')
 
   do iNode = 1, nwk%nNode
     nwknode => nwk%node(iNode)
 
-    allocate(nwknode%iNode(nwknode%nCh))
+    n_up = 0
+    n_down = 0
     do iiCh = 1, nwknode%nCh
-      jCh = nwknode%jCh(iiCh)
-      jNode = nwknode%jNode(iiCh)
-      ch => nwk%channel(jCh)
+      nwknode2 => nwk%node(nwknode%iNode(iiCh))
+      if( nwknode%downleng > nwknode2%downleng )then
+        call add(n_up)
+      elseif( nwknode%downleng < nwknode2%downleng )then
+        call add(n_down)
+      else
+        if( nwknode%elv > nwknode2%elv )then
+          call add(n_up)
+        elseif( nwknode%elv < nwknode2%elv )then
+          call add(n_down)
+        else
+          if( nwknode%lon > nwknode2%lon )then
+            call add(n_up)
+          elseif( nwknode%lon < nwknode2%lon )then
+            call add(n_down)
+          else
+            if( nwknode%lat > nwknode2%lat )then
+              call add(n_up)
+            elseif( nwknode%lat < nwknode2%lat )then
+              call add(n_down)
+            else
+              jCh = nwknode%jCh(iiCh)
+              ch => nwk%channel(jCh)
 
-      nwknode%iNode(iiCh) = ch%node(3-jNode)%iNode  ! opposite side
-      nwknode%downleng = ch%node(jNode)%downleng
-    enddo  ! iCh/
-  enddo  ! iNode/
-  !-------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-end subroutine extend_list_nwknode
-!---------------------------------------------------------------
-subroutine search_for_outlet(is_outlet_exist)
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = '__IP__search_for_outlet'
-  logical, intent(out) :: is_outlet_exist
+              ! closed
+              if( ch%lon(1) == ch%lon(ch%n) .and. ch%lat(1) == ch%lat(ch%n) )then
+                continue
 
-  call logbgn(PRCNAM, MODNAM, '-p -x2')
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  is_outlet_exist = .false.
-  loop_find_outlet: &
-  do jCh = 1, nwk%nCh
-    ch => nwk%channel(jCh)
-    do jNode = 1, 2
-      if( ch%node(jNode)%typ == NODETYPE_NEW__OUT )then
-        is_outlet_exist = .true.
-        exit loop_find_outlet
+              else
+                call errend(ERROR_CODE__CONDITION, &
+                  'Same coordinates for different nodes.'//&
+                '\n  node#'//str(iNode)//' '//slonlat(nwknode%lon,nwknode%lat)//&
+                '\n  node#'//str(nwknode%iNode(iiCh))//' '//slonlat(nwknode2%lon,nwknode2%lat))
+              endif
+            endif
+          endif
+        endif
       endif
+    enddo  ! iiCh
+
+    if( n_up > 0 .and. n_down == 0 )then
+      nwknode%typ = NODETYPE_NEW__SRC
+    elseif( n_up == 0 .and. n_down > 0 )then
+      nwknode%typ = NODETYPE_NEW__OUT
+    else
+      nwknode%typ = NODETYPE_NEW__INTER
+    endif
+
+    do iiCh = 1, nwknode%nCh
+      node => nwk%channel(nwknode%jCh(iiCh))%node(nwknode%jNode(iiCh))
+      node%downleng = nwknode%downleng
     enddo
-  enddo &
-  loop_find_outlet
+  enddo  ! iNode
 
-  if( .not. is_outlet_exist )then
-    call logmsg('Outlet was not found.')
+  call logmsg('Sources: '//str(count(nwk%node(:nwk%nNode)%typ == NODETYPE_NEW__SRC)))
+  call logmsg('Outlets: '//str(count(nwk%node(:nwk%nNode)%typ == NODETYPE_NEW__OUT)))
 
-    do iNode = 1, nwk%nNode
-      nwknode => nwk%node(iNode)
-      nwknode%downleng = -9999.d0
-    enddo  ! iNode/
-  endif
+  call logext()
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end subroutine search_for_outlet
-!---------------------------------------------------------------
 end subroutine calc_distance_to_outlet
 !===============================================================
 !
@@ -2151,6 +2454,21 @@ end subroutine calc_distance_to_outlet
 !
 !
 !
+!===============================================================
+!
+!===============================================================
+subroutine reverse_channel(ch)
+  implicit none
+  type(channel_), intent(inout) :: ch
+
+  type(node_) :: node_tmp
+
+  call reverse(ch%lon)
+  call reverse(ch%lat)
+  node_tmp = ch%node(1)
+  ch%node(1) = ch%node(2)
+  ch%node(2) = node_tmp
+end subroutine reverse_channel
 !===============================================================
 !
 !===============================================================
@@ -2165,21 +2483,21 @@ subroutine make_list_nwknode(nwk)
   real(8), allocatable :: lst_lon(:), lst_lat(:)
   integer, allocatable :: lst_jCh(:), lst_jNode(:)
   integer, allocatable :: arg(:)
-  integer :: jCh
-  integer :: jNode, iNode
-  integer :: is, ie, iis, iie
+  integer :: jCh, iiCh
+  integer :: nNode, jNode, iNode
+  integer :: is, ie, iis, iie, ii
 
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  nwk%nNode = (nwk%nCh - nwk%nCh_removed) * 2
-  allocate(nwk%node(nwk%nNode))
+  nNode = (nwk%nCh - nwk%nCh_removed) * 2
+  allocate(nwk%node(nNode))
 
-  allocate(lst_lon(nwk%nNode))
-  allocate(lst_lat(nwk%nNode))
-  allocate(lst_jCh(nwk%nNode))
-  allocate(lst_jNode(nwk%nNode))
+  allocate(lst_lon(nNode))
+  allocate(lst_lat(nNode))
+  allocate(lst_jCh(nNode))
+  allocate(lst_jNode(nNode))
   lst_jCh(:) = 0
   lst_jNode(:) = 0
 
@@ -2198,18 +2516,20 @@ subroutine make_list_nwknode(nwk)
     enddo  ! jNode/
   enddo  ! jCh/
 
+  nNode = iNode
+
   iNode = 0
-  allocate(arg(nwk%nNode))
-  call argsort(lst_lon, arg)
-  call sort(lst_lon, arg)
-  call sort(lst_lat, arg)
-  call sort(lst_jCh, arg)
-  call sort(lst_jNode, arg)
+  allocate(arg(nNode))
+  call argsort(lst_lon(:nNode), arg)
+  call sort(lst_lon(:nNode), arg)
+  call sort(lst_lat(:nNode), arg)
+  call sort(lst_jCh(:nNode), arg)
+  call sort(lst_jNode(:nNode), arg)
   ie = 0
-  do while( ie < nwk%nNode )
+  do while( ie < nNode )
     is = ie + 1
     ie = is
-    do while( ie < nwk%nNode )
+    do while( ie < nNode )
       if( lst_lon(ie+1) /= lst_lon(is) ) exit
       ie = ie + 1
     enddo
@@ -2239,12 +2559,49 @@ subroutine make_list_nwknode(nwk)
       nwknode%jCh(:)   = lst_jCh(iis:iie)
       nwknode%jNode(:) = lst_jNode(iis:iie)
 
-      nwknode%typ = nwk%channel(lst_jCh(iis))%node(lst_jNode(iis))%typ
-    enddo  ! iis, iie/
-  enddo  ! is, ie/
+      node => nwk%channel(lst_jCh(iis))%node(lst_jNode(iis))
+      nwknode%typ = node%typ
+      nwknode%elv = node%elv
+      nwknode%downleng = node%downleng
+      nwknode%iNode_down = node%iNode_down
+      nwknode%jCh_down = node%jCh_down
+
+      do ii = iis, iie
+        nwk%channel(lst_jCh(ii))%node(lst_jNode(ii))%iNode = iNode
+      enddo  ! ii
+    enddo  ! iis, iie
+  enddo  ! is, ie
 
   nwk%nNode = iNode
   call logmsg('Nodes: '//str(nwk%nNode))
+
+  do iNode = 1, nwk%nNode
+    nwknode => nwk%node(iNode)
+    allocate(nwknode%iNode(nwknode%nCh))
+    do iiCh = 1, nwknode%nCh
+      jCh = nwknode%jCh(iiCh)
+      jNode = nwknode%jNode(iiCh)
+      ch => nwk%channel(jCh)
+      nwknode%iNode(iiCh) = ch%node(3-jNode)%iNode
+
+      if( nwknode%iNode(iiCh) == iNode )then
+
+        ! closed
+        if( ch%lon(1) == ch%lon(ch%n) .and. ch%lat(1) == ch%lat(ch%n) )then
+          continue
+
+        else
+          call errend(ERROR_CODE__CONDITION, &
+            'nwknode%iNode(iiCh) == iNode'//&
+          '\nnode#'//str(iNode)//&
+          '\njCh: '//str(jCh)//', jNode: '//str(jNode)//&
+            ', node(1)%iNode: '//str(ch%node(1)%iNode)//', node(2)%iNode: '//str(ch%node(2)%iNode))
+        endif
+      endif
+
+
+    enddo  ! iCh/
+  enddo  ! iNode/
 
   deallocate(arg)
   deallocate(lst_lon)
@@ -2265,12 +2622,14 @@ subroutine copy_nwk2cmn(nwk, cmn)
   type(cmn_watsys_), pointer :: cwsys
   type(cmn_channel_), pointer :: cch
   type(cmn_node_), pointer :: cnode
+  type(cmn_nwknode_), pointer :: cnwknode
   type(watsys_), pointer :: wsys
   type(channel_), pointer :: ch
   type(node_), pointer :: node
+  type(nwknode_), pointer :: nwknode
   integer :: jWsys
   integer :: jCh
-  integer :: jNode
+  integer :: jNode, iNode
 
   allocate(character(1) :: cmn%id)
   cmn%id = nwk%id
@@ -2318,8 +2677,32 @@ subroutine copy_nwk2cmn(nwk, cmn)
       cnode%elv = node%elv
       cnode%downleng = node%downleng
       cnode%iNode = node%iNode
+      cnode%iNode_down = node%iNode_down
     enddo  ! jNode/
   enddo  ! jCh/
+
+  cmn%nNode = nwk%nNode
+  allocate(cmn%node_(cmn%nNode))
+  do iNode = 1, cmn%nNode
+    cnwknode => cmn%node_(iNode)
+    nwknode => nwk%node(iNode)
+
+    cnwknode%lon        = nwknode%lon
+    cnwknode%lat        = nwknode%lat
+    cnwknode%elv        = nwknode%elv
+    cnwknode%typ        = nwknode%typ
+    cnwknode%downleng   = nwknode%downleng
+    cnwknode%iNode_down = nwknode%iNode_down
+    cnwknode%jCh_down   = nwknode%jCh_down
+
+    cnwknode%nCh = nwknode%nCh
+    allocate(cnwknode%jNode(cnwknode%nCh))
+    allocate(cnwknode%iNode(cnwknode%nCh))
+    allocate(cnwknode%jCh(cnwknode%nCh))
+    cnwknode%jNode(:) = nwknode%jNode(:)
+    cnwknode%iNode(:) = nwknode%iNode(:)
+    cnwknode%jCh(:) = nwknode%jCh(:)
+  enddo
 end subroutine copy_nwk2cmn
 !===============================================================
 !

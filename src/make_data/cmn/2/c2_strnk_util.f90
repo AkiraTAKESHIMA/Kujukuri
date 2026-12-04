@@ -12,6 +12,8 @@ module c2_strnk_util
   !-------------------------------------------------------------
   ! Public procedures
   !-------------------------------------------------------------
+  public :: str_nodetype_new
+
   public :: clear_cmn_network
   !-------------------------------------------------------------
   ! Private module variables
@@ -19,6 +21,46 @@ module c2_strnk_util
   character(CLEN_PROC), parameter :: MODNAM = 'c2_strnk_util'
   !-------------------------------------------------------------
 contains
+!===============================================================
+!
+!===============================================================
+character(9) function str_nodetype_new(i) result(s)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'str_nodetype_new'
+  integer, intent(in) :: i
+
+  selectcase( i )
+  case( NODETYPE_NEW__INTER )
+    s = 'inter'
+  case( NODETYPE_NEW__SRC )
+    s = 'src'
+  case( NODETYPE_NEW__OUT )
+    s = 'out'
+  case( NODETYPE_NEW__SRC_INTER )
+    s = 'src_inter'
+  case( NODETYPE_NEW__OUT_INTER )
+    s = 'out_inter'
+  case( NODETYPE_NEW__ALLMIXED )
+    s = 'allmixed'
+  case( NODETYPE_NEW__UNKNOWN )
+    s = 'unknown'
+  case( NODETYPE_NEW__NEWNODE )
+    s = 'newnode'
+  case( NODETYPE_NEW__UNDEF )
+    s = 'undef'
+  case default
+    call errend(ERROR_CODE__VALUE, 'i == '//str(i), &
+      MODNAM, PRCNAM)
+  endselect
+end function str_nodetype_new
+!===============================================================
+!
+!===============================================================
+!
+!
+!
+!
+!
 !===============================================================
 !
 !===============================================================

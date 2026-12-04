@@ -38,7 +38,7 @@ program main
   !
   !-------------------------------------------------------------
   ! 1.a StrRank流域マスクを作成する
-  !   1. calcHiresMeshIntersections
+  !   1. calcMeshIntersections
   !   2. makeHiresNetworkMask
   ! 1.b 地表面データの解像度を変換する
   !   1. makeRemappingTables
@@ -152,7 +152,7 @@ program main
   case( 'fitFlwDirToRiverNetwork' )
     call addarg('networkType', 's', 'Network type {network,networkset}')
     call addarg('resl', 's', 'Mesh resolution')
-    call addarg('-m', '--modified', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
+    call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
     call addarg('-id', '', '', .false., 'Network id')
     call addarg('-w', '--overwrite', .false., .false., 'Overwrite existing output files')
     call parsearg()
@@ -170,7 +170,7 @@ program main
   case( 'calcUpperArea' )
     call addarg('catmType', 's', 'Catchment type {basin,network,networkset}')
     call addarg('resl', 's', 'Mesh resolution')
-    call addarg('-m', '--modified', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
+    call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
     call addarg('-id', '', '', .false., 'Catchment id')
     call addarg('-w', '--overwrite', .false., .false., 'Overwrite existing output files')
     call parsearg()
@@ -188,7 +188,7 @@ program main
   case( 'removeRiverChannelEffect' )
     call addarg('catmType', 's', 'Catchment type {basin,network,networkset}')
     call addarg('resl', 's', 'Mesh resolution')
-    call addarg('-m', '--modified', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
+    call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
     call addarg('-id', '', '', .false., 'Catchment id')
     call addarg('-w', '--overwrite', .false., .false., 'Overwrite existing output files')
     call parsearg()
@@ -206,7 +206,7 @@ program main
   case( 'fillDepressions' )
     call addarg('catmType', 's', 'Catchment type {basin,network,networkset}')
     call addarg('resl', 's', 'Mesh resolution')
-    call addarg('-m', '--modified', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
+    call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
     call addarg('-id', '', '', .false., 'Catchment id')
     call addarg('-w', '--overwrite', .false., .false., 'Overwrite existing output files')
     call parsearg()
@@ -225,7 +225,7 @@ program main
     call addarg('catmType', 's', 'Catchment type {basin,network,networkset}')
     call addarg('resl_in', 's', 'Input mesh resolution')
     call addarg('resl_out', 's', 'Output mesh resolution')
-    call addarg('-m', '--modified', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
+    call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
     call addarg('-id', '', '', .false., 'Catchment id')
     call addarg('-w', '--overwrite', .false., .false., 'Overwrite existing output files')
     call parsearg()

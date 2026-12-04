@@ -227,9 +227,10 @@ subroutine read_network(f, nwk)
   type(cmn_watsys_), pointer :: wsys
   type(cmn_channel_), pointer :: ch
   type(cmn_node_), pointer :: node
+  type(cmn_nwknode_), pointer :: nwknode
   integer :: jWsys
   integer :: jCh
-  integer :: jNode
+  integer :: jNode, iNode
   integer :: clen_wsCode, clen_rvCode, clen_rvName
 
   integer :: un
@@ -250,6 +251,7 @@ subroutine read_network(f, nwk)
 
   allocate(nwk%wsys_(nwk%nWsys))
   allocate(nwk%channel_(nwk%nCh))
+  allocate(nwk%node_(nwk%nNode))
 
   read(un) clen_wsCode
   do jWsys = 1, nwk%nWsys
@@ -284,9 +286,25 @@ subroutine read_network(f, nwk)
     ch%node_(2)%lat = ch%lat(ch%n)
     do jNode = 1, 2
       node => ch%node_(jNode)
-      read(un) node%iNode, node%typ, node%elv, node%downleng
+      read(un) node%iNode, node%typ, node%elv, &
+               node%downleng, node%iNode_down
     enddo  ! jNode/
   enddo  ! jCh/
+
+  do iNode = 1, nwk%nNode
+    nwknode => nwk%node_(iNode)
+    read(un) nwknode%lon, nwknode%lat
+    read(un) nwknode%typ, nwknode%elv, nwknode%downleng, &
+             nwknode%iNode_down, nwknode%jCh_down
+
+    read(un) nwknode%nCh
+    allocate(nwknode%jCh(nwknode%nCh))
+    allocate(nwknode%jNode(nwknode%nCh))
+    allocate(nwknode%iNode(nwknode%nCh))
+    read(un) nwknode%jCh(:)
+    read(un) nwknode%jNode(:)
+    read(un) nwknode%iNode(:)
+  enddo  ! iNode
 
   close(un)
   !-------------------------------------------------------------
@@ -332,9 +350,10 @@ subroutine write_network(f, nwk)
   type(cmn_watsys_), pointer :: wsys
   type(cmn_channel_), pointer :: ch
   type(cmn_node_), pointer :: node
+  type(cmn_nwknode_), pointer :: nwknode
   integer :: jWsys
   integer :: jCh
-  integer :: jNode
+  integer :: jNode, iNode
 
   integer :: un
 
@@ -368,9 +387,22 @@ subroutine write_network(f, nwk)
     write(un) ch%leng
     do jNode = 1, 2
       node => ch%node_(jNode)
-      write(un) node%iNode, node%typ, node%elv, node%downleng
-    enddo  ! jNode/
-  enddo  ! iiCh/
+      write(un) node%iNode, node%typ, node%elv, &
+                node%downleng, node%iNode_down
+    enddo  ! jNode
+  enddo  ! iiCh
+
+  do iNode = 1, nwk%nNode
+    nwknode => nwk%node_(iNode)
+
+    write(un) nwknode%lon, nwknode%lat
+    write(un) nwknode%typ, nwknode%elv, nwknode%downleng, &
+              nwknode%iNode_down, nwknode%jCh_down
+    write(un) nwknode%nCh
+    write(un) nwknode%jCh(:)
+    write(un) nwknode%jNode(:)
+    write(un) nwknode%iNode(:)
+  enddo  ! iNode
 
   close(un)
   !-------------------------------------------------------------

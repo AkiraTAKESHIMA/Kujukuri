@@ -8,6 +8,8 @@ module c2_strnk_type
     real(8) :: elv
     real(8) :: downleng
     integer :: iNode  ! index in network
+    integer :: iNode_down
+    integer :: jCh_down
   end type
 
   type cmn_channel_
@@ -30,10 +32,12 @@ module c2_strnk_type
     integer :: typ
     real(8) :: elv
     real(8) :: downleng
+    integer :: iNode_down
+    integer :: jCh_down
     integer :: nCh
-    integer, pointer :: jCh(:)
-    integer, pointer :: jNode(:)
-    integer, pointer :: iNode(:)  ! Indices of nwknode on the opposite side of channels
+    integer, pointer :: jNode(:)  ! Index of itself on the edge
+    integer, pointer :: iNode(:)  ! Index of nwknode on the opposite side of channels
+    integer, pointer :: jCh(:)  ! Index of the edge
   end type
 
   type cmn_network_

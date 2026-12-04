@@ -31,12 +31,12 @@ contains
 !
 !===============================================================
 subroutine get_varopt(&
-  catmType, mode, task, &
+  meshType, mode, task, &
   opt_elv_in, opt_dir_in, opt_var_out &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_varopt'
-  character(*), intent(in) :: catmType
+  character(*), intent(in) :: meshType
   integer, intent(in) :: mode
   character(*), intent(in) :: task
   character(*), intent(out) :: opt_elv_in, opt_dir_in, opt_var_out
@@ -48,14 +48,16 @@ subroutine get_varopt(&
   !
   !-------------------------------------------------------------
   if( mode == MODE_TOPOMODIFICATION__AUTO )then
-    selectcase( catmType )
-    case( CATMTYPE__BASIN )
+    selectcase( meshType )
+    case( 'tile' )
       mode_ = 1
+    case( CATMTYPE__BASIN )
+      mode_ = 2
     case( CATMTYPE__NETWORK, &
           CATMTYPE__NETWORKSET )
-      mode_ = 2
+      mode_ = 3
     case default
-      call errend(ERROR_CODE__VALUE, 'catmType == '//str(catmType))
+      call errend(ERROR_CODE__VALUE, 'meshType == '//str(meshType))
     endselect
   else
     mode_ = mode
@@ -84,12 +86,28 @@ subroutine get_varopt(&
       call errend(ERROR_CODE__VALUE, 'task == '//str(task))
     endselect
   !-------------------------------------------------------------
-  ! Case: For J-FlwDir catchment
-  ! - rmriv -> fildep
+  ! Case: J-FlwDir tile
   case( 1 )
-    if( catmType /= CATMTYPE__BASIN )then
+    if( meshType /= 'tile' )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when catmType == '//str(catmType))
+        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+    endif
+
+    selectcase( task )
+    case( 'removeRiverChannelEffect' )
+      opt_elv_in = ''
+      opt_dir_in = ''
+      opt_var_out = '_rmriv'
+    case default
+      call errend(ERROR_CODE__VALUE, 'task == '//str(task))
+    endselect
+  !-------------------------------------------------------------
+  ! Case: J-FlwDir catchment
+  ! - rmriv -> fildep
+  case( 2 )
+    if( meshType /= CATMTYPE__BASIN )then
+      call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
+        str(mode_)//' cannot be selected when meshType == '//str(meshType))
     endif
 
     selectcase( task )
@@ -112,15 +130,14 @@ subroutine get_varopt(&
     case default
       call errend(ERROR_CODE__VALUE, 'task == '//str(task))
     endselect
-
   !-------------------------------------------------------------
-  ! Case: For StrRank catchment
+  ! Case: StrRank catchment
   ! - fitdir -> rmriv -> fildep
-  case( 2 )
-    if( catmType /= CATMTYPE__NETWORK .and. &
-        catmType /= CATMTYPE__NETWORKSET )then
+  case( 3 )
+    if( meshType /= CATMTYPE__NETWORK .and. &
+        meshType /= CATMTYPE__NETWORKSET )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when catmType == '//str(catmType))
+        str(mode_)//' cannot be selected when meshType == '//str(meshType))
     endif
 
     selectcase( task )

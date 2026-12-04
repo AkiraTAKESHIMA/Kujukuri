@@ -26,12 +26,7 @@ module mod_fitflwdir
   !-------------------------------------------------------------
   ! Private module variables
   !-------------------------------------------------------------
-  type :: node_
-    real(8) :: lon, lat
-    integer :: typ
-    integer :: iNode  ! index of nwknode
-    real(8) :: downleng
-    real(8) :: elv
+  type, extends(cmn_node_) :: node_
     logical :: is_outlet
   end type
 
@@ -42,26 +37,14 @@ module mod_fitflwdir
     integer :: gxs, gxe, gys, gye
   end type
 
-  type :: channel_
-    integer :: n
-    real(8), pointer :: lon(:), lat(:)
+  type, extends(cmn_channel_) :: channel_
     type(node_), pointer :: node(:)
     real(8) :: west, east, south, north
-    real(8) :: leng
     type(isct_) :: isct
     logical :: is_isolated
   end type
 
-  type :: nwknode_
-    real(8) :: lon, lat
-    integer :: nCh
-    integer, pointer :: jCh(:)
-    integer, pointer :: jNode(:)
-    integer, pointer :: iNode(:)  ! opposite side nwknode
-    integer :: typ
-    real(8) :: downleng
-    integer :: iNode_to_outlet
-    integer :: jjCh_to_outlet
+  type, extends(cmn_nwknode_) :: nwknode_
   end type
 
   type :: network_
@@ -195,9 +178,8 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
   type(network_) :: nwk
   type(channel_), pointer :: ch
-  type(node_), pointer :: node, node2
   type(isct_), pointer :: ci
-  type(nwknode_), pointer :: nwknode
+  type(nwknode_), pointer :: nwknode, nwknode2
   type(cmn_network_) :: cmnnwk
   integer(1), allocatable :: isc(:,:)  !(xs:xe,ys:ye)
   integer(1), allocatable :: rel(:,:)  !(xs:xe,ys:ye)
@@ -215,18 +197,14 @@ subroutine fitFlwDirToRiverNetwork__network(&
   integer :: nNode_src
   integer :: nCh_isolated
   integer :: jCh, jjCh
-  integer :: is, ie, iis, iie
-  integer :: jNode
+  integer :: is, ie
   integer :: iNode, iiNode
-  integer :: mNode_up, mNode_down
-  real(8) :: downleng_min
   integer :: chdir
   integer :: nMesh, iMesh, jMesh, kMesh
   logical :: is_updated
   logical :: is_ok
   integer :: igx, igy, jgx, jgy, kgx, kgy, gx, gy, gxx, gyy
   integer :: gx_next, gy_next
-  integer :: isc1, isc2
   integer :: n, i
   real(8) :: angle_in, angle_target
   real(8) :: angle_join, angle_join_min
@@ -350,7 +328,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
   f = get_f_network_mesh(resl, 'dir', id)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(fdr, f, dtype=DTYPE_INT4) )
+  call traperr( rbin(fdr, f) )
 
   f = get_f_network_mesh(resl, 'elv', id)
   call logmsg('Reading '//str(f))
@@ -359,139 +337,6 @@ subroutine fitFlwDirToRiverNetwork__network(&
   f = get_f_network_mesh(resl, 'rel', id)
   call logmsg('Reading '//str(f))
   call traperr( rbin(rel, f) )
-
-  call logext()
-  !-------------------------------------------------------------
-  ! Make node list
-  !-------------------------------------------------------------
-  call logent('Making node list')
-
-  nwk%nNode = nwk%nCh * 2
-  allocate(nwk%node(nwk%nNode))
-
-  call realloc(lst_lon, nwk%nNode)
-  call realloc(lst_lat, nwk%nNode)
-  call realloc(lst_jCh, nwk%nNode)
-  call realloc(lst_jNode, nwk%nNode)
-
-  iNode = 0
-  do jCh = 1, nwk%nCh
-    ch => nwk%channel(jCh)
-    do jNode = 1, 2
-      node => ch%node(jNode)
-      call add(iNode)
-
-      lst_lon(iNode) = node%lon
-      lst_lat(iNode) = node%lat
-      lst_jCh(iNode) = jCh
-      lst_jNode(iNode) = jNode
-    enddo  ! jNode/
-  enddo  ! jCh/
-
-  iNode = 0
-  allocate(arg(nwk%nNode))
-  call argsort(lst_lon, arg)
-  call sort(lst_lon, arg)
-  call sort(lst_lat, arg)
-  call sort(lst_jCh, arg)
-  call sort(lst_jNode, arg)
-  ie = 0
-  do while( ie < nwk%nNode )
-    is = ie + 1
-    ie = is
-    do while( ie < nwk%nNode )
-      if( lst_lon(ie+1) /= lst_lon(is) ) exit
-      ie = ie + 1
-    enddo
-    call argsort(lst_lat(is:ie), arg(is:ie))
-    call sort(lst_lat(is:ie), arg(is:ie))
-    call sort(lst_jCh(is:ie), arg(is:ie))
-    call sort(lst_jNode(is:ie), arg(is:ie))
-    iie = is - 1
-    do while( iie < ie )
-      iis = iie + 1
-      iie = iis
-      do while( iie < ie )
-        if( lst_lat(iie+1) /= lst_lat(iis) ) exit
-        iie = iie + 1
-      enddo
-
-      call add(iNode)
-      nwknode => nwk%node(iNode)
-
-      nwknode%lon = lst_lon(iis)
-      nwknode%lat = lst_lat(iis)
-
-      nwknode%nCh = iie - iis + 1
-
-      allocate(nwknode%jCh(nwknode%nCh))
-      allocate(nwknode%jNode(nwknode%nCh))
-      nwknode%jCh(:)   = lst_jCh(iis:iie)
-      nwknode%jNode(:) = lst_jNode(iis:iie)
-
-      node => nwk%channel(lst_jCh(iis))%node(lst_jNode(iis))
-      
-      nwknode%typ = node%typ
-      nwknode%downleng = node%downleng
-
-      do jjCh = iis, iie
-        node => nwk%channel(lst_jCh(jjCh))%node(lst_jNode(jjCh))
-        node%iNode = iNode
-      enddo
-    enddo  ! iis, iie/
-  enddo  ! is, ie/
-
-  nwk%nNode = iNode
-  call logmsg('Nodes: '//str(nwk%nNode))
-
-  deallocate(arg)
-  call realloc(lst_lon, 0)
-  call realloc(lst_lat, 0)
-  call realloc(lst_jCh, 0)
-  call realloc(lst_jNode, 0)
-
-  ! Info. of opposite side node
-  do iNode = 1, nwk%nNode
-    nwknode => nwk%node(iNode)
-
-    allocate(nwknode%iNode(nwknode%nCh))
-    nwknode%iNode_to_outlet = 0
-    downleng_min = EARTH_R
-    is_ok = .true.
-    do jjCh = 1, nwknode%nCh
-      ch => nwk%channel(nwknode%jCh(jjCh))
-      node => ch%node(3-nwknode%jNode(jjCh))
-      nwknode%iNode(jjCh) = node%iNode
-      if( node%downleng < downleng_min )then
-        downleng_min = node%downleng
-        nwknode%iNode_to_outlet = node%iNode
-        nwknode%jjCh_to_outlet = jjCh
-      elseif( node%downleng == downleng_min )then
-        if( node%iNode /= nwknode%iNode_to_outlet )then
-          if( ch%leng < nwk%channel(nwknode%jjCh_to_outlet)%leng )then
-            nwknode%iNode_to_outlet = node%iNode
-            nwknode%jjCh_to_outlet = jjCh
-          elseif( ch%leng == nwk%channel(nwknode%jjCh_to_outlet)%leng )then
-            is_ok = .false.
-          endif
-        endif
-      endif
-    enddo  ! jjCh/
-
-    if( .not. is_ok )then
-      call logmsg('node#'//str(iNode)//' '//slonlat(nwknode%lon, nwknode%lat)//&
-        ' iNode_to_outlet: '//str(nwknode%iNode_to_outlet)//&
-        ' downleng: '//str(nwknode%downleng)//&
-        ' downleng_min: '//str(downleng_min))
-      do jjCh = 1, nwknode%nCh
-        node => nwk%channel(nwknode%jCh(jjCh))%node(3-nwknode%jNode(jjCh))
-        call logmsg('node#'//str(node%iNode,dgt(nwk%nNode))//&
-         ' '//slonlat(node%lon, node%lat)//' downleng: '//str(node%downleng))
-      enddo
-      call logmsg('Same distance to outlet and same channel length: not implemented yet')
-      stop
-    endif
-  enddo  ! iNode/
 
   call logext()
   !-------------------------------------------------------------
@@ -506,36 +351,18 @@ subroutine fitFlwDirToRiverNetwork__network(&
   do iNode = 1, nwk%nNode
     nwknode => nwk%node(iNode)
 
-    mNode_up = 0
-    mNode_down = 0
-    do jjCh = 1, nwknode%nCh
-      jCh = nwknode%jCh(jjCh)
-      jNode = nwknode%jNode(jjCh)
-      ch => nwk%channel(jCh)
-      node => ch%node(jNode)
-      node2 => ch%node(3-jNode)
-      if( node%downleng > node2%downleng )then
-        call add(mNode_up)
-      else
-        call add(mNode_down)
-      endif
-    enddo  ! jjCh/
-
-    ! source
-    if( mNode_up > 0 .and. mNode_down == 0 )then
+    selectcase( nwknode%typ )
+    case( NODETYPE_NEW__SRC )
       call add(nNode_src)
       lst_iNode_src(nNode_src) = iNode
       lst_dist_src(nNode_src) = nwknode%downleng
-
-    ! outlet
-    elseif( mNode_up == 0 .and. mNode_down > 0 )then
+    case( NODETYPE_NEW__OUT, &
+          NODETYPE_NEW__INTER )
       continue
-
-    ! other
-    else
-      continue
-
-    endif
+    case default
+      call errend(ERROR_CODE__VALUE, &
+        'nwknode%typ == '//str(nwknode%typ))
+    endselect
   enddo  ! iNode/
 
   call logmsg('Sources: '//str(nNode_src))
@@ -561,15 +388,8 @@ subroutine fitFlwDirToRiverNetwork__network(&
     iNode = lst_iNode_src(iiNode)
     nwknode => nwk%node(iNode)
     do while( nwknode%downleng > 0.d0 )
-      jjCh = nwknode%jjCh_to_outlet
-      jCh = nwknode%jCh(jjCh)
-      jNode = nwknode%jNode(jjCh)
-
-      ch => nwk%channel(jCh)
-      ch%is_isolated = .false.
-
-      iNode = nwknode%iNode_to_outlet
-      nwknode => nwk%node(nwknode%iNode_to_outlet)
+      nwk%channel(nwknode%jCh_down)%is_isolated = .false.
+      nwknode => nwk%node(nwknode%iNode_down)
     enddo  ! while nwknode%downleng > 0
   enddo  ! iiNode
 
@@ -616,9 +436,12 @@ subroutine fitFlwDirToRiverNetwork__network(&
   do iiNode = 1, nNode_src
     iNode = lst_iNode_src(iiNode)
     nwknode => nwk%node(iNode)
-    !call logmsg('src node#'//str(iNode,dgt(nwk%nNode))//' dist '//str(nwknode%downleng))
+    call logmsg('source#'//str(iiNode)//' node#'//str(iNode))
 
     !debug_this = iNode == 10658
+    if( debug_this )then
+      call logmsg('src node#'//str(iNode,dgt(nwk%nNode))//' dist '//str(nwknode%downleng))
+    endif
     !-----------------------------------------------------------
     ! Rasterize the channels
     !-----------------------------------------------------------
@@ -630,28 +453,28 @@ subroutine fitFlwDirToRiverNetwork__network(&
         call errend(ERROR_CODE__CONDITION, 'iter > thresh')
       endif
 
-      jjCh = nwknode%jjCh_to_outlet
-      jCh = nwknode%jCh(jjCh)
-      jNode = nwknode%jNode(jjCh)
-
-      ch => nwk%channel(jCh)
+      ch => nwk%channel(nwknode%jCh_down)
       ci => ch%isct
 
-      if( jNode == 1 )then
+      if( ch%node(2)%iNode == nwknode%iNode_down )then
         chdir = 1
         is = 1
         ie = ci%n
-      else
+      elseif( ch%node(1)%iNode == nwknode%iNode_down )then
         chdir = -1
         is = ci%n
         ie = 1
+      else
+        call errend(ERROR_CODE__CONDITION, &
+          'Inconsistency in the network node indices')
       endif
 
       if( debug_this )then
-        call logmsg('ch#'//str(jCh,dgt(nwk%nCh))//' dir '//str(chdir,2)//&
-          ' '//slonlat(ch%node(jNode)%lon,ch%node(jNode)%lat)//&
-          ' - '//str(slonlat(ch%node(3-jNode)%lon,ch%node(3-jNode)%lat))//&
-          ' dist: '//str(nwk%node(ch%node(3-jNode)%iNode)%downleng)//&
+        nwknode2 => nwk%node(nwknode%iNode_down)
+        call logmsg('ch#'//str(nwknode%jCh_down,dgt(nwk%nCh))//' dir '//str(chdir,2)//&
+          ' '//slonlat(nwknode%lon,nwknode%lat)//&
+          ' - '//str(slonlat(nwknode2%lon,nwknode2%lat))//&
+          ' dist: '//str(nwk%node(nwknode2%iNode)%downleng)//&
           '\n['//str((/ci%gx(1),ci%gy(1)/),DGT_GXY,',')//'] - ['//&
           str((/ci%gx(ci%n),ci%gy(ci%n)/),DGT_GXY,',')//']'//&
           ' n: '//str(ci%n))
@@ -659,8 +482,9 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
       call update_list_isct()
 
-      iNode = nwknode%iNode_to_outlet
-      nwknode => nwk%node(nwknode%iNode_to_outlet)
+      !iNode = nwknode%iNode_to_outlet
+      !nwknode => nwk%node(nwknode%iNode_to_outlet)
+      nwknode => nwk%node(nwknode%iNode_down)
       !call logmsg('  - node#'//str(iNode,dgt(nwk%nNode))//' dist '//str(nwknode%downleng))
     enddo  ! while nwknode%downleng > 0
 
@@ -1296,7 +1120,7 @@ end subroutine update_list_isct
 !---------------------------------------------------------------
 subroutine make_continuous_mesh_line()
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = '__IP__make_continuous_mesh_line'
+  character(CLEN_PROC), parameter :: PRCNAM = 'IP__make_continuous_mesh_line'
   !-------------------------------------------------------------
   ! Integrate intersections with same mesh
   !-------------------------------------------------------------
@@ -1504,10 +1328,12 @@ subroutine copy_cmnnwk(cmn, nwk)
 
   type(cmn_channel_), pointer :: cch
   type(cmn_node_), pointer :: cnode
+  type(cmn_nwknode_), pointer :: cnwknode
   type(channel_), pointer :: ch
   type(node_), pointer :: node
+  type(nwknode_), pointer :: nwknode
   integer :: jCh
-  integer :: jNode
+  integer :: jNode, iNode
 
   nwk%id = cmn%id
 
@@ -1537,6 +1363,28 @@ subroutine copy_cmnnwk(cmn, nwk)
       node%iNode = cnode%iNode
     enddo  ! jNode/
   enddo  ! jCh/
+
+  nwk%nNode = cmn%nNode
+  allocate(nwk%node(nwk%nNode))
+  do iNode = 1, nwk%nNode
+    cnwknode => cmn%node_(iNode)
+    nwknode => nwk%node(iNode)
+
+    nwknode%lon        = cnwknode%lon
+    nwknode%lat        = cnwknode%lat
+    nwknode%typ        = cnwknode%typ
+    nwknode%elv        = cnwknode%elv
+    nwknode%downleng   = cnwknode%downleng
+    nwknode%iNode_down = cnwknode%iNode_down
+    nwknode%jCh_down   = cnwknode%jCh_down
+    nwknode%nCh = cnwknode%nCh
+    allocate(nwknode%jNode(nwknode%nCh))
+    allocate(nwknode%iNode(nwknode%nCh))
+    allocate(nwknode%jCh(nwknode%nCh))
+    nwknode%jCh(:)   = cnwknode%jCh(:)
+    nwknode%jNode(:) = cnwknode%jNode(:)
+    nwknode%iNode(:) = cnwknode%iNode(:)
+  enddo  ! iNode
 end subroutine copy_cmnnwk
 !===============================================================
 !

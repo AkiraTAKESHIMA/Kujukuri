@@ -555,16 +555,25 @@ end subroutine calcUpperArea__core
 !
 !===============================================================
 subroutine removeRiverChannelEffect(&
-  catmType, resl, modification, id, &
+  meshType, resl, modification, id, &
   overwrite &
 )
   use c2_jflw_const, &
     jflw_set_resolution => set_resolution
   use c3_jflw_util, only: &
     jflw_get_id_range
+  use c2_jflw_grid, only: &
+    gxs_of_tx, &
+    gxe_of_tx, &
+    gys_of_ty, &
+    gye_of_ty
   use c3_jflw_io, only: &
+    jflw_tilename                   , &
     jflw_strid                      , &
+    jflw_get_tile_index             , &
+    jflw_read_map_from_tile         , &
     jflw_read_basin_domain_from_each, &
+    jflw_get_f_map_tile             , &
     jflw_get_f_map_basin            
   use c3_strnk_io, only: &
     strnk_read_network_mesh_domain, &
@@ -574,7 +583,7 @@ subroutine removeRiverChannelEffect(&
     get_varopt
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'removeRiverChannelEffect'
-  character(*), intent(in) :: catmType
+  character(*), intent(in) :: meshType
   character(*), intent(in) :: resl
   integer     , intent(in) :: modification
   character(*), intent(in) :: id
@@ -582,12 +591,24 @@ subroutine removeRiverChannelEffect(&
 
   character(CLEN_PATH) :: opt_elv_in, opt_dir_in, opt_var_out
   character(32) :: id_
+  character(32) :: tilename
   integer :: id_int, idmin_int, idmax_int
   real(8), pointer :: elv(:,:)
   real(8), pointer :: upa(:,:)
   real(8), pointer :: aelv(:,:)
+  real(8), pointer :: glon(:), glat(:)
+  real(8), pointer :: xsize(:), ysize(:), gsize(:)
+  real(8), pointer :: upa_tile(:,:)
   integer :: nCatm, iCatm
   integer :: nx, ny, gxs, gxe, gys, gye
+  integer :: gxs_tile, gxe_tile, gys_tile, gye_tile
+  integer :: mx_width, my_width
+  integer :: mx_land, my_land
+  integer :: mx_margin, my_margin
+  real(8) :: width
+  real(8) :: radius
+  integer :: tx, ty
+  integer :: itx, ity
   real(8) :: west, east, south, north
 
   logical :: is_done
@@ -595,22 +616,65 @@ subroutine removeRiverChannelEffect(&
   integer :: un
   character :: c_
 
+  ! TMP
+  real(8) :: param_width_s = 0.427d0
+  real(8) :: param_width_c = 6.387d0
+  real(8), parameter :: RADIUS_RATIO = 3.d0
+  real(8), parameter :: RADIUS_MIN = 100.d0  ! [m]
+  real(8), parameter :: UPA_RIV_THRESH = 1.d0  ! [km2]
+  real(8), parameter :: RIV_RATIO_THRESH = 0.05d0
+
   call logbgn(PRCNAM, MODNAM)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   call get_varopt(&
-    catmType, modification, PRCNAM, &
+    meshType, modification, PRCNAM, &
     opt_elv_in, opt_dir_in, opt_var_out &
   )
 
   call jflw_set_resolution(resl)
 
   nullify(elv, upa, aelv)
+  nullify(upa_tile)
+  nullify(glon, glat)
+  nullify(xsize, ysize, gsize)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  selectcase( catmType )
+  selectcase( meshType )
+  !-------------------------------------------------------------
+  ! Case: J-FlwDir tile
+  case( 'tile' )
+    tilename = id
+
+    if( tilename == '' )then
+      do ity = 1, NTY
+      do itx = 1, NTX
+        f = jflw_get_f_map_tile(resl, 'elv', itx, ity)
+        if( .not. file_exists(f) ) cycle
+
+        tilename = jflw_tilename(itx, ity)
+        call logmsg('Tile '//str(tilename))
+
+        call prep_tile(tilename, is_done)
+        if( is_done ) cycle
+        call prep_common()
+        call core()
+        call output_tile(tilename)
+      enddo  ! itx
+      enddo  ! ity
+
+    else
+      call logmsg('Tile '//str(tilename))
+
+      call prep_tile(tilename, is_done)
+      if( .not. is_done )then
+        call prep_common()
+        call core()
+        call output_tile(tilename)
+      endif
+    endif
   !-------------------------------------------------------------
   ! Case: J-FlwDir basin
   case( CATMTYPE__BASIN )
@@ -623,16 +687,20 @@ subroutine removeRiverChannelEffect(&
       do id_int = idmin_int, idmax_int
         id_ = jflw_strid(id_int)
         call logmsg('Basin '//str(id_))
+
         call prep_basin(id_, is_done)
         if( is_done ) cycle
+        call prep_common()
         call core()
         call output_basin(id_)
       enddo
 
     else
       call logmsg('Basin '//str(id))
+
       call prep_basin(id, is_done)
       if( .not. is_done )then
+        call prep_common()
         call core()
         call output_basin(id)
       endif
@@ -647,11 +715,14 @@ subroutine removeRiverChannelEffect(&
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nCatm
       read(un,*)
+
       do iCatm = 1, nCatm
         read(un,*) c_, id_
         call logmsg('Network '//str(id_))
+
         call prep_network(id_, is_done)
         if( is_done ) cycle
+        call prep_common()
         call core()
         call output_network(id_)
       enddo  ! iCatm
@@ -659,8 +730,10 @@ subroutine removeRiverChannelEffect(&
 
     else
       call logmsg('Network '//str(id))
+
       call prep_network(id, is_done)
       if( .not. is_done )then
+        call prep_common()
         call core()
         call output_network(id)
       endif
@@ -668,12 +741,12 @@ subroutine removeRiverChannelEffect(&
   !-------------------------------------------------------------
   ! Case: networkset
   case( CATMTYPE__NETWORKSET )
-    call errend(ERROR_CODE__NOIMPLEMENTATION, 'catmType == '//str(catmType))
+    call errend(ERROR_CODE__NOIMPLEMENTATION, 'meshType == '//str(meshType))
 
   !-------------------------------------------------------------
   ! Case: ERROR
   case default
-    call errend(ERROR_CODE__VALUE, 'catmType == '//str(catmType))
+    call errend(ERROR_CODE__VALUE, 'meshType == '//str(meshType))
 
   endselect
   !-------------------------------------------------------------
@@ -682,10 +755,162 @@ subroutine removeRiverChannelEffect(&
   call realloc(elv, 0)
   call realloc(upa, 0)
   call realloc(aelv, 0)
+  call realloc(upa_tile, 0)
+  call realloc(glon, 0)
+  call realloc(glat, 0)
+  call realloc(xsize, 0)
+  call realloc(ysize, 0)
+  call realloc(gsize, 0)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 !---------------------------------------------------------------
 contains
+!---------------------------------------------------------------
+subroutine prep_common()
+  use c2_jflw_grid, only: &
+    west_of_gx, &
+    east_of_gx, &
+    south_of_gy, &
+    north_of_gy, &
+    center_of_gx, &
+    center_of_gy
+  implicit none
+  integer :: igx, igy
+
+  call realloc(glon, (/gxs/), (/gxe/))
+  call realloc(glat, (/gys/), (/gye/))
+  do igx = gxs, gxe
+    glon(igx) = center_of_gx(igx)
+  enddo
+  do igy = gys, gye
+    glat(igy) = center_of_gy(igy)
+  enddo
+
+  call realloc(xsize, (/gys/), (/gye/))
+  call realloc(ysize, (/gys/), (/gye/))
+  call realloc(gsize, (/gys/), (/gye/))
+  do igy = gys, gye
+    xsize(igy) = dist_earth(0.d0, glat(igy), GRIDSIZE_LON, glat(igy))
+    ysize(igy) = dist_earth(0.d0, north_of_gy(igy), 0.d0, south_of_gy(igy))
+    gsize(igy) = (&
+      dist_earth(0.d0, north_of_gy(igy), GRIDSIZE_LON, south_of_gy(igy)) * 2 &
+      + xsize(igy) + ysize(igy) &
+    ) / 4
+  enddo
+end subroutine prep_common
+!---------------------------------------------------------------
+subroutine prep_tile(tilename, is_done)
+  use c2_jflw_grid, only: &
+    south_of_gy, &
+    north_of_gy, &
+    center_of_gy
+  implicit none
+  character(*), intent(in) :: tilename
+  logical, intent(out) :: is_done
+
+  integer :: igx, igy
+  integer :: ix, iy
+
+  call logbgn(PRCNAM, MODNAM, '-p')
+  !-------------------------------------------------------------
+  call jflw_get_tile_index(tilename, tx, ty)
+
+  is_done = .not. overwrite .and. &
+    file_exists(jflw_get_f_map_tile(resl, 'elv', tx, ty, opt_var_out))
+  if( is_done )then
+    call logmsg('Output file already exists.')
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+
+  gxs_tile = gxs_of_tx(tx)
+  gxe_tile = gxe_of_tx(tx)
+  gys_tile = gys_of_ty(ty)
+  gye_tile = gye_of_ty(ty)
+  !-------------------------------------------------------------
+  ! Calc. margin
+  !-------------------------------------------------------------
+  call realloc(upa_tile, (/1,1/), (/MX,MY/))
+
+  call jflw_read_map_from_tile(&
+    resl, 'upa', DTYPE_REAL, real(UPA_MISS,8), &
+    gxs_tile, gys_tile, &
+    upa_tile &
+  )
+
+  call realloc(xsize, (/gys_tile/), (/gye_tile/))
+  call realloc(ysize, (/gys_tile/), (/gye_tile/))
+  do igy = gys_tile, gye_tile
+    xsize(igy) = dist_earth(0.d0, center_of_gy(igy), GRIDSIZE_LON, center_of_gy(igy))
+    ysize(igy) = dist_earth(0.d0, north_of_gy(igy), 0.d0, south_of_gy(igy))
+  enddo
+
+  mx_margin = 0
+  my_margin = 0
+  do igy = gys_tile, gye_tile
+  do igx = gxs_tile, gxe_tile
+    ix = igx - gxs_tile + 1
+    iy = igy - gys_tile + 1
+    if( upa_tile(ix,iy) < UPA_RIV_THRESH ) cycle
+
+    call calc_range_land(&
+      upa_tile(ix,iy), xsize(igy), ysize(igy), &
+      param_width_s, param_width_c, &
+      radius_ratio, radius_min, &
+      width, mx_width, my_width, &
+      radius, mx_land, my_land &
+    )
+
+    mx_margin = max(mx_margin, mx_land)
+    my_margin = max(my_margin, my_land)
+  enddo  ! igx
+  enddo  ! igy
+
+  deallocate(xsize)
+  deallocate(ysize)
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  gxs = gxs_tile - mx_margin
+  gxe = gxe_tile + mx_margin
+  gys = gys_tile - my_margin
+  gye = gye_tile + my_margin
+
+  call realloc(elv, (/gxs,gys/), (/gxe,gye/))
+  call realloc(upa, (/gxs,gys/), (/gxe,gye/))
+  call realloc(aelv, (/gxs,gys/), (/gxe,gye/))
+
+  call jflw_read_map_from_tile(&
+    resl, 'elv', DTYPE_REAL, real(ELV_MISS,8), &
+    gxs, gys, &
+    elv &
+  )
+  call jflw_read_map_from_tile(&
+    resl, 'upa', DTYPE_REAL, real(UPA_MISS,8), &
+    gxs, gys, &
+    upa &
+  )
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine prep_tile
+!---------------------------------------------------------------
+subroutine output_tile(tilename)
+  implicit none
+  character(*), intent(in) :: tilename
+
+  call logbgn(PRCNAM, MODNAM, '-p')
+  !-------------------------------------------------------------
+  call logent('Saving data')
+
+  f = jflw_get_f_map_tile(resl, 'elv', tx, ty, opt_var_out)
+  call logmsg('Writing '//str(f))
+  call traperr( mkdir(dirname(f)) )
+  call traperr( wbin(aelv(gxs_tile:gxe_tile,gys_tile:gye_tile), f, dtype=DTYPE_REAL) )
+
+  call logext()
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine output_tile
 !---------------------------------------------------------------
 subroutine prep_basin(id, is_done)
   implicit none
@@ -712,9 +937,9 @@ subroutine prep_basin(id, is_done)
     echo=.true. &
   )
 
-  call realloc(elv, (/1,1/), (/nx,ny/))
-  call realloc(upa, (/1,1/), (/nx,ny/))
-  call realloc(aelv, (/1,1/), (/nx,ny/))
+  call realloc(elv, (/gxs,gys/), (/gxe,gye/))
+  call realloc(upa, (/gxs,gys/), (/gxe,gye/))
+  call realloc(aelv, (/gxs,gys/), (/gxe,gye/))
 
   f = jflw_get_f_map_basin(resl, 'elv', id)
   call logmsg('Reading '//str(f))
@@ -723,6 +948,9 @@ subroutine prep_basin(id, is_done)
   f = jflw_get_f_map_basin(resl, 'upa', id)
   call logmsg('Reading '//str(f))
   call traperr( rbin(upa, f, dtype=DTYPE_REAL) )
+
+  mx_margin = 0
+  my_margin = 0
 
   call logext()
   !-------------------------------------------------------------
@@ -773,9 +1001,9 @@ subroutine prep_network(id, is_done)
     echo=.true. &
   )
 
-  call realloc(elv, (/1,1/), (/nx,ny/))
-  call realloc(upa, (/1,1/), (/nx,ny/))
-  call realloc(aelv, (/1,1/), (/nx,ny/))
+  call realloc(elv, (/gxs,gys/), (/gxe,gye/))
+  call realloc(upa, (/gxs,gys/), (/gxe,gye/))
+  call realloc(aelv, (/gxs,gys/), (/gxe,gye/))
 
   f = strnk_get_f_network_mesh(resl, 'elv', id, opt_elv_in)
   call logmsg('Reading '//str(f))
@@ -784,6 +1012,9 @@ subroutine prep_network(id, is_done)
   f = strnk_get_f_network_mesh(resl, 'upa', id, opt_dir_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(upa, f, dtype=DTYPE_REAL) )
+
+  mx_margin = 0
+  my_margin = 0
 
   call logext()
   !-------------------------------------------------------------
@@ -812,7 +1043,14 @@ end subroutine output_network
 subroutine core()
   implicit none
 
-  call removeRiverChannelEffect__core(elv, upa, aelv)
+  call removeRiverChannelEffect__core(&
+    elv, upa, mx_margin, my_margin, &
+    glon, glat, xsize, ysize, gsize, &
+    upa_riv_thresh, riv_ratio_thresh, &
+    param_width_s, param_width_c, &
+    radius_ratio, radius_min, &
+    aelv &
+  )
 end subroutine core
 !---------------------------------------------------------------
 end subroutine removeRiverChannelEffect
@@ -820,20 +1058,293 @@ end subroutine removeRiverChannelEffect
 !
 !===============================================================
 subroutine removeRiverChannelEffect__core(&
+  elv, upa, mx_margin, my_margin, &
+  glon, glat, xsize, ysize, gsize, &
+  upa_riv_thresh, riv_ratio_thresh, &
+  param_width_s, param_width_c, &
+  radius_ratio, radius_min, &
+  aelv &
+)
+  use c2_jflw_const
+  use c2_jflw_grid, only: &
+    west_of_gx, &
+    east_of_gx, &
+    south_of_gy, &
+    north_of_gy, &
+    center_of_gx, &
+    center_of_gy
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'removeRiverChannelEffect__core'
+  real(8), pointer :: elv(:,:)  ! in
+  real(8), pointer :: upa(:,:)  ! in
+  integer, intent(in) :: mx_margin, my_margin
+  real(8), pointer :: glon(:), glat(:)  ! in
+  real(8), pointer :: xsize(:), ysize(:), gsize(:)  ! in
+  real(8), intent(in) :: upa_riv_thresh
+  real(8), intent(in) :: riv_ratio_thresh
+  real(8), intent(in) :: param_width_s, param_width_c
+  real(8), intent(in) :: radius_ratio, radius_min
+  real(8), pointer :: aelv(:,:)  ! out
+
+  real(8), allocatable :: riv_ratio(:,:)
+  real(8), allocatable :: upa_belong(:,:)
+  real(8), pointer :: dist_in_radius(:,:)
+  real(8), pointer :: lst_elv(:), lst_weight(:)
+  integer, pointer :: arg(:)
+  integer :: nx, ny, gxs, gxe, gys, gye
+  integer :: gxs_inner, gxe_inner, gys_inner, gye_inner
+  integer :: igx, igy, jgx, jgy
+  integer :: jx
+  integer :: mx_width, my_width
+  integer :: mx_land, my_land
+  integer :: mx_land_max, my_land_max
+  real(8) :: dist
+  real(8) :: riv_ratio_this
+  real(8) :: width
+  real(8) :: radius
+  real(8) :: weight, weight_sum
+  integer :: n, i
+
+  logical :: debug
+
+  call logbgn(PRCNAM, MODNAM, '-p')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  gxs = lbound(elv,1)
+  gxe = ubound(elv,1)
+  gys = lbound(elv,2)
+  gye = ubound(elv,2)
+  nx = size(elv,1)
+  ny = size(elv,2)
+
+  gxs_inner = gxs + mx_margin
+  gxe_inner = gxe - mx_margin
+  gys_inner = gys + my_margin
+  gye_inner = gye - my_margin
+  !-------------------------------------------------------------
+  ! Calc. dist. from rivers
+  !-------------------------------------------------------------
+  call logent('Calculating dist. from rivers')
+
+  allocate(riv_ratio(gxs:gxe,gys:gye))
+  allocate(upa_belong(gxs:gxe,gys:gye))
+  riv_ratio(:,:) = 0.d0
+  upa_belong(:,:) = 0.d0
+
+  do igy = gys, gye
+  do igx = gxs, gxe
+    if( upa(igx,igy) < upa_riv_thresh ) cycle
+
+    call calc_range_width(&
+      upa(igx,igy), param_width_s, param_width_c, &
+      xsize(igy), ysize(igy), &
+      width, mx_width, my_width &
+    )
+
+    do jgy = max(gys,igy-my_width), min(gye,igy+my_width)
+    do jgx = max(gxs,igx-mx_width), min(gxe,igx+mx_width)
+      if( elv(jgx,jgy) == ELV_MISS ) cycle
+      dist = dist_earth(glon(igx), glat(igy), glon(jgx), glat(jgy))
+      riv_ratio_this = min(1.d0, max(0.d0, (width - dist) / gsize(igy) + 0.5d0))
+      if( riv_ratio_this > riv_ratio(jgx,jgy) )then
+        riv_ratio(jgx,jgy) = riv_ratio_this
+        upa_belong(jgx,jgy) = upa(igx,igy)
+      elseif( riv_ratio_this == riv_ratio(jgx,jgy) )then
+        if( upa(igx,igy) > upa_belong(jgx,jgy) )then
+          upa_belong(jgx,jgy) = upa(igx,igy)
+        endif
+      endif
+    enddo  ! jgx
+    enddo  ! jgy
+  enddo  ! igx
+  enddo  ! igy
+
+  call traperr( wbin(riv_ratio(gxs_inner:gxe_inner,gys_inner:gye_inner), &
+    'tmp/riv_ratio.bin', replace=.true.) )
+
+  call logext()
+  !-------------------------------------------------------------
+  ! Modify elevation
+  !-------------------------------------------------------------
+  call logent('Modifying elevation')
+
+  aelv(:,:) = elv(:,:)
+
+  allocate(dist_in_radius(0:0,0:0))
+  nullify(lst_elv, lst_weight, arg)
+
+  do igy = gys_inner, gye_inner
+print*, igy, (igy-gys_inner+1)/real(gye_inner-gys_inner+1)
+    mx_land_max = 0
+    my_land_max = 0
+    do igx = gxs_inner, gxe_inner
+      if( riv_ratio(igx,igy) < riv_ratio_thresh ) cycle
+
+      call calc_range_land(&
+        upa_belong(igx,igy), xsize(igy), ysize(igy), &
+        param_width_s, param_width_c, &
+        radius_ratio, radius_min, &
+        width, mx_width, my_width, &
+        radius, mx_land, my_land &
+      )
+
+      mx_land_max = max(mx_land, mx_land_max)
+      my_land_max = max(my_land, my_land_max)
+    enddo  ! igx
+
+    mx_land = ubound(dist_in_radius,1)
+    my_land = ubound(dist_in_radius,2)
+    if( mx_land_max > mx_land ) mx_land = mx_land_max * 2
+    if( my_land_max > my_land ) my_land = my_land_max * 2
+    if( mx_land > ubound(dist_in_radius,1) .or. my_land > ubound(dist_in_radius,2) )then
+      call realloc(dist_in_radius, (/0,-my_land/), (/mx_land,my_land/), clear=.true.)
+      call realloc(lst_elv, (mx_land*2+1)*(my_land*2+1))
+      call realloc(lst_weight, (mx_land*2+1)*(my_land*2+1))
+      call realloc(arg, (mx_land*2+1)*(my_land*2+1))
+    endif
+
+    do jgy = max(gys,igy-my_land_max), min(gye,igy+my_land_max)
+    do jx = 0, mx_land_max
+      dist_in_radius(jx,jgy-igy) = dist_earth(0.d0, glat(igy), GRIDSIZE_LON*jx, glat(jgy))
+    enddo
+    enddo
+
+    do igx = gxs_inner, gxe_inner
+debug = igx == 64836 .and. igy == 36318
+      if( riv_ratio(igx,igy) < riv_ratio_thresh ) cycle
+
+      call calc_range_land(&
+        upa_belong(igx,igy), xsize(igy), ysize(igy), &
+        param_width_s, param_width_c, &
+        radius_ratio, radius_min, &
+        width, mx_width, my_width, &
+        radius, mx_land, my_land &
+      )
+
+      n = 0
+      weight_sum = 0.d0
+      !aelv(igx,igy) = 0.d0
+      do jgy = max(gys,igy-my_land), min(gye,igy+my_land)
+      do jgx = max(gxs,igx-mx_land), min(gxe,igx+mx_land)
+        if( riv_ratio(jgx,jgy) >= riv_ratio_thresh ) cycle
+        if( elv(jgx,jgy) == ELV_MISS ) cycle
+
+        dist = dist_in_radius(abs(jgx-igx),jgy-igy)
+        weight = 1.d0 - riv_ratio(jgx,jgy)
+        !call add(aelv(igx,igy), elv(jgx,jgy) * weight)
+        call add(weight_sum, weight)
+
+        call add(n)
+        lst_weight(n) = weight
+        lst_elv(n) = elv(jgx,jgy)
+      enddo  ! jgx
+      enddo  ! jgy
+
+      if( n == 0 )then
+        aelv(igx,igy) = 9999.d0
+        call logmsg('('//str((/igx,igy/),DGT_GXY,',')//')'//&
+          ' '//slonlat(glon(igx),glat(igy))//&
+          ' land '//str((/mx_land,my_land/),',')//&
+          ' upa_belong '//str(upa_belong(igx,igy))//' elv '//str(elv(igx,igy)))
+      else
+        !call div(aelv(igx,igy), weight_sum)
+
+        call argsort(lst_elv(:n), arg(:n))
+        call sort(lst_elv(:n), arg(:n))
+        call sort(lst_weight(:n), arg(:n))
+
+        weight = 0.d0
+        i = 0
+        do while( weight < weight_sum*0.2d0 )
+          call add(i)
+          call add(weight, lst_weight(i))
+        enddo
+
+        aelv(igx,igy) = lst_elv(i)
+      endif
+    enddo  ! igx
+  enddo  ! igy
+
+  call logext()
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  deallocate(riv_ratio)
+  deallocate(upa_belong)
+  deallocate(dist_in_radius)
+  deallocate(lst_elv, lst_weight, arg)
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine removeRiverChannelEffect__core
+!===============================================================
+!
+!===============================================================
+subroutine calc_range_width(&
+  upa, param_width_s, param_width_c, &
+  xsize, ysize, &
+  width, mx, my &
+)
+  implicit none
+  real(8), intent(in) :: upa
+  real(8), intent(in) :: param_width_s, param_width_c
+  real(8), intent(in) :: xsize, ysize
+  real(8), intent(out) :: width
+  integer, intent(out) :: mx, my
+
+  ! (m+0.5) * size > width
+  width = upa ** param_width_s * param_width_c
+  mx = ceiling(width / xsize - 0.5d0)
+  my = ceiling(width / ysize - 0.5d0)
+end subroutine calc_range_width
+!===============================================================
+!
+!===============================================================
+subroutine calc_range_land(&
+  upa, xsize, ysize, &
+  param_width_s, param_width_c, &
+  radius_ratio, radius_min, &
+  width, mx_width, my_width, &
+  radius, mx_land, my_land &
+)
+  implicit none
+  real(8), intent(in) :: upa
+  real(8), intent(in) :: xsize, ysize
+  real(8), intent(in) :: param_width_s, param_width_c
+  real(8), intent(in) :: radius_ratio, radius_min
+  real(8), intent(out) :: width
+  integer, intent(out) :: mx_width, my_width
+  real(8), intent(out) :: radius
+  integer, intent(out) :: mx_land, my_land
+
+  call calc_range_width(&
+    upa, param_width_s, param_width_c, &
+    xsize, ysize, &
+    width, mx_width, my_width &
+  )
+
+  radius = max(width * radius_ratio, radius_min)
+  mx_land = max(mx_width+5, ceiling(radius / xsize - 0.5d0))
+  my_land = max(my_width+5, ceiling(radius / ysize - 0.5d0))
+end subroutine calc_range_land
+!===============================================================
+!
+!===============================================================
+
+subroutine removeRiverChannelEffect__core2(&
   elv, upa, aelv &
 )
   use c2_jflw_const
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'removeRiverChannelEffect__core'
-  real(8), intent(in) :: elv(:,:)
-  real(8), intent(in) :: upa(:,:)
-  real(8), intent(out) :: aelv(:,:)
+  real(8), pointer :: elv(:,:)  ! in
+  real(8), pointer :: upa(:,:)  ! in
+  real(8), pointer :: aelv(:,:)  ! out
 
   real(8) :: elv_neighbor
   integer :: n_neighbor
-  integer :: nx, ny, ix, iy, ibx, iby
-
-  integer :: dgt_xy
+  integer :: nx, ny, gxs, gxe, gys, gye
+  integer :: igx, igy, jgx, jgy
 
   real(8), parameter :: UPA_RIV_THRESH = 1.d0  ! [km2]
 
@@ -841,41 +1352,44 @@ subroutine removeRiverChannelEffect__core(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call logent('Modifying elevation')
-
+  gxs = lbound(elv,1)
+  gxe = ubound(elv,1)
+  gys = lbound(elv,2)
+  gye = ubound(elv,2)
   nx = size(elv,1)
   ny = size(elv,2)
-  dgt_xy = dgt(max(nx,ny))
-
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
   aelv(:,:) = elv(:,:)
 
-  do iy = 1, ny
-  do ix = 1, nx
-    if( upa(ix,iy) < UPA_RIV_THRESH ) cycle
+  do igy = gys, gye
+  do igx = gxs, gxe
+    if( upa(igx,igy) < UPA_RIV_THRESH ) cycle
 
     n_neighbor = 0
     elv_neighbor = 0.d0
-    do iby = max(iy-1,1), min(iy+1,ny)
-    do ibx = max(ix-1,1), min(ix+1,nx)
-      if( upa(ibx,iby) >= UPA_RIV_THRESH ) cycle
-      if( elv(ibx,iby) == ELV_MISS ) cycle
+    do jgy = max(igy-1,gys), min(igy+1,gye)
+    do jgx = max(igx-1,gxs), min(igx+1,gxe)
+      if( upa(jgx,jgy) >= UPA_RIV_THRESH ) cycle
+      if( elv(jgx,jgy) == ELV_MISS ) cycle
 
-      call add(elv_neighbor, elv(ibx,iby))
+      call add(elv_neighbor, elv(jgx,jgy))
       call add(n_neighbor)
-    enddo  ! ibx/
-    enddo  ! iby/
+    enddo  ! jgx
+    enddo  ! jgy
 
     if( n_neighbor == 0 )then
       call logmsg('Not updated; non-river grid not found around. '//&
-        'elv('//str((/ix,iy/),dgt_xy,',')//')='//str(elv(ix,iy)))
+        'elv('//str((/igx,igy/),dgt_gxy,',')//')='//str(elv(igx,igy)))
     else
-      aelv(ix,iy) = elv_neighbor / n_neighbor
+      aelv(igx,igy) = elv_neighbor / n_neighbor
     endif
-  enddo  ! ix/
-  enddo  ! iy/
+  enddo  ! igx
+  enddo  ! igy
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end subroutine removeRiverChannelEffect__core
+end subroutine removeRiverChannelEffect__core2
 !===============================================================
 !
 !===============================================================
@@ -884,6 +1398,10 @@ end subroutine removeRiverChannelEffect__core
 !
 !
 !
+!===============================================================
+!
+!===============================================================
+
 !===============================================================
 !
 !===============================================================
