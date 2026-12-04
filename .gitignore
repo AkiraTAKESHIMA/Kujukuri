@@ -70,4 +70,5 @@ Testing/
 # Input data or experimental results
 data/
 runs/
+logs/
 .venv/
