@@ -46,6 +46,7 @@ module mod_mesh
 
   type network_
     character(DGT_NWKID) :: id
+    integer :: info
     integer :: nCh
     type(channel_), pointer :: channel(:)
     real(8) :: leng
@@ -158,7 +159,13 @@ subroutine calcMeshIntersections__core(resl, id)
   cmnnwk%id = id
 
   f = get_f_network_channel(id, 'sbin')
+  if( .not. file_exists(f) )then
+    call logmsg('File not found: '//str(f))
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
 
+  call logmsg('Reading '//str(f))
   call read_network(f, cmnnwk)
 
   call copy_cmnnwk_to_nwk(cmnnwk, nwk)
@@ -308,6 +315,7 @@ subroutine calcMeshIntersections__core(resl, id)
   call logmsg('Writing '//str(f))
 
   open(newunit=un, file=f, form='unformatted', access='sequential', status='replace')
+call logmsg('nCh '//str(nwk%nCh))
 
   write(un) nwk%nCh
 
@@ -461,6 +469,7 @@ subroutine makeHiresNetworkMask(id)
   type(network_), pointer :: lst_nwk(:), nwk
   integer :: gxs, gxe, gys, gye
   integer :: n, i
+  real(8) :: west, east, south, north
 
   character(CLEN_PATH) :: f
   integer :: un
@@ -479,7 +488,7 @@ subroutine makeHiresNetworkMask(id)
   read(un,*)
   do i = 1, n
     nwk => lst_nwk(i)
-    read(un,*) c_, nwk%id, nwk%nCh, nwk%leng
+    read(un,*) c_, nwk%id, nwk%info, nwk%nCh, nwk%leng
   enddo
   close(un)
   !-------------------------------------------------------------
@@ -501,12 +510,22 @@ subroutine makeHiresNetworkMask(id)
         lst_nwk, i, &
         gxs, gxe, gys, gye &
       )
+      if( lst_nwk(i)%info == 0 )then
+        west = west_of_gx(gxs)
+        east = east_of_gx(gxe)
+        south = south_of_gy(gye)
+        north = north_of_gy(gys)
+      else
+        west = 0.d0
+        east = 0.d0
+        south = 0.d0
+        north = 0.d0
+      endif
 
       write(un,"(a)") &
           str(i,dgt(n))//' '//str(lst_nwk(i)%id)//' '//&
           str((/gxs,gxe,gys,gye/),DGT_GXY)//' '//&
-          sBBox(west_of_gx(gxs),east_of_gx(gxe),south_of_gy(gye),north_of_gy(gys),&
-                d=' ', b='')
+          sBBox(west, east, south, north, d=' ', b='')
     enddo  ! i/
 
     close(un)
@@ -584,6 +603,11 @@ subroutine makeHiresNetworkMask__core(&
 
   nwk_self => lst_nwk(jNwk_self)
   call logmsg('Network '//str(nwk_self%id))
+  if( nwk_self%info /= 0 )then
+    call logmsg('info /= 0. return')
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
   call read_isct_with_mesh(nwk_self)
   !-------------------------------------------------------------
   ! Init. nwkmap
@@ -889,7 +913,7 @@ subroutine makeHiresNetworkMask__core(&
     west_of_gx(gxs), east_of_gx(gxe), south_of_gy(gye), north_of_gy(gys) &
   )
 
-  f = get_f_network_mesh(RESOLUTION_1SEC, 'mask', nwk_self%id)
+  f = get_f_network_mesh(RESOLUTION_1SEC, 'rel', nwk_self%id)
   call logmsg('Writing '//str(f))
   call traperr( wbin(nwkmap(gxs:gxe,gys:gye), f, replace=.true.) )
 
@@ -912,7 +936,7 @@ contains
 !---------------------------------------------------------------
 subroutine read_isct_with_mesh(nwk)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = '__IP__read_isct_with_mesh'
+  character(CLEN_PROC), parameter :: PRCNAM = 'IP__read_isct_with_mesh'
   type(network_), intent(inout), target :: nwk
 
   type(isct_), pointer :: ni, ci
@@ -1023,7 +1047,7 @@ end subroutine read_isct_with_mesh
 !---------------------------------------------------------------
 logical function reached_nwk(gx, gy) result(res)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = '__IP__reached_nwk'
+  character(CLEN_PROC), parameter :: PRCNAM = 'IP__reached_nwk'
   integer, intent(in) :: gx, gy
 
   integer :: igx, igy, gxx, gyy
@@ -1385,7 +1409,7 @@ subroutine trimCatm__core(&
 
     allocate(i1map(gxs:gxe,gys:gye))
 
-    f_msk = strnk_get_f_network_mesh(resl, 'mask', id)
+    f_msk = strnk_get_f_network_mesh(resl, 'rel', id)
     call traperr( rbin(i1map, f_msk) )
 
     where( i1map > 0_1 )
@@ -1434,7 +1458,7 @@ subroutine trimCatm__core(&
 
         call joint_get_miss(inputDataName, varName, i1miss)
 
-        allocate(i1map(gxs:gxe,gys:gye))
+        if( .not. allocated(i1map) ) allocate(i1map(gxs:gxe,gys:gye))
 
         call jflw_read_map_from_tile(&
             resl, varName, DTYPE_INT1, i1miss, gxs, gys, i1map &
@@ -1448,7 +1472,7 @@ subroutine trimCatm__core(&
 
         call joint_get_miss(inputDataName, varName, i4miss)
 
-        allocate(i4map(gxs:gxe,gys:gye))
+        if( .not. allocated(i4map) ) allocate(i4map(gxs:gxe,gys:gye))
 
         call jflw_read_map_from_tile(&
             resl, varName, DTYPE_INT4, i4miss, gxs, gys, i4map &
@@ -1462,7 +1486,7 @@ subroutine trimCatm__core(&
 
         call joint_get_miss(inputDataName, varName, r4miss)
 
-        allocate(r4map(gxs:gxe,gys:gye))
+        if( .not. allocated(r4map) ) allocate(r4map(gxs:gxe,gys:gye))
 
         call jflw_read_map_from_tile(&
           resl, varName, DTYPE_REAL, r4miss, gxs, gys, r4map &
@@ -1499,9 +1523,10 @@ subroutine trimCatm__core(&
       ! Case: RRI
       case( OUTFMT__RRI )
         if( varName == VARNAME__FDR )then
-          allocate(i4map(gxs:gxe,gys:gye))
+          if( .not. allocated(i4map) ) allocate(i4map(gxs:gxe,gys:gye))
           call joint_conv_fdr_jflw2rri(i1map, i4map)
           i4miss = int(i1miss,4)
+          dtype = DTYPE_INT4
         endif
 
         selectcase( dtype )
@@ -1553,7 +1578,7 @@ character(CLEN_PATH) function get_f_var(&
   catmType, varName, outFmt &
 ) result(f)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = '__IP__get_f_var'
+  character(CLEN_PROC), parameter :: PRCNAM = 'IP__get_f_var'
   character(*), intent(in) :: catmType
   character(*), intent(in) :: varName
   character(*), intent(in) :: outFmt
