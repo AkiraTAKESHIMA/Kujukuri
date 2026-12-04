@@ -8,11 +8,12 @@ module mod_separate_networks
   use lib_io
   use c1_const
   use c1_util, only: &
-        slonlat, &
-        sBBox
+    dist_earth, &
+    slonlat   , &
+    sBBox
   use c2_strnk_type
   use c2_nlni_const, only: &
-        DGT_WSCODE
+    DGT_WSCODE
   implicit none
   private
   !-------------------------------------------------------------
@@ -1313,6 +1314,8 @@ subroutine makeSeparatedNetworkData(id)
   use c2_strnk_io, only: &
     get_f_lst_tmp_networks_separation, &
     get_f_lst_networks_channel
+  use c2_jflw_const, only: &
+    set_resolution
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'makeSeparatedNetworkData'
   character(*), intent(in) :: id
@@ -1332,6 +1335,10 @@ subroutine makeSeparatedNetworkData(id)
   integer :: info
 
   call logbgn(PRCNAM, MODNAM)
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  call set_resolution(RESOLUTION_1SEC)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
@@ -1409,7 +1416,18 @@ subroutine make_separated_network_data(&
     get_f_tmp_network_channel   , &
     get_f_network_channel       
   use c2_strnk_util, only: &
+    str_nodetype_new , &
     clear_cmn_network
+  use c2_jflw_const
+  use c2_jflw_grid, only: &
+    gxs_of_lon, &
+    gxe_of_lon, &
+    gys_of_lat, &
+    gye_of_lat, &
+    center_of_gx, &
+    center_of_gy
+  use c2_jflw_io, only: &
+    read_map_from_tile
   use mod_util, only: &
     jNode2jPt , &
     comma_json
@@ -1429,6 +1447,7 @@ subroutine make_separated_network_data(&
   type(node_), pointer :: node
   type(nwknode_), pointer :: nwknode
   type(cmn_network_) :: cmnnwk
+  integer(1), allocatable :: landuse(:,:)
   integer :: mNwk, jjNwk
   integer :: nWsys, jWsys
   integer :: nCh_removed, jCh, jCh2, iiCh
@@ -1436,6 +1455,11 @@ subroutine make_separated_network_data(&
   integer :: jPt
   integer(4), allocatable :: jCh2jNwk(:)
   integer :: cl_wsCode, cl_rvCode, cl_rvName
+  real(8) :: xsize, ysize, dist
+  integer :: xrange, yrange, ixrange, iyrange, irange
+  integer :: ixrange_prev, iyrange_prev
+  integer :: gxs, gxe, gys, gye, gx, gy, igx, igy, xint
+  real(8) :: DIST_OUTLET_THRESH = 100.d0  ! [m]
 
   character(CLEN_PATH) :: f
   integer :: un
@@ -1727,14 +1751,19 @@ subroutine make_separated_network_data(&
 
   call logext()
   !-----------------------------------------------------------
-  ! Make new network data
+  ! Update network data
   !-----------------------------------------------------------
-  call logent('Making new network data')
+  call logent('Updating the network data')
 
   allocate(character(1) :: nwk_new%id)
   allocate(character(1) :: nwk_new%tmpid)
   nwk_new%id = trim(id)
   nwk_new%tmpid = nwk%tmpid
+
+  nwk_new%west = nwk%west
+  nwk_new%east = nwk%east
+  nwk_new%south = nwk%south
+  nwk_new%north = nwk%north
 
   nwk_new%nWsys = nwk%nWsys
   allocate(nwk_new%wsys(nwk%nWsys))
@@ -1790,6 +1819,140 @@ subroutine make_separated_network_data(&
   call make_list_nwknode(nwk)
 
   call logext()
+  !-----------------------------------------------------------
+  ! Check and modify node types
+  !-----------------------------------------------------------
+  call logent('Checking and modifying node types')
+
+  do iNode = 1, nwk%nNode
+    nwknode => nwk%node(iNode)
+
+    selectcase( nwknode%typ )
+    case( NODETYPE_NEW__SRC      , &
+          NODETYPE_NEW__OUT      , &
+          NODETYPE_NEW__INTER    , &
+          NODETYPE_NEW__SRC_INTER, &
+          NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT  , &
+          NODETYPE_NEW__ALLMIXED , &
+          NODETYPE_NEW__UNKNOWN  )
+      continue
+    case( NODETYPE_NEW__NEWNODE, &
+          NODETYPE_NEW__UNDEF )
+      call errend(ERROR_CODE__VALUE, &
+        'typ == '//str(nwknode%typ)//&
+      '\nThis node type must have been replaced in the former process.')
+    case default
+      call errend(ERROR_CODE__VALUE, &
+        'typ == '//str(nwknode%typ))
+    endselect
+
+    if( nwknode%nCh /= 1 ) cycle
+
+    selectcase( nwknode%typ )
+    !-----------------------------------------------------------
+    ! Case: Source or outlet
+    case( NODETYPE_NEW__SRC, &
+          NODETYPE_NEW__OUT )
+      continue
+    !-----------------------------------------------------------
+    ! Case: Intermediate or mixed
+    ! - Inconsistency due to separation
+    case( NODETYPE_NEW__INTER, &
+          NODETYPE_NEW__SRC_INTER, &
+          NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT, &
+          NODETYPE_NEW__ALLMIXED )
+      continue
+    !-----------------------------------------------------------
+    ! Case: Unknown
+    ! - Automatically set node type later
+    case( NODETYPE_NEW__UNKNOWN )
+      continue
+    !-----------------------------------------------------------
+    endselect
+  enddo  ! iNode
+
+  call logext()
+  !-------------------------------------------------------------
+  ! Modify node type around the coast
+  !-------------------------------------------------------------
+  xrange = 0
+  do iNode = 1, nwk%nNode
+    if( modify_nodetype(nwk%node(iNode)) )then
+      xrange = 1
+      exit
+    endif
+  enddo
+
+  if( xrange == 1 )then
+    call logent('Modifying type of nodes around the coast')
+
+    gxs = gxs_of_lon(nwk%west)
+    gxe = gxe_of_lon(nwk%east)
+    gys = gys_of_lat(nwk%north)
+    gye = gye_of_lat(nwk%south)
+    allocate(landuse(gxs:gxe,gys:gye))
+    call read_map_from_tile(&
+      RESOLUTION_1SEC, 'landuse', DTYPE_INT1, LANDUSE_MISS, gxs, gys, &
+      landuse &
+    )
+
+    do iNode = 1, nwk%nNode
+      nwknode => nwk%node(iNode)
+      if( .not. modify_nodetype(nwknode) ) cycle
+    
+      xsize = dist_earth(0.d0, nwknode%lat, GRIDSIZE_LON, nwknode%lat)
+      ysize = dist_earth(0.d0, nwknode%lat, 0.d0, nwknode%lat+GRIDSIZE_LAT)
+      xrange = ceiling(DIST_OUTLET_THRESH / xsize)
+      yrange = ceiling(DIST_OUTLET_THRESH / ysize)
+      do
+        if( dist_earth(0.d0, nwknode%lat, 0.d0, nwknode%lat+GRIDSIZE_LAT*yrange) &
+              < DIST_OUTLET_THRESH ) exit
+        if( nwknode%lat-GRIDSIZE_LAT*yrange <= nwk%south ) exit
+        if( nwknode%lat+GRIDSIZE_LAT*yrange >= nwk%north ) exit
+        call add(yrange)
+      enddo
+      ! set buffer since node is not on the center of the grid
+      call add(xrange)
+      call add(yrange)
+
+      gx = gxs_of_lon(nwknode%lon)
+      gy = gys_of_lat(nwknode%lat)
+      ixrange = 0
+      iyrange = 0
+      loop_grid:&
+      do irange = 1, max(xrange, yrange)
+        ixrange_prev = ixrange
+        iyrange_prev = iyrange
+        iyrange = min(irange, yrange)
+        ixrange = min(irange, xrange)
+        do igy = gy-iyrange, gy+iyrange
+          if( igy == gy-iyrange .or. igy == gy+iyrange )then
+            if( iyrange == iyrange_prev ) cycle
+            xint = 1
+          else
+            if( ixrange == ixrange_prev ) cycle
+            xint = ixrange * 2
+          endif
+          do igx = gx-ixrange, gx+ixrange, xint
+            dist = dist_earth(nwknode%lon, nwknode%lat, center_of_gx(igx), center_of_gy(igy))
+            if( dist <= DIST_OUTLET_THRESH )then
+              call logmsg('node#'//str(iNode)//' '//str_nodetype_new(nwknode%typ)//&
+                ', n='//str(nwknode%nCh)//', dist='//str(dist))
+              nwknode%typ = NODETYPE_NEW__OUT
+              exit loop_grid
+            endif
+          enddo  ! igx
+        enddo  ! igy
+      enddo& ! irange
+      loop_grid
+    enddo  ! iNode
+
+    if( allocated(landuse) ) deallocate(landuse)
+
+    call logext()
+  endif
   !-----------------------------------------------------------
   ! Calc. distance from nodes to outlet
   !-----------------------------------------------------------
@@ -1965,6 +2128,37 @@ subroutine concat_channels(jCh, jCh2, caseName)
   nwk%node(ch2%node(1)%iNode)%nCh = 0
 end subroutine concat_channels
 !---------------------------------------------------------------
+logical function modify_nodetype(nwknode) result(res)
+  implicit none
+  type(nwknode_), intent(in) :: nwknode
+
+  res = .false.
+
+  if( nwknode%nCh == 1 )then
+    selectcase( nwknode%typ )
+    case( NODETYPE_NEW__UNKNOWN  , &
+          NODETYPE_NEW__INTER    , &
+          NODETYPE_NEW__SRC_INTER, &
+          NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT  , &
+          NODETYPE_NEW__ALLMIXED )
+      res = .true.
+    endselect
+  else
+    selectcase( nwknode%typ )
+    !case( NODETYPE_NEW__UNKNOWN  , &
+    !      NODETYPE_NEW__SRC_INTER, &
+    !      NODETYPE_NEW__OUT_INTER, &
+    !      NODETYPE_NEW__SRC_OUT  , &
+    !      NODETYPE_NEW__ALLMIXED )
+    case( NODETYPE_NEW__OUT_INTER, &
+          NODETYPE_NEW__SRC_OUT  , &
+          NODETYPE_NEW__ALLMIXED )
+      res = .true.
+    endselect
+  endif
+end function modify_nodetype
+!---------------------------------------------------------------
 end subroutine make_separated_network_data
 !===============================================================
 !
@@ -2110,7 +2304,7 @@ subroutine calc_distance_to_outlet(nwk)
 
     if( nwknode%jCh_down == 0 )then
       call errend(ERROR_CODE__CONDITION, &
-        '$iNode_down was not found in $nwknode%iNode(:)')
+        '%iNode_down was not found in $nwknode%iNode(:)')
     endif
   enddo  ! iNode/
 
@@ -2389,6 +2583,7 @@ subroutine make_list_nwknode(nwk)
       jNode = nwknode%jNode(iiCh)
       ch => nwk%channel(jCh)
       nwknode%iNode(iiCh) = ch%node(3-jNode)%iNode
+
       if( nwknode%iNode(iiCh) == iNode )then
 
         ! closed
@@ -2403,6 +2598,8 @@ subroutine make_list_nwknode(nwk)
             ', node(1)%iNode: '//str(ch%node(1)%iNode)//', node(2)%iNode: '//str(ch%node(2)%iNode))
         endif
       endif
+
+
     enddo  ! iCh/
   enddo  ! iNode/
 
@@ -2495,7 +2692,6 @@ subroutine copy_nwk2cmn(nwk, cmn)
     cnwknode%elv        = nwknode%elv
     cnwknode%typ        = nwknode%typ
     cnwknode%downleng   = nwknode%downleng
-    cnwknode%ii_down    = nwknode%ii_down
     cnwknode%iNode_down = nwknode%iNode_down
     cnwknode%jCh_down   = nwknode%jCh_down
 
