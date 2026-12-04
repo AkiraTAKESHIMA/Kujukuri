@@ -295,7 +295,7 @@ subroutine read_network(f, nwk)
     nwknode => nwk%node_(iNode)
     read(un) nwknode%lon, nwknode%lat
     read(un) nwknode%typ, nwknode%elv, nwknode%downleng, &
-             nwknode%ii_down, nwknode%iNode_down, nwknode%jCh_down
+             nwknode%iNode_down, nwknode%jCh_down
 
     read(un) nwknode%nCh
     allocate(nwknode%jCh(nwknode%nCh))
@@ -397,7 +397,7 @@ subroutine write_network(f, nwk)
 
     write(un) nwknode%lon, nwknode%lat
     write(un) nwknode%typ, nwknode%elv, nwknode%downleng, &
-              nwknode%ii_down, nwknode%iNode_down, nwknode%jCh_down
+              nwknode%iNode_down, nwknode%jCh_down
     write(un) nwknode%nCh
     write(un) nwknode%jCh(:)
     write(un) nwknode%jNode(:)

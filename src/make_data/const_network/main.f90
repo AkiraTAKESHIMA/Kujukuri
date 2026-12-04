@@ -26,7 +26,7 @@ program main
   character(CLEN_KEY) :: task
 
   character(CLEN_KEY) :: region
-  character(32) :: uid
+  character(32) :: id
 
   character(CLEN_PROC), parameter :: PRCNAM = 'program const_river'
 
@@ -52,20 +52,20 @@ program main
     call postConnectChannels()
 
   case( 'separateNetworks' )
-    call addarg('-tmpuid', '', '', .false., 'Temporal network id')
+    call addarg('-tmpid', '', '', .false., 'Temporal network id')
     call parsearg()
 
-    uid = arg_char('-tmpuid')
+    id = arg_char('-tmpid')
 
-    call separateNetworks(uid)
+    call separateNetworks(id)
 
   case( 'makeSeparatedNetworkData' )
-    call addarg('-uid', '', '', .false., 'Network id')
+    call addarg('-id', '', '', .false., 'Network id')
     call parsearg()
 
-    uid = arg_char('-uid')
+    id = arg_char('-id')
 
-    call makeSeparatedNetworkData(uid)
+    call makeSeparatedNetworkData(id)
 
   ! Sub Step 1. Finding correspondent NLNI water systems for 
   !   each J-FlwDir basin

@@ -32,7 +32,6 @@ module c2_strnk_type
     integer :: typ
     real(8) :: elv
     real(8) :: downleng
-    integer :: ii_down
     integer :: iNode_down
     integer :: jCh_down
     integer :: nCh
