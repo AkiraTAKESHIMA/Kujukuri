@@ -84,10 +84,11 @@ subroutine fitFlwDirToRiverNetwork(&
   character(*), intent(in) :: id
   logical     , intent(in) :: overwrite
 
-  character(CLEN_PATH) :: opt_elv_in, opt_dir_in, opt_var_out
   character(DGT_NWKID) :: id_
   integer :: nBasin, iBasin
 
+  character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
+                          dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
   character(CLEN_PATH) :: f
   integer :: un
   character :: c_
@@ -98,7 +99,8 @@ subroutine fitFlwDirToRiverNetwork(&
   !-------------------------------------------------------------
   call get_varopt(&
     networkType, modification, PRCNAM, &
-    opt_elv_in, opt_dir_in, opt_var_out &
+    dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+    dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out  &
   )
 
   call jflw_set_resolution(resl)
@@ -119,16 +121,12 @@ subroutine fitFlwDirToRiverNetwork(&
       do iBasin = 1, nBasin
         read(un,*) c_, id_
         call logmsg('Network '//str(id_))
-        call fitFlwDirToRiverNetwork__network(&
-          resl, id_, opt_var_out, overwrite &
-        )
+        call core(id_)
       enddo  ! iBasin/
       close(un)
     else
       call logmsg('Network '//str(id))
-      call fitFlwDirToRiverNetwork__network(&
-        resl, id, opt_var_out, overwrite &
-      )
+      call core(id)
     endif
   !-------------------------------------------------------------
   ! Case: networkset
@@ -143,12 +141,30 @@ subroutine fitFlwDirToRiverNetwork(&
   endselect
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine core(id)
+  implicit none
+  character(*), intent(in) :: id
+
+  call fitFlwDirToRiverNetwork__network(&
+    resl, id, &
+    dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+    dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out, &
+    overwrite &
+  )
+end subroutine core
+!---------------------------------------------------------------
 end subroutine fitFlwDirToRiverNetwork
 !===============================================================
 !
 !===============================================================
 subroutine fitFlwDirToRiverNetwork__network(&
-  resl, id, opt_var_out, overwrite &
+  resl, id, &
+  dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+  dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out, &
+  overwrite &
 )
   use c2_jflw_const
   use c2_jflw_grid, only: &
@@ -173,7 +189,8 @@ subroutine fitFlwDirToRiverNetwork__network(&
   character(CLEN_PROC), parameter :: PRCNAM = 'fitFlwDirToRiverNetwork__network'
   character(*), intent(in) :: resl
   character(*), intent(in) :: id
-  character(*), intent(in) :: opt_var_out
+  character(*), intent(in) :: dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+                              dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
   logical     , intent(in) :: overwrite
 
   type(network_) :: nwk
@@ -240,7 +257,8 @@ subroutine fitFlwDirToRiverNetwork__network(&
   !
   !-------------------------------------------------------------
   if( .not. overwrite .and. &
-      file_exists(get_f_network_mesh(resl, 'dir', id, opt_var_out)) )then
+      file_exists(get_f_network_mesh(resl, 'dir', id, &
+                    dir=dir1_fdr_out, opt_var=dir2_fdr_out)) )then
     call logmsg('Output file already exists.')
     call logret(PRCNAM, MODNAM)
     return
@@ -253,7 +271,8 @@ subroutine fitFlwDirToRiverNetwork__network(&
   nullify(lst_jCh, lst_jNode)
   nullify(arg)
 
-  f_report = get_f_network_mesh(resl, 'report', id, '_fitflwdir')
+  f_report = get_f_network_mesh(resl, 'report', id, &
+    dir=dir1_fdr_out, opt_var=dir2_fdr_out)
   call traperr( mkdir(dirname(f_report)) )
   open(newunit=un_report, file=f_report, status='replace')
   !-------------------------------------------------------------
@@ -326,11 +345,11 @@ subroutine fitFlwDirToRiverNetwork__network(&
   allocate(elv(nwk%gxs:nwk%gxe,nwk%gys:nwk%gye))
   allocate(rel(nwk%gxs:nwk%gxe,nwk%gys:nwk%gye))
 
-  f = get_f_network_mesh(resl, 'dir', id)
+  f = get_f_network_mesh(resl, 'dir', id, dir=dir1_fdr_in, opt_var=dir2_fdr_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(fdr, f) )
 
-  f = get_f_network_mesh(resl, 'elv', id)
+  f = get_f_network_mesh(resl, 'elv', id, dir=dir1_elv_in, opt_var=dir2_elv_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
 
@@ -436,7 +455,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
   do iiNode = 1, nNode_src
     iNode = lst_iNode_src(iiNode)
     nwknode => nwk%node(iNode)
-    call logmsg('source#'//str(iiNode)//' node#'//str(iNode))
+    !call logmsg('source#'//str(iiNode)//' node#'//str(iNode))
 
     !debug_this = iNode == 10658
     if( debug_this )then
@@ -1047,12 +1066,12 @@ subroutine fitFlwDirToRiverNetwork__network(&
   !-------------------------------------------------------------
   call logent('Saving data')
 
-  f = get_f_network_mesh(resl, 'dir', id, opt_var_out)
+  f = get_f_network_mesh(resl, 'dir', id, dir=dir1_fdr_out, opt_var=dir2_fdr_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(fdr, f, replace=.true.) )
 
-  f = get_f_network_mesh(resl, 'elv', id, opt_var_out)
+  f = get_f_network_mesh(resl, 'elv', id, dir=dir1_elv_out, opt_var=dir2_elv_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(elv, f, dtype=DTYPE_REAL, replace=.true.) )

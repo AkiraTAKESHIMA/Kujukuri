@@ -132,8 +132,9 @@ program main
   case( 'trimCatm' )
     call addarg('catmType', 's', 'Catchment type {basin,network,networkset}')
     call addarg('resl', 's', 'Mesh resolution')
-    call addarg('id', 's', 'Catchment id')
+    call addarg('id', 's', 'Catchment id or id range (e.g. "0000100-0000199")')
     call addarg('var', 's', 'Comma-separated variable names')
+    call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
     call addarg('-o', '--output-format', 'default', .false., 'Comma-separated list of output formats {default,RRI}')
     call addarg('-w', '--overwrite', .false., .false., 'Overwrite existing output files')
     call parsearg()
@@ -142,10 +143,11 @@ program main
     resl = lower(arg_char('resl'))
     id = arg_char('id')
     var = lower(arg_char('var'))
+    modification = arg_int4('-m')
     outfmt = lower(arg_char('-o'))
     overwrite = arg_flag('-w')
 
-    call trimCatm(catmType, resl, id, var, outfmt, overwrite)
+    call trimCatm(catmType, resl, modification, id, var, outfmt, overwrite)
 
   ! Main 3.1
   !-------------------------------------------------------------

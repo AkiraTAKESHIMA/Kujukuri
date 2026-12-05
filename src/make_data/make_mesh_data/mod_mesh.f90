@@ -1166,7 +1166,8 @@ end subroutine makeHiresNetworkMask__core
 !
 !===============================================================
 subroutine trimCatm(&
-  catmType, resl, id, csVarNames, csOutFmts, overwrite &
+  catmType, resl, modification, &
+  id, csVarNames, csOutFmts, overwrite &
 )
   use c3_jflw_const, &
     jflw_set_resolution => jflw_set_resolution
@@ -1176,10 +1177,13 @@ subroutine trimCatm(&
     jflw_strid
   use c3_strnk_io, only: &
     strnk_get_f_lst_networks_mesh
+  use c3_joint_util, only: &
+    get_varopt
   implicit none
   character(CLEN_PATH), parameter :: PRCNAM = 'trimCatm'
   character(*), intent(in) :: catmType
   character(*), intent(in) :: resl
+  integer     , intent(in) :: modification
   character(*), intent(in) :: csVarNames  ! comma-separated varNames
   character(*), intent(in) :: id
   character(*), intent(in) :: csOutFmts  ! comma-separated
@@ -1191,6 +1195,8 @@ subroutine trimCatm(&
   integer :: id_int, idmin_int, idmax_int
   integer :: nCatm, jCatm
 
+  character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
+                          dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
   character(CLEN_PATH) :: f
   integer :: un
   character :: c_
@@ -1203,6 +1209,12 @@ subroutine trimCatm(&
 
   call read_words(csVarNames, lst_varName)
   call read_words(csOutFmts, lst_outFmt)
+
+  call get_varopt(&
+    catmType, modification, PRCNAM, &
+    dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+    dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out  &
+  )
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
@@ -1266,6 +1278,7 @@ subroutine core(id)
 
   call trimCatm__core(&
     catmType, resl, id, lst_varName, lst_outFmt, &
+    dir2_elv_in, dir2_fdr_in, dir1_elv_out, dir1_fdr_out, &
     overwrite &
   )
 end subroutine core
@@ -1275,7 +1288,9 @@ end subroutine trimCatm
 !
 !===============================================================
 subroutine trimCatm__core(&
-  catmType, resl, id, lst_varName, lst_outFmt, overwrite &
+  catmType, resl, id, lst_varName, lst_outFmt, &
+  dir_elv_in, dir_fdr_in, dir_elv_out, dir_fdr_out, &
+  overwrite &
 )
   use c3_jflw_const
   use c3_jflw_io, only: &
@@ -1302,6 +1317,7 @@ subroutine trimCatm__core(&
   character(*), intent(in) :: id
   type(container_char_), intent(in) :: lst_varName(:)
   type(container_char_), intent(in) :: lst_outFmt(:)
+  character(*), intent(in) :: dir_elv_in, dir_fdr_in, dir_elv_out, dir_fdr_out
   logical     , intent(in) :: overwrite
 
   integer(1), allocatable :: i1map(:,:)
@@ -1335,13 +1351,10 @@ subroutine trimCatm__core(&
   is_ok = .true.
   do iVarName = 1, size(lst_varName)
     varName = lst_varName(iVarName)%val
-
     do iOutFmt = 1, size(lst_outFmt)
       outFmt = lst_outFmt(iOutFmt)%val
-
       f_var = get_f_var(catmType, varName, outFmt)
-
-      if( file_exists(f_var) /= 0 )then
+      if( .not. file_exists(f_var) )then
         is_ok = .false.
         exit
       endif
@@ -1375,27 +1388,17 @@ subroutine trimCatm__core(&
 
     allocate(mskmap(gxs:gxe,gys:gye))
 
-    if( resl == RESOLUTION_1SEC )then
-      allocate(i4map(gxs:gxe,gys:gye))
-      call jflw_read_map_from_tile(&
-        resl, 'bsn', DTYPE_INT4, JFLW_BSN_MISS, gxs, gys, i4map)
-      where( i4map == jflw_intId(id) )
-        mskmap = .true.
-      elsewhere
-        mskmap = .false.
-      endwhere
-      deallocate(i4map)
-    else
-      allocate(r4map(gxs:gxe,gys:gye))
-      call rri_read_map(&
-        catmType, resl, 'elv', id, r4map, r4miss)
-      where( r4map == r4miss )
-        mskmap = .false.
-      elsewhere
-        mskmap = .true.
-      endwhere
-      deallocate(r4map)
-    endif
+    allocate(i4map(gxs:gxe,gys:gye))
+    call jflw_read_map_from_tile(&
+      resl, 'bsn', DTYPE_INT4, JFLW_BSN_MISS, gxs, gys, &
+      i4map &
+    )
+    where( i4map == jflw_intId(id) )
+      mskmap = .true.
+    elsewhere
+      mskmap = .false.
+    endwhere
+    deallocate(i4map)
   !-------------------------------------------------------------
   ! Case: Network mesh
   case( CATMTYPE__NETWORK )
@@ -1461,7 +1464,9 @@ subroutine trimCatm__core(&
         if( .not. allocated(i1map) ) allocate(i1map(gxs:gxe,gys:gye))
 
         call jflw_read_map_from_tile(&
-            resl, varName, DTYPE_INT1, i1miss, gxs, gys, i1map &
+          resl, varName, DTYPE_INT1, i1miss, gxs, gys, &
+          i1map, &
+          opt_var=select_dir_in(varName) &
         )
 
         where( .not. mskmap ) i1map = i1miss
@@ -1475,7 +1480,9 @@ subroutine trimCatm__core(&
         if( .not. allocated(i4map) ) allocate(i4map(gxs:gxe,gys:gye))
 
         call jflw_read_map_from_tile(&
-            resl, varName, DTYPE_INT4, i4miss, gxs, gys, i4map &
+          resl, varName, DTYPE_INT4, i4miss, gxs, gys, &
+          i4map, &
+          opt_var=select_dir_in(varName) &
         )
 
         where( .not. mskmap ) i4map = i4miss
@@ -1489,7 +1496,9 @@ subroutine trimCatm__core(&
         if( .not. allocated(r4map) ) allocate(r4map(gxs:gxe,gys:gye))
 
         call jflw_read_map_from_tile(&
-          resl, varName, DTYPE_REAL, r4miss, gxs, gys, r4map &
+          resl, varName, DTYPE_REAL, r4miss, gxs, gys, &
+          r4map, &
+          opt_var=select_dir_in(varName) &
         )
 
         where( .not. mskmap ) r4map = r4miss
@@ -1502,6 +1511,7 @@ subroutine trimCatm__core(&
       ! Output
       !-----------------------------------------------------------
       f_var = get_f_var(catmType, varName, outFmt)
+      call traperr( mkdir(dirname(f_var)) )
 
       selectcase( outFmt )
       !---------------------------------------------------------
@@ -1574,6 +1584,42 @@ contains
 !---------------------------------------------------------------
 !
 !---------------------------------------------------------------
+function select_dir_in(varName) result(res)
+  implicit none
+  character(*), intent(in) :: varName
+  character(:), allocatable :: res
+
+  allocate(character(1) :: res)
+
+  selectcase( varName )
+  case( VARNAME__FDR, VARNAME__UPG, VARNAME__UPA )
+    res = dir_fdr_in
+  case( VARNAME__ELV )
+    res = dir_elv_in
+  case default
+    res = ''
+  endselect
+end function select_dir_in
+!---------------------------------------------------------------
+function select_dir_out(varName) result(res)
+  implicit none
+  character(*), intent(in) :: varName
+  character(:), allocatable :: res
+
+  allocate(character(1) :: res)
+
+  selectcase( varName )
+  case( VARNAME__FDR, VARNAME__UPG, VARNAME__UPA )
+    res = dir_fdr_out
+  case( VARNAME__ELV )
+    res = dir_elv_out
+  case default
+    res = ''
+  endselect
+end function select_dir_out
+!---------------------------------------------------------------
+!
+!---------------------------------------------------------------
 character(CLEN_PATH) function get_f_var(&
   catmType, varName, outFmt &
 ) result(f)
@@ -1584,26 +1630,28 @@ character(CLEN_PATH) function get_f_var(&
   character(*), intent(in) :: outFmt
 
   call logbgn(PRCNAM, MODNAM, '-p')
-
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
   selectcase( outFmt )
   case( OUTFMT__DEFAULT )
     selectcase( catmType )
     case( CATMTYPE__BASIN )
-      f = jflw_get_f_map_basin(resl, varName, id)
+      f = jflw_get_f_map_basin(resl, varName, id, dir=select_dir_out(varName))
     case( CATMTYPE__NETWORK )
-      f = strnk_get_f_network_mesh(resl, varName, id)
+      f = strnk_get_f_network_mesh(resl, varName, id, dir=select_dir_out(varName))
     case( CATMTYPE__NETWORKSET )
       call errend(ERROR_CODE__NOIMPLEMENTATION, 'catmType == '//str(catmType))
     case default
       call errend(ERROR_CODE__VALUE, 'catmType == '//str(catmType))
     endselect
   case( OUTFMT__RRI )
-    f = rri_get_f_data(catmType, resl, varName, id)
+    f = rri_get_f_data(catmType, resl, varName, id, dir=select_dir_out(varName))
   case default
     call errend(ERROR_CODE__VALUE, 'outFmt == '//str(outFmt))
   endselect
-
-  call logext()
+  !-------------------------------------------------------------
+  call logret()
 end function get_f_var
 !---------------------------------------------------------------
 end subroutine trimCatm__core
