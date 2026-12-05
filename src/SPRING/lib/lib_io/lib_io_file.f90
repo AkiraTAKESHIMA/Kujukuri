@@ -18,6 +18,7 @@ module lib_io_file
   !-------------------------------------------------------------
   ! Public procedures
   !-------------------------------------------------------------
+  public :: joinpath
   public :: joined
   public :: dirname
   public :: filename
@@ -152,6 +153,53 @@ module lib_io_file
                           = OPT_DEFAULT_CHECK_PERMISSION__ALLOW_EMPTY
 !---------------------------------------------------------------
 contains
+!===============================================================
+!
+!===============================================================
+function joinpath(&
+  s1, s2, s3, s4, s5, s6, s7, s8, s9, s10 &
+) result(s)
+  implicit none
+  character(*), intent(in), optional :: &
+    s1, s2, s3, s4, s5, s6, s7, s8, s9, s10
+
+  character(:), allocatable :: s
+
+  allocate(character(1) :: s)
+
+  s = trim(s1)
+  if( present(s2) ) s = join(s, s2)
+  if( present(s3) ) s = join(s, s3)
+  if( present(s4) ) s = join(s, s4)
+  if( present(s5) ) s = join(s, s5)
+  if( present(s6) ) s = join(s, s6)
+  if( present(s7) ) s = join(s, s7)
+  if( present(s8) ) s = join(s, s8)
+  if( present(s9) ) s = join(s, s9)
+  if( present(s10) ) s = join(s, s10)
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+function join(a, b) result(c)
+  implicit none
+  character(*), intent(in) :: a, b
+  character(:), allocatable :: c
+
+  integer :: la
+
+  allocate(character(1) :: c)
+
+  la = len_trim(a)
+  if( la == 0 )then
+    c = trim(b)
+  elseif( a(la:la) == '/' )then
+    c = trim(a)//trim(b)
+  else
+    c = trim(a)//'/'//trim(b)
+  endif
+end function join
+!---------------------------------------------------------------
+end function joinpath
 !===============================================================
 !
 !===============================================================
