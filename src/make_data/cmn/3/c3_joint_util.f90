@@ -32,30 +32,42 @@ contains
 !===============================================================
 subroutine get_varopt(&
   meshType, mode, task, &
-  opt_elv_in, opt_dir_in, opt_var_out &
+  dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
+  dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_varopt'
   character(*), intent(in) :: meshType
   integer, intent(in) :: mode
   character(*), intent(in) :: task
-  character(*), intent(out) :: opt_elv_in, opt_dir_in, opt_var_out
+  character(*), intent(out) :: dir1_elv_in, dir2_elv_in, &
+                               dir1_fdr_in, dir2_fdr_in, &
+                               dir1_elv_out, dir2_elv_out, &
+                               dir1_fdr_out, dir2_fdr_out
 
   integer :: mode_
 
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
-  !
+  ! -1: Auto
+  !  0: No modification
+  !  1: J-FlwDir | tile
+  ! 10: J-FlwDir | fildep
+  ! 11: J-FlwDir | rmtoporiv -> fildep
+  ! 20: StrRank  | fitdir -> fildep
+  ! 21: StrRank  | fitdir -> rmobsriv -> fildep
+  ! 22: StrRank  | rmtoporiv -> fitdir -> fildep
+  ! 23: StrRank  | rmtoporiv -> fitdir -> rmobsriv -> fildep
   !-------------------------------------------------------------
   if( mode == MODE_TOPOMODIFICATION__AUTO )then
     selectcase( meshType )
-    case( 'tile' )
+    case( MESHTYPE__TILE )
       mode_ = 1
     case( CATMTYPE__BASIN )
-      mode_ = 2
+      mode_ = 11
     case( CATMTYPE__NETWORK, &
           CATMTYPE__NETWORKSET )
-      mode_ = 3
+      mode_ = 23
     case default
       call errend(ERROR_CODE__VALUE, 'meshType == '//str(meshType))
     endselect
@@ -70,18 +82,38 @@ subroutine get_varopt(&
   ! Case: No modification
   case( 0 )
     selectcase( task )
+
     case( 'removeRiverChannelEffect', &
           'fillDepressions'  )
       call errend(ERROR_CODE__CONDITION, &
         'Inconsistency: no modification mode was selected in the task `'//str(task)//'`')
+
+    ! IN: dir
+    ! OUT: upa, upg
     case( 'calcUpperArea' )
-      opt_elv_in = ''
-      opt_dir_in = ''
-      opt_var_out = ''
+      dir1_elv_in = ELVTILEOPT__UNUSED  ! ''
+      dir2_elv_in = VAROPT__UNUSED
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__UNUSED  ! ''
+      dir2_elv_out = VAROPT__UNUSED
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! ''
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv, dir
+    ! OUT: elv, dir
     case( 'scaleUp' )
-      opt_elv_in = ''
-      opt_dir_in = ''
-      opt_var_out = ''
+      dir1_elv_in = ''
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ''
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
     case default
       call errend(ERROR_CODE__VALUE, 'task == '//str(task))
     endselect
@@ -94,46 +126,178 @@ subroutine get_varopt(&
     endif
 
     selectcase( task )
+
+    ! IN: elv
+    ! OUT: elv_RMTOPORIV
     case( 'removeRiverChannelEffect' )
-      opt_elv_in = ''
-      opt_dir_in = ''
-      opt_var_out = '_rmriv'
+      dir1_elv_in = ''
+      dir2_elv_in = ''
+      dir1_fdr_in = ELVTILEOPT__UNUSED
+      dir2_fdr_in = VAROPT__UNUSED
+
+      dir1_elv_out = ''
+      dir2_elv_out = VAROPT__RMTOPORIV
+      dir1_fdr_out = ELVTILEOPT__UNUSED
+      dir2_fdr_out = VAROPT__UNUSED
+
     case default
       call errend(ERROR_CODE__VALUE, 'task == '//str(task))
     endselect
   !-------------------------------------------------------------
   ! Case: J-FlwDir catchment
-  ! - rmriv -> fildep
-  case( 2 )
+  ! - fildep
+  case( 10 )
     if( meshType /= CATMTYPE__BASIN )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
         str(mode_)//' cannot be selected when meshType == '//str(meshType))
     endif
 
     selectcase( task )
+
+    ! IN: (tile) dir / elv / landuse
+    ! OUT: dir / elv / landuse
+    case( 'trimCatm' )
+      ! 1sec tile
+      dir1_elv_in = ELVTILEOPT__ORG
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      ! basin
+      dir1_elv_out = ELVTILEOPT__ORG
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    ! IN: dir
+    ! OUT: upa, upg
     case( 'calcUpperArea' )
-      opt_elv_in = ''
-      opt_dir_in = ''
-      opt_var_out = ''
+      dir1_elv_in = ELVTILEOPT__UNUSED  ! org
+      dir2_elv_in = VAROPT__UNUSED
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__UNUSED  ! org
+      dir2_elv_out = VAROPT__UNUSED
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    ! ERROR
     case( 'removeRiverChannelEffect' )
-      opt_elv_in = ''
-      opt_dir_in = ''
-      opt_var_out = '_rmriv'
+      call errend(ERROR_CODE__VALUE, &
+        'The process "'//str(task)//'" is not done in the modification mode '//&
+        str(mode_)//' for the mesh type "'//str(meshType)//'".')
+
+    ! IN: elv_RMTOPORIV, dir
+    ! OUT: elv_FILDEP
     case( 'fillDepressions' )
-      opt_elv_in = '_rmriv'
-      opt_dir_in = ''
-      opt_var_out = '_fildep'
+      dir1_elv_in = ELVTILEOPT__ORG
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__ORG
+      dir2_elv_out = VAROPT__FILDEP
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! ''
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv_FILDEP, dir
+    ! OUT: elv, dir
+    ! - Output has not tag since they are used in calcUpperArea
     case( 'scaleUp' )
-      opt_elv_in = '_fildep'
-      opt_dir_in = ''
-      opt_var_out = ''
+      dir1_elv_in = ELVTILEOPT__ORG
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__ORG
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
     case default
       call errend(ERROR_CODE__VALUE, 'task == '//str(task))
     endselect
   !-------------------------------------------------------------
-  ! Case: StrRank catchment
-  ! - fitdir -> rmriv -> fildep
-  case( 3 )
+  ! Case: J-FlwDir catchment
+  ! - rmtoporiv -> fildep
+  case( 11 )
+    if( meshType /= CATMTYPE__BASIN )then
+      call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
+        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+    endif
+
+    selectcase( task )
+
+    ! IN: (tile) dir / elv / landuse
+    ! OUT: dir / elv / landuse
+    case( 'trimCatm' )
+      ! 1sec tile
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      ! basin
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    ! IN: dir
+    ! OUT: upa, upg
+    case( 'calcUpperArea' )
+      dir1_elv_in = ELVTILEOPT__UNUSED  ! rmtoporiv
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__UNUSED  ! rmtoporiv
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    ! ERROR
+    ! -- This is applied to tiled data in advance
+    case( 'removeRiverChannelEffect' )
+      call errend(ERROR_CODE__VALUE, &
+        'The process "'//str(task)//'" is not done in the modification mode '//&
+        str(mode_)//' for the mesh type "'//str(meshType)//'".')
+
+    ! IN: elv_RMTOPORIV, dir
+    ! OUT: elv_FILDEP
+    case( 'fillDepressions' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = VAROPT__FILDEP
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! ''
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv_FILDEP, dir
+    ! OUT: elv, dir
+    ! - Output has not tag since they are used in calcUpperArea
+    case( 'scaleUp' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    case default
+      call errend(ERROR_CODE__VALUE, 'task == '//str(task))
+    endselect
+  !-------------------------------------------------------------
+  ! Case 3: StrRank catchment
+  ! - fitdir -> fildep
+  case( 20 )
     if( meshType /= CATMTYPE__NETWORK .and. &
         meshType /= CATMTYPE__NETWORKSET )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
@@ -141,26 +305,368 @@ subroutine get_varopt(&
     endif
 
     selectcase( task )
+
+    ! IN: (tile) elv / dir / landuse
+    ! OUT: elv / dir / landuse
+    case( 'trimCatm' )
+      dir1_elv_in = ELVTILEOPT__ORG
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__ORG
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    ! IN: elv_RMTOPORIV, dir, rel
+    ! OUT: elv_FITDIR, dir_FITDIR
+    ! -- Modification of dir is independent of elv, so
+    !    dir is output to the default directory
     case( 'fitFlwDirToRiverNetwork' )
-      opt_elv_in = ''  ! not used
-      opt_dir_in = ''
-      opt_var_out = '_fitdir'
+      dir1_elv_in = ELVTILEOPT__ORG
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__ORG
+      dir2_elv_out = VAROPT__FITDIR
+      dir1_fdr_out = ''
+      dir2_fdr_out = VAROPT__FITDIR
+
+    ! IN: dir_FITDIR
+    ! OUT: upa_FITDIR, upg_FITDIR
     case( 'calcUpperArea' )
-      opt_elv_in = '_fitdir'  ! not used
-      opt_dir_in = '_fitdir'
-      opt_var_out = '_fitdir'
+      dir1_elv_in = ELVTILEOPT__UNUSED ! not used
+      dir2_elv_in = VAROPT__UNUSED
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__UNUSED  ! not used
+      dir2_elv_out = VAROPT__UNUSED
+      dir1_fdr_out = ''
+      dir2_fdr_out = VAROPT__FITDIR
+
+    ! ERROR
     case( 'removeRiverChannelEffect' )
-      opt_elv_in = '_fitdir'
-      opt_dir_in = '_fitdir'
-      opt_var_out = '_rmriv'
+      call errend(ERROR_CODE__VALUE, &
+        'The process "'//str(task)//'" is not done in the modification mode '//&
+        str(mode_)//' for the mesh type "'//str(meshType)//'".')
+
+    ! IN: elv_RMOBSRIV, dir_FITDIR
+    ! OUT: elv_FILDEP
     case( 'fillDepressions' )
-      opt_elv_in = '_rmriv'
-      opt_dir_in = '_fitdir'
-      opt_var_out = '_fildep'
+      dir1_elv_in = ELVTILEOPT__ORG
+      dir2_elv_in = VAROPT__FITDIR
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__ORG
+      dir2_elv_out = VAROPT__FILDEP
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv_FILDEP, dir_FITDIR
+    ! OUT: elv_FITDIR, dir_FITDIR
+    ! - Output has FITDIR tag since they are used in calcUpperArea
     case( 'scaleUp' )
-      opt_elv_in = '_fildep'
-      opt_dir_in = '_fitdir'
-      opt_var_out = '_fitdir'
+      dir1_elv_in = ELVTILEOPT__ORG
+      dir2_elv_in = VAROPT__FILDEP
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__ORG
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    case default
+      call errend(ERROR_CODE__VALUE, 'task == '//str(task))
+    endselect
+  !-------------------------------------------------------------
+  ! Case 3: StrRank catchment
+  ! - fitdir -> rmobsriv -> fildep
+  case( 21 )
+    if( meshType /= CATMTYPE__NETWORK .and. &
+        meshType /= CATMTYPE__NETWORKSET )then
+      call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
+        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+    endif
+
+    selectcase( task )
+
+    ! IN: (tile) elv / dir / landuse
+    ! OUT: elv / dir / landuse
+    case( 'trimCatm' )
+      dir1_elv_in = ELVTILEOPT__ORG !ELVTILEOPT__RMOBSRIV
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__ORG !ELVTILEOPT__RMOBSRIV
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    ! IN: elv_RMTOPORIV, dir, rel
+    ! OUT: elv_FITDIR, dir_FITDIR
+    ! -- Modification of dir is independent of elv, so
+    !    dir is output to the default directory
+    case( 'fitFlwDirToRiverNetwork' )
+      dir1_elv_in = ELVTILEOPT__ORG !ELVTILEOPT__RMOBSRIV
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__ORG !ELVTILEOPT__RMOBSRIV
+      dir2_elv_out = VAROPT__FITDIR
+      dir1_fdr_out = ''
+      dir2_fdr_out = VAROPT__FITDIR
+
+    ! IN: dir_FITDIR
+    ! OUT: upa_FITDIR, upg_FITDIR
+    case( 'calcUpperArea' )
+      dir1_elv_in = ELVTILEOPT__UNUSED  ! unused
+      dir2_elv_in = VAROPT__UNUSED
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_elv_out = VAROPT__UNUSED
+      dir1_fdr_out = ''
+      dir2_fdr_out = VAROPT__FITDIR
+
+    ! IN: elv_FITDIR, dir_FITDIR, upa_FITDIR
+    ! OUT: elv_RMOBSRIV
+    ! - varopt for upa is unnecessary since upa is always conrrespondent to dir
+    case( 'removeRiverChannelEffect' )
+      dir1_elv_in = ELVTILEOPT__ORG !ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = VAROPT__FITDIR
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__RMOBSRIV
+      dir2_elv_out = VAROPT__RMOBSRIV
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv_RMOBSRIV, dir_FITDIR
+    ! OUT: elv_FILDEP
+    case( 'fillDepressions' )
+      dir1_elv_in = ELVTILEOPT__RMOBSRIV
+      dir2_elv_in = VAROPT__RMOBSRIV
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__RMOBSRIV
+      dir2_elv_out = VAROPT__FILDEP
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv_FILDEP, dir_FITDIR
+    ! OUT: elv_FITDIR, dir_FITDIR
+    ! - Output has FITDIR tag since they are used in calcUpperArea
+    case( 'scaleUp' )
+      dir1_elv_in = ELVTILEOPT__RMOBSRIV
+      dir2_elv_in = VAROPT__FILDEP
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__ORG !ELVTILEOPT__RMOBSRIV
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    case default
+      call errend(ERROR_CODE__VALUE, 'task == '//str(task))
+    endselect
+  !-------------------------------------------------------------
+  ! Case: StrRank catchment
+  ! - rmtoporiv -> fitdir -> fildep
+  case( 22 )
+    if( meshType /= CATMTYPE__NETWORK .and. &
+        meshType /= CATMTYPE__NETWORKSET )then
+      call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
+        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+    endif
+
+    selectcase( task )
+
+    ! IN: (tile) elv / dir / landuse
+    ! OUT: elv / dir / landuse
+    case( 'trimCatm' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    ! IN: elv_RMTOPORIV, dir, rel
+    ! OUT: elv_FITDIR, dir_FITDIR
+    ! -- Modification of dir is independent of elv, so
+    !    dir is output to the default directory
+    case( 'fitFlwDirToRiverNetwork' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = VAROPT__FITDIR
+      dir1_fdr_out = ''
+      dir2_fdr_out = VAROPT__FITDIR
+
+    ! IN: dir_FITDIR
+    ! OUT: upa_FITDIR, upg_FITDIR
+    case( 'calcUpperArea' )
+      dir1_elv_in = ELVTILEOPT__UNUSED  ! unused
+      dir2_elv_in = VAROPT__UNUSED
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_elv_out = VAROPT__UNUSED
+      dir1_fdr_out = ''
+      dir2_fdr_out = VAROPT__FITDIR
+
+    ! ERROR
+    case( 'removeRiverChannelEffect' )
+      call errend(ERROR_CODE__VALUE, &
+        'The process "'//str(task)//'" is not done in the modification mode '//&
+        str(mode_)//' for the mesh type "'//str(meshType)//'".')
+
+    ! IN: elv_RMOBSRIV, dir_FITDIR
+    ! OUT: elv_FILDEP
+    case( 'fillDepressions' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = VAROPT__RMOBSRIV
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = VAROPT__FILDEP
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv_FILDEP, dir_FITDIR
+    ! OUT: elv_FITDIR, dir_FITDIR
+    ! - Output has FITDIR tag since they are used in calcUpperArea
+    case( 'scaleUp' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = VAROPT__FILDEP
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    case default
+      call errend(ERROR_CODE__VALUE, 'task == '//str(task))
+    endselect
+  !-------------------------------------------------------------
+  ! Case: StrRank catchment
+  ! - rmtoporiv -> fitdir -> rmobsriv -> fildep
+  case( 23 )
+    if( meshType /= CATMTYPE__NETWORK .and. &
+        meshType /= CATMTYPE__NETWORKSET )then
+      call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
+        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+    endif
+
+    selectcase( task )
+
+    ! IN: (tile) elv / dir / landuse
+    ! OUT: elv / dir / landuse
+    case( 'trimCatm' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = ''
+      dir1_fdr_in = ''
+      dir2_fdr_in = ''
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
+    ! IN: elv_RMTOPORIV, dir, rel
+    ! OUT: elv_FITDIR, dir_FITDIR
+    ! -- Modification of dir is independent of elv, so
+    !    dir is output to the default directory (dir1_fdr_out)
+    case( 'fitFlwDirToRiverNetwork' )
+      !if( resl == RESOLUTION_1SEC )then
+        dir1_elv_in = ELVTILEOPT__RMTOPORIV
+        dir2_elv_in = ''
+        dir1_fdr_in = ''
+        dir2_fdr_in = ''
+
+        dir1_elv_out = ELVTILEOPT__RMTOPORIV
+        dir2_elv_out = VAROPT__FITDIR
+        dir1_fdr_out = ''
+        dir2_fdr_out = VAROPT__FITDIR
+      !else
+
+      !endif
+
+    ! IN: dir_FITDIR
+    ! OUT: upa_FITDIR, upg_FITDIR
+    case( 'calcUpperArea' )
+      dir1_elv_in = ELVTILEOPT__UNUSED  ! unused
+      dir2_elv_in = VAROPT__UNUSED
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_elv_out = VAROPT__UNUSED
+      dir1_fdr_out = ''
+      dir2_fdr_out = VAROPT__FITDIR
+
+    ! IN: elv_FITDIR, dir_FITDIR, upa_FITDIR
+    ! OUT: elv_RMOBSRIV
+    ! - varopt for upa is unnecessary since upa is always conrrespondent to dir
+    case( 'removeRiverChannelEffect' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV
+      dir2_elv_in = VAROPT__FITDIR
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV_RMOBSRIV
+      dir2_elv_out = VAROPT__RMOBSRIV
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv_RMOBSRIV, dir_FITDIR
+    ! OUT: elv_FILDEP
+    case( 'fillDepressions' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV_RMOBSRIV
+      dir2_elv_in = VAROPT__RMOBSRIV
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV_RMOBSRIV
+      dir2_elv_out = VAROPT__FILDEP
+      dir1_fdr_out = ELVTILEOPT__UNUSED  ! unused
+      dir2_fdr_out = VAROPT__UNUSED
+
+    ! IN: elv_FILDEP, dir_FITDIR
+    ! OUT: elv_FITDIR, dir_FITDIR
+    ! - Output has FITDIR tag since they are used in calcUpperArea
+    case( 'scaleUp' )
+      dir1_elv_in = ELVTILEOPT__RMTOPORIV_RMOBSRIV
+      dir2_elv_in = VAROPT__FILDEP
+      dir1_fdr_in = ''
+      dir2_fdr_in = VAROPT__FITDIR
+
+      dir1_elv_out = ELVTILEOPT__RMTOPORIV
+      dir2_elv_out = ''
+      dir1_fdr_out = ''
+      dir2_fdr_out = ''
+
     case default
       call errend(ERROR_CODE__VALUE, 'task == '//str(task))
     endselect
@@ -172,9 +678,11 @@ subroutine get_varopt(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call logmsg('modification='//str(mode_)//&
-    ' elv_in='//str(opt_elv_in)//' dir_in='//str(opt_dir_in)//&
-    ' var_out='//str(opt_var_out))
+  call logmsg('modification: '//str(mode_)//'\n'//&
+    '  elv_in : '//str(dir1_elv_in,CL_ELVTILEOPT)//' / '//str(dir2_elv_in,CL_VAROPT)//'\n'//&
+    '  dir_in : '//str(dir1_fdr_in,CL_ELVTILEOPT)//' / '//str(dir2_fdr_in,CL_VAROPT)//'\n'//&
+    '  elv_out: '//str(dir1_elv_out,CL_ELVTILEOPT)//' / '//str(dir2_elv_out,CL_VAROPT)//'\n'//&
+    '  dir_out: '//str(dir1_fdr_out,CL_ELVTILEOPT)//' / '//str(dir2_fdr_out,CL_VAROPT))
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end subroutine get_varopt

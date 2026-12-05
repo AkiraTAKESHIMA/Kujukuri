@@ -61,12 +61,7 @@ module c2_jflw_io
   !-------------------------------------------------------------
   ! Interfaces for intrisic functions
   !-------------------------------------------------------------
-  interface
-    integer function access(f, mode)
-      character(*), intent(in) :: f
-      character(*), intent(in) :: mode
-    end function access
-  end interface
+
   !-------------------------------------------------------------
 contains
 !===============================================================
@@ -320,7 +315,7 @@ end subroutine write_basin_domain_for_each
 !===============================================================
 subroutine read_map_from_tile__int1(&
   resl, var, dtype, miss, gxs, gys, &
-  dat &
+  dat, opt_var &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__int1'
@@ -330,6 +325,9 @@ subroutine read_map_from_tile__int1(&
   integer(1)  , intent(in)  :: miss
   integer     , intent(in)  :: gxs, gys
   integer(1)  , intent(out) :: dat(gxs:,gys:)
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
 
   integer :: gxe, gye
   integer :: txs, txe, tys, tye
@@ -343,6 +341,9 @@ subroutine read_map_from_tile__int1(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+
   gxe = gxs + size(dat,1) - 1
   gye = gys + size(dat,2) - 1
 
@@ -365,8 +366,8 @@ subroutine read_map_from_tile__int1(&
       gxs_this = gx_of_x(itx, xs_this)
       gxe_this = gx_of_x(itx, xe_this)
 
-      f = get_f_map_tile(resl, var, itx, ity)
-      if( access(f, ' ') /= 0 ) cycle
+      f = get_f_map_tile(resl, var, itx, ity, opt_var_)
+      if( .not. file_exists(f) ) cycle
 
       call traperr( rbin(&
              dat(gxs_this:gxe_this,gys_this:gye_this), f, &
@@ -381,7 +382,8 @@ end subroutine read_map_from_tile__int1
 !===============================================================
 subroutine read_map_from_tile__int4(&
   resl, var, dtype, miss, gxs, gys, &
-  dat &
+  dat, &
+  opt_var &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__int4'
@@ -391,6 +393,10 @@ subroutine read_map_from_tile__int4(&
   integer(4)  , intent(in)  :: miss
   integer     , intent(in)  :: gxs, gys
   integer(4)  , intent(out) :: dat(gxs:,gys:)
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
+
 
   integer :: gxe, gye
   integer :: txs, txe, tys, tye
@@ -404,6 +410,9 @@ subroutine read_map_from_tile__int4(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+
   gxe = gxs + size(dat,1) - 1
   gye = gys + size(dat,2) - 1
 
@@ -426,8 +435,8 @@ subroutine read_map_from_tile__int4(&
       gxs_this = gx_of_x(itx, xs_this)
       gxe_this = gx_of_x(itx, xe_this)
 
-      f = get_f_map_tile(resl, var, itx, ity)
-      if( access(f, ' ') /= 0 ) cycle
+      f = get_f_map_tile(resl, var, itx, ity, opt_var_)
+      if( .not. file_exists(f) ) cycle
 
       call traperr( rbin(&
              dat(gxs_this:gxe_this,gys_this:gye_this), f, &
@@ -442,7 +451,8 @@ end subroutine read_map_from_tile__int4
 !===============================================================
 subroutine read_map_from_tile__real(&
   resl, var, dtype, miss, gxs, gys, &
-  dat &
+  dat, &
+  opt_var &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__real'
@@ -452,6 +462,9 @@ subroutine read_map_from_tile__real(&
   real(4)     , intent(in)  :: miss
   integer     , intent(in)  :: gxs, gys
   real(4)     , intent(out) :: dat(gxs:,gys:)
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
 
   integer :: gxe, gye
   integer :: txs, txe, tys, tye
@@ -465,6 +478,9 @@ subroutine read_map_from_tile__real(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+
   gxe = gxs + size(dat,1) - 1
   gye = gys + size(dat,2) - 1
 
@@ -487,9 +503,10 @@ subroutine read_map_from_tile__real(&
       gxs_this = gx_of_x(itx, xs_this)
       gxe_this = gx_of_x(itx, xe_this)
 
-      f = get_f_map_tile(resl, var, itx, ity)
-      if( access(f, ' ') /= 0 ) cycle
+      f = get_f_map_tile(resl, var, itx, ity, opt_var_)
+      if( .not. file_exists(f) ) cycle
 
+      call logmsg('Reading '//str(f))
       call traperr( rbin(&
              dat(gxs_this:gxe_this,gys_this:gye_this), f, &
              dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8)) )
@@ -503,7 +520,8 @@ end subroutine read_map_from_tile__real
 !===============================================================
 subroutine read_map_from_tile__dble(&
   resl, var, dtype, miss, gxs, gys, &
-  dat &
+  dat, &
+  opt_var &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__dble'
@@ -513,6 +531,9 @@ subroutine read_map_from_tile__dble(&
   real(8)     , intent(in)  :: miss
   integer     , intent(in)  :: gxs, gys
   real(8)     , intent(out) :: dat(gxs:,gys:)
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
 
   integer :: gxe, gye
   integer :: txs, txe, tys, tye
@@ -526,6 +547,9 @@ subroutine read_map_from_tile__dble(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+
   gxe = gxs + size(dat,1) - 1
   gye = gys + size(dat,2) - 1
 
@@ -548,8 +572,8 @@ subroutine read_map_from_tile__dble(&
       gxs_this = gx_of_x(itx, xs_this)
       gxe_this = gx_of_x(itx, xe_this)
 
-      f = get_f_map_tile(resl, var, itx, ity)
-      if( access(f, ' ') /= 0 ) cycle
+      f = get_f_map_tile(resl, var, itx, ity, opt_var_)
+      if( .not. file_exists(f) ) cycle
 
       call traperr( rbin(&
              dat(gxs_this:gxe_this,gys_this:gye_this), f, &
@@ -563,7 +587,10 @@ end subroutine read_map_from_tile__dble
 !
 !===============================================================
 subroutine read_basin_map_from_tile__int1(&
-  resl, id, var, dat, dtype, gxs, gys, miss, bsn &
+  resl, id, var, dtype, gxs, gys, miss, &
+  dat, &
+  bsn, &
+  opt_var &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__int1'
@@ -572,9 +599,12 @@ subroutine read_basin_map_from_tile__int1(&
   character(*), intent(in)  :: var
   character(*), intent(in)  :: dtype
   integer     , intent(in)  :: gxs, gys
-  integer(1)  , intent(out) :: dat(gxs:,gys:)
   integer(1)  , intent(in)  :: miss
+  integer(1)  , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in), optional :: bsn(gxs:,gys:)
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
 
   integer(1) :: undef
   integer :: tx, ty
@@ -589,6 +619,9 @@ subroutine read_basin_map_from_tile__int1(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+
   undef = miss - 1_1
   dat(:,:) = undef
 
@@ -613,7 +646,8 @@ subroutine read_basin_map_from_tile__int1(&
     endif
 
     call traperr( rbin(&
-           dat(lgxs:lgxe,lgys:lgye), get_f_map_tile(resl,var,tx,ty), &
+           dat(lgxs:lgxe,lgys:lgye), &
+           get_f_map_tile(resl, var, tx, ty, opt_var_), &
            dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
   enddo  ! i/
   close(un)
@@ -630,7 +664,10 @@ end subroutine read_basin_map_from_tile__int1
 !
 !===============================================================
 subroutine read_basin_map_from_tile__int4(&
-  resl, id, var, dat, dtype, gxs, gys, miss, bsn &
+  resl, id, var, dtype, gxs, gys, miss, &
+  dat, &
+  bsn, &
+  opt_var &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__int4'
@@ -639,9 +676,12 @@ subroutine read_basin_map_from_tile__int4(&
   character(*), intent(in)  :: var
   character(*), intent(in)  :: dtype
   integer     , intent(in)  :: gxs, gys
-  integer(4)  , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in)  :: miss
+  integer(4)  , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in), optional :: bsn(gxs:,gys:)
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
 
   integer(4) :: undef
   integer :: tx, ty
@@ -656,6 +696,9 @@ subroutine read_basin_map_from_tile__int4(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+
   undef = miss - 1
   dat(:,:) = undef
 
@@ -680,7 +723,8 @@ subroutine read_basin_map_from_tile__int4(&
     endif
 
     call traperr( rbin(&
-           dat(lgxs:lgxe,lgys:lgye), get_f_map_tile(resl,var,tx,ty), &
+           dat(lgxs:lgxe,lgys:lgye), &
+           get_f_map_tile(resl, var, tx, ty, opt_var_), &
            dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
   enddo  ! i/
   close(un)
@@ -697,7 +741,10 @@ end subroutine read_basin_map_from_tile__int4
 !
 !===============================================================
 subroutine read_basin_map_from_tile__real(&
-  resl, id, var, dat, dtype, gxs, gys, miss, bsn &
+  resl, id, var, dtype, gxs, gys, miss, &
+  dat, &
+  bsn, &
+  opt_var &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__real'
@@ -706,9 +753,12 @@ subroutine read_basin_map_from_tile__real(&
   character(*), intent(in)  :: var
   character(*), intent(in)  :: dtype
   integer     , intent(in)  :: gxs, gys
-  real(4)     , intent(out) :: dat(gxs:,gys:)
   real(4)     , intent(in)  :: miss
+  real(4)     , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in), optional :: bsn(gxs:,gys:)
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
 
   real(4) :: undef
   integer :: tx, ty
@@ -723,6 +773,9 @@ subroutine read_basin_map_from_tile__real(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+
   undef = miss - 1.0
   dat(:,:) = undef
 
@@ -747,7 +800,8 @@ subroutine read_basin_map_from_tile__real(&
     endif
 
     call traperr( rbin(&
-           dat(lgxs:lgxe,lgys:lgye), get_f_map_tile(resl,var,tx,ty), &
+           dat(lgxs:lgxe,lgys:lgye), &
+           get_f_map_tile(resl, var, tx, ty, opt_var_), &
            dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
   enddo  ! i/
   close(un)
@@ -764,7 +818,10 @@ end subroutine read_basin_map_from_tile__real
 !
 !===============================================================
 subroutine read_basin_map_from_tile__dble(&
-  resl, id, var, dat, dtype, gxs, gys, miss, bsn &
+  resl, id, var, dtype, gxs, gys, miss, &
+  dat, &
+  bsn, &
+  opt_var &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__dble'
@@ -773,9 +830,12 @@ subroutine read_basin_map_from_tile__dble(&
   character(*), intent(in)  :: var
   character(*), intent(in)  :: dtype
   integer     , intent(in)  :: gxs, gys
-  real(8)     , intent(out) :: dat(gxs:,gys:)
   real(8)     , intent(in)  :: miss
+  real(8)     , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in), optional :: bsn(gxs:,gys:)
+  character(*), intent(in), optional :: opt_var
+
+  character(CLEN_PATH) :: opt_var_
 
   real(4) :: undef
   integer :: tx, ty
@@ -790,6 +850,9 @@ subroutine read_basin_map_from_tile__dble(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  opt_var_ = ''
+  if( present(opt_var) ) opt_var_ = opt_var
+
   undef = miss - 1.d0
   dat(:,:) = undef
 
@@ -814,7 +877,8 @@ subroutine read_basin_map_from_tile__dble(&
     endif
 
     call traperr( rbin(&
-           dat(lgxs:lgxe,lgys:lgye), get_f_map_tile(resl,var,tx,ty), &
+           dat(lgxs:lgxe,lgys:lgye), &
+           get_f_map_tile(resl, var, tx, ty, opt_var_), &
            dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
   enddo  ! i/
   close(un)
@@ -866,10 +930,14 @@ character(CLEN_PATH) function get_f_map_tile(&
         'upg', &
         'upa', &
         'wth' )
+
+    ! original 
     if( resl == RESOLUTION_1SEC .and. opt_var_ == '' )then
-      f = joined(DIR_ORG, trim(var)//'/'//tilename(tx,ty)//'_'//trim(var)//'.bin')
+      f = joinpath(DIR_ORG, var, tilename(tx,ty)//'_'//trim(var)//'.bin')
+
+    ! products
     else
-      f = joined(DIR_TILED, trim(resl)//'/'//trim(var)//trim(opt_var_)//'/'//tilename(tx,ty)//'.bin')
+      f = joinpath(DIR_TILED, resl, trim(var)//trim(opt_var_), tilename(tx,ty)//'.bin')
     endif
   
   case( 'bsn_parts'     , &
@@ -932,24 +1000,25 @@ end function get_f_lst_tile
 !
 !===============================================================
 character(CLEN_PATH) function get_f_map_basin(&
-  resl, var, bsnId, opt_var &
+  resl, var, bsnId, dir, opt_var &
 ) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_map_basin'
   character(*), intent(in) :: resl
   character(*), intent(in) :: var
   character(*), intent(in) :: bsnId
+  character(*), intent(in), optional :: dir
   character(*), intent(in), optional :: opt_var
 
+  character(CLEN_PATH) :: dir_
   character(CLEN_PATH) :: opt_var_
 
+  dir_ = ''
   opt_var_ = ''
+  if( present(dir) ) dir_ = dir
   if( present(opt_var) ) opt_var_ = opt_var
 
-  f = joined(&
-    DIR_BASIN, &
-    trim(resl)//'/'//trim(var)//trim(opt_var_)//'/'//trim(bsnId)//'.bin' &
-  )
+  f = joinpath(DIR_BASIN, resl, dir_, trim(var)//trim(opt_var_), str(bsnId)//'.bin')
 end function get_f_map_basin
 !===============================================================
 !

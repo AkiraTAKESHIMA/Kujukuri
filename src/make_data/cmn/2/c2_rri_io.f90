@@ -40,7 +40,8 @@ contains
 !
 !===============================================================
 character(CLEN_PATH) function get_f_data(&
-  basinType, resl, varName, bsnId &
+  basinType, resl, varName, bsnId, &
+  dir, opt_var &
 ) result(res)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_data'
@@ -48,9 +49,20 @@ character(CLEN_PATH) function get_f_data(&
   character(*), intent(in) :: resl
   character(*), intent(in) :: varName
   character(*), intent(in) :: bsnId
+  character(*), intent(in), optional :: dir
+  character(*), intent(in), optional :: opt_var
 
-  res = joined(DIR_RRI, str(basinType)//'/'//str(resl)//&
-          '/'//str(bsnId)//'/'//str(varName)//'.txt')
+  character(CLEN_PATH) :: dir_
+  character(CLEN_PATH) :: opt_var_
+
+  dir_ = ''
+  opt_var_ = ''
+  if( present(dir) ) dir_ = dir
+  if( present(opt_var) ) opt_var_ = opt_var
+
+  res = joinpath(&
+          DIR_RRI, basinType, resl, dir_, bsnId, &
+          str(varName)//str(opt_var_)//'.txt')
 end function get_f_data
 !===============================================================
 !
