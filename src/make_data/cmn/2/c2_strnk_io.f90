@@ -741,15 +741,17 @@ end function get_f_network_meshisct
 !
 !===============================================================
 character(CLEN_PATH) function get_f_network_mesh(&
-    resl, var, id, opt_var &
+  resl, var, id, dir, opt_var &
 ) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_network_mesh'
   character(*), intent(in) :: resl
   character(*), intent(in) :: var
   character(*), intent(in) :: id
+  character(*), intent(in), optional :: dir
   character(*), intent(in), optional :: opt_var
 
+  character(CLEN_PATH) :: dir_
   character(CLEN_PATH) :: opt_var_
 
   logical :: is_ok
@@ -757,7 +759,9 @@ character(CLEN_PATH) function get_f_network_mesh(&
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
+  dir_ = ''
   opt_var_ = ''
+  if( present(dir) ) dir_ = dir
   if( present(opt_var) ) opt_var_ = opt_var
 
   selectcase( var )
@@ -778,8 +782,8 @@ character(CLEN_PATH) function get_f_network_mesh(&
     endif
   endselect
 
-  f = joined(DIR_PRD, 'network_mesh/'//str(resl)//'/'//&
-      str(var)//str(opt_var_)//'/'//str(id)//'.'//str(ext))
+  f = joinpath(DIR_PRD, 'network_mesh', resl, dir_, &
+               str(var)//str(opt_var_), str(id)//'.'//str(ext))
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end function get_f_network_mesh

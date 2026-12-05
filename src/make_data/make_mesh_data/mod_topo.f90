@@ -63,7 +63,6 @@ subroutine calcUpperArea(&
   character(*), intent(in) :: id
   logical     , intent(in) :: overwrite
 
-  character(CLEN_PATH) :: opt_elv_in, opt_dir_in, opt_var_out
   character(32) :: id_
   integer :: id_int, idmin_int, idmax_int
   integer :: nCatm, jCatm
@@ -76,8 +75,10 @@ subroutine calcUpperArea(&
   integer :: nx, ny, gxs, gxe, gys, gye
   integer :: igy
   real(8) :: west, east, south, north
-
   logical :: is_done
+
+  character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
+                          dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
   character(CLEN_PATH) :: f
   integer :: un
   character :: c_
@@ -90,7 +91,8 @@ subroutine calcUpperArea(&
 
   call get_varopt(&
     catmType, modification, PRCNAM, &
-    opt_elv_in, opt_dir_in, opt_var_out &
+    dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+    dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out  &
   )
 
   ! Calc. pixel area
@@ -197,8 +199,8 @@ subroutine prep_basin(id, is_done)
   !
   !-------------------------------------------------------------
   is_done = .not. overwrite .and. &
-    file_exists(jflw_get_f_map_basin(resl, 'upa', id, opt_var_out)) .and. &
-    file_exists(jflw_get_f_map_basin(resl, 'upg', id, opt_var_out))
+    file_exists(jflw_get_f_map_basin(resl, 'upa', id, dir1_fdr_out, dir2_fdr_out)) .and. &
+    file_exists(jflw_get_f_map_basin(resl, 'upg', id, dir1_fdr_out, dir2_fdr_out))
   if( is_done )then
     call logmsg('Output files already exist.')
     call logret(PRCNAM, MODNAM)
@@ -220,7 +222,7 @@ subroutine prep_basin(id, is_done)
   call realloc(upa, (/gxs,gys/), (/gxe,gye/), clear=.true.)
   call realloc(upg, (/gxs,gys/), (/gxe,gye/), clear=.true.)
 
-  f = jflw_get_f_map_basin(resl, 'dir', id, opt_dir_in)
+  f = jflw_get_f_map_basin(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(fdr, f) )
 
@@ -242,12 +244,12 @@ subroutine output_basin(id)
   !-------------------------------------------------------------
   call logent('Saving data')
 
-  f = jflw_get_f_map_basin(resl, 'upa', id, opt_var_out)
+  f = jflw_get_f_map_basin(resl, 'upa', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(upa(gxs:gxe,gys:gye), f, dtype=DTYPE_REAL, replace=.true.) )
 
-  f = jflw_get_f_map_basin(resl, 'upg', id, opt_var_out)
+  f = jflw_get_f_map_basin(resl, 'upg', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(upg(gxs:gxe,gys:gye), f, replace=.true.) )
@@ -270,8 +272,8 @@ subroutine prep_network(id, is_done)
   !
   !-------------------------------------------------------------
   is_done = .not. overwrite .and. &
-    file_exists(strnk_get_f_network_mesh(resl, 'upa', id, opt_var_out)) .and. &
-    file_exists(strnk_get_f_network_mesh(resl, 'upg', id, opt_var_out))
+    file_exists(strnk_get_f_network_mesh(resl, 'upa', id, dir1_fdr_in, dir2_fdr_in)) .and. &
+    file_exists(strnk_get_f_network_mesh(resl, 'upg', id, dir1_fdr_in, dir2_fdr_in))
   if( is_done )then
     call logmsg('Output files already exist.')
     call logret(PRCNAM, MODNAM)
@@ -292,7 +294,7 @@ subroutine prep_network(id, is_done)
   call realloc(upa, (/gxs,gys/), (/gxe,gye/), clear=.true.)
   call realloc(upg, (/gxs,gys/), (/gxe,gye/), clear=.true.)
 
-  f = strnk_get_f_network_mesh(resl, 'dir', id, opt_dir_in)
+  f = strnk_get_f_network_mesh(resl, 'dir', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Reading '//str(f))
   call traperr( rbin(fdr, f) )
 
@@ -314,12 +316,12 @@ subroutine output_network(id)
   !-------------------------------------------------------------
   call logent('Saving data')
 
-  f = strnk_get_f_network_mesh(resl, 'upa', id, opt_var_out)
+  f = strnk_get_f_network_mesh(resl, 'upa', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(upa(gxs:gxe,gys:gye), f, dtype=DTYPE_REAL, replace=.true.) )
 
-  f = strnk_get_f_network_mesh(resl, 'upg', id, opt_var_out)
+  f = strnk_get_f_network_mesh(resl, 'upg', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(upg(gxs:gxe,gys:gye), f, replace=.true.) )
@@ -589,7 +591,6 @@ subroutine removeRiverChannelEffect(&
   character(*), intent(in) :: id
   logical     , intent(in) :: overwrite
 
-  character(CLEN_PATH) :: opt_elv_in, opt_dir_in, opt_var_out
   character(32) :: id_
   character(32) :: tilename
   integer :: id_int, idmin_int, idmax_int
@@ -610,8 +611,10 @@ subroutine removeRiverChannelEffect(&
   integer :: tx, ty
   integer :: itx, ity
   real(8) :: west, east, south, north
-
   logical :: is_done
+
+  character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
+                          dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
   character(CLEN_PATH) :: f
   integer :: un
   character :: c_
@@ -630,7 +633,8 @@ subroutine removeRiverChannelEffect(&
   !-------------------------------------------------------------
   call get_varopt(&
     meshType, modification, PRCNAM, &
-    opt_elv_in, opt_dir_in, opt_var_out &
+    dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+    dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out  &
   )
 
   call jflw_set_resolution(resl)
@@ -815,8 +819,15 @@ subroutine prep_tile(tilename, is_done)
   !-------------------------------------------------------------
   call jflw_get_tile_index(tilename, tx, ty)
 
+  if( .not. file_exists(jflw_get_f_map_tile(resl, 'elv', tx, ty)) )then
+    is_done = .true.
+    call logmsg('Empty tile.')
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+
   is_done = .not. overwrite .and. &
-    file_exists(jflw_get_f_map_tile(resl, 'elv', tx, ty, opt_var_out))
+    file_exists(jflw_get_f_map_tile(resl, 'elv', tx, ty, dir1_elv_out))
   if( is_done )then
     call logmsg('Output file already exists.')
     call logret(PRCNAM, MODNAM)
@@ -871,10 +882,10 @@ subroutine prep_tile(tilename, is_done)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  gxs = gxs_tile - mx_margin
-  gxe = gxe_tile + mx_margin
-  gys = gys_tile - my_margin
-  gye = gye_tile + my_margin
+  gxs = max(gxs_tile - mx_margin, 1)
+  gxe = min(gxe_tile + mx_margin, NGX)
+  gys = max(gys_tile - my_margin, 1)
+  gye = min(gye_tile + my_margin, NGY)
 
   call realloc(elv, (/gxs,gys/), (/gxe,gye/))
   call realloc(upa, (/gxs,gys/), (/gxe,gye/))
@@ -902,7 +913,7 @@ subroutine output_tile(tilename)
   !-------------------------------------------------------------
   call logent('Saving data')
 
-  f = jflw_get_f_map_tile(resl, 'elv', tx, ty, opt_var_out)
+  f = jflw_get_f_map_tile(resl, 'elv', tx, ty, dir2_elv_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(aelv(gxs_tile:gxe_tile,gys_tile:gye_tile), f, dtype=DTYPE_REAL) )
@@ -921,7 +932,7 @@ subroutine prep_basin(id, is_done)
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   is_done = .not. overwrite .and. &
-    file_exists(jflw_get_f_map_basin(resl, 'elv', id, opt_var_out))
+    file_exists(jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_out, dir2_elv_out))
   if( is_done )then
     call logmsg('Output file already exists.')
     call logret(PRCNAM, MODNAM)
@@ -941,11 +952,11 @@ subroutine prep_basin(id, is_done)
   call realloc(upa, (/gxs,gys/), (/gxe,gye/))
   call realloc(aelv, (/gxs,gys/), (/gxe,gye/))
 
-  f = jflw_get_f_map_basin(resl, 'elv', id)
+  f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
 
-  f = jflw_get_f_map_basin(resl, 'upa', id)
+  f = jflw_get_f_map_basin(resl, 'upa', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(upa, f, dtype=DTYPE_REAL) )
 
@@ -966,7 +977,7 @@ subroutine output_basin(id)
   !-------------------------------------------------------------
   call logent('Saving data')
 
-  f = jflw_get_f_map_basin(resl, 'elv', id, opt_var_out)
+  f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(aelv, f, dtype=DTYPE_REAL, replace=.true.) )
@@ -985,7 +996,7 @@ subroutine prep_network(id, is_done)
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   is_done = .not. overwrite .and. &
-    file_exists(strnk_get_f_network_mesh(resl, 'elv', id, opt_var_out))
+    file_exists(strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_out, dir2_elv_out))
   if( is_done )then
     call logmsg('Output file already exists.')
     call logret(PRCNAM, MODNAM)
@@ -1005,11 +1016,11 @@ subroutine prep_network(id, is_done)
   call realloc(upa, (/gxs,gys/), (/gxe,gye/))
   call realloc(aelv, (/gxs,gys/), (/gxe,gye/))
 
-  f = strnk_get_f_network_mesh(resl, 'elv', id, opt_elv_in)
+  f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
 
-  f = strnk_get_f_network_mesh(resl, 'upa', id, opt_dir_in)
+  f = strnk_get_f_network_mesh(resl, 'upa', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(upa, f, dtype=DTYPE_REAL) )
 
@@ -1030,7 +1041,7 @@ subroutine output_network(id)
   !-------------------------------------------------------------
   call logent('Saving data')
 
-  f = strnk_get_f_network_mesh(resl, 'elv', id, opt_var_out)
+  f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(aelv, f, dtype=DTYPE_REAL, replace=.true.) )
@@ -1105,7 +1116,7 @@ subroutine removeRiverChannelEffect__core(&
   real(8) :: weight, weight_sum
   integer :: n, i
 
-  logical :: debug
+  logical :: debug = .false.
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
@@ -1160,8 +1171,8 @@ subroutine removeRiverChannelEffect__core(&
   enddo  ! igx
   enddo  ! igy
 
-  call traperr( wbin(riv_ratio(gxs_inner:gxe_inner,gys_inner:gye_inner), &
-    'tmp/riv_ratio.bin', replace=.true.) )
+!  call traperr( wbin(riv_ratio(gxs_inner:gxe_inner,gys_inner:gye_inner), &
+!    'tmp/riv_ratio.bin', replace=.true.) )
 
   call logext()
   !-------------------------------------------------------------
@@ -1175,7 +1186,11 @@ subroutine removeRiverChannelEffect__core(&
   nullify(lst_elv, lst_weight, arg)
 
   do igy = gys_inner, gye_inner
-print*, igy, (igy-gys_inner+1)/real(gye_inner-gys_inner+1)
+    if( int((igy-gys_inner+1)/real(gye_inner-gys_inner+1)*10) > &
+        int((igy-gys_inner)/real(gye_inner-gys_inner+1)*10) )then
+      call logmsg(str(int((igy-gys_inner+1)/real(gye_inner-gys_inner+1)*100))//' %')
+    endif
+
     mx_land_max = 0
     my_land_max = 0
     do igx = gxs_inner, gxe_inner
@@ -1211,7 +1226,7 @@ print*, igy, (igy-gys_inner+1)/real(gye_inner-gys_inner+1)
     enddo
 
     do igx = gxs_inner, gxe_inner
-debug = igx == 64836 .and. igy == 36318
+!debug = igx == 64836 .and. igy == 36318
       if( riv_ratio(igx,igy) < riv_ratio_thresh ) cycle
 
       call calc_range_land(&
@@ -1273,7 +1288,9 @@ debug = igx == 64836 .and. igy == 36318
   deallocate(riv_ratio)
   deallocate(upa_belong)
   deallocate(dist_in_radius)
-  deallocate(lst_elv, lst_weight, arg)
+  call realloc(lst_elv, 0)
+  call realloc(lst_weight, 0)
+  call realloc(arg, 0)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end subroutine removeRiverChannelEffect__core
@@ -1401,10 +1418,6 @@ end subroutine removeRiverChannelEffect__core2
 !===============================================================
 !
 !===============================================================
-
-!===============================================================
-!
-!===============================================================
 subroutine fillDepressions(&
   catmType, resl, modification, id, &
   overwrite &
@@ -1432,7 +1445,6 @@ subroutine fillDepressions(&
   character(*), intent(in) :: id
   logical     , intent(in) :: overwrite
 
-  character(CLEN_PATH) :: opt_elv_in, opt_dir_in, opt_var_out
   real(8)   , pointer :: elv(:,:)
   integer(1), pointer :: fdr(:,:)
   real(8)   , pointer :: aelv(:,:)
@@ -1441,8 +1453,10 @@ subroutine fillDepressions(&
   integer :: id_int, idmin_int, idmax_int
   integer :: nx, ny, gxs, gxe, gys, gye
   real(8) :: west, east, south, north
-
   logical :: is_done
+
+  character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
+                          dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
   character(CLEN_PATH) :: f
   integer :: un
   character :: c_
@@ -1455,7 +1469,8 @@ subroutine fillDepressions(&
 
   call get_varopt(&
     catmType, modification, PRCNAM, &
-    opt_elv_in, opt_dir_in, opt_var_out &
+    dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+    dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out  &
   )
   !-------------------------------------------------------------
   !
@@ -1551,7 +1566,7 @@ subroutine prep_basin(id, is_done)
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   is_done = .not. overwrite .and. &
-    file_exists(jflw_get_f_map_basin(resl, 'elv', id, opt_var_out))
+    file_exists(jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_out, dir2_elv_out))
   if( is_done )then
     call logmsg('Output file already exists.')
     call logret(PRCNAM, MODNAM)
@@ -1571,11 +1586,11 @@ subroutine prep_basin(id, is_done)
   call realloc(fdr, (/gxs,gys/), (/gxe,gye/), clear=.true.)
   call realloc(aelv, (/gxs,gys/), (/gxe,gye/), clear=.true.)
 
-  f = jflw_get_f_map_basin(resl, 'elv', id, opt_elv_in)
+  f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
 
-  f = jflw_get_f_map_basin(resl, 'dir', id, opt_dir_in)
+  f = jflw_get_f_map_basin(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(fdr, f) )
 
@@ -1593,7 +1608,7 @@ subroutine output_basin(id)
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
-  f = jflw_get_f_map_basin(resl, 'elv', id, opt_var_out)
+  f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(elv, f, dtype=DTYPE_REAL, replace=.true.) )
@@ -1612,7 +1627,7 @@ subroutine prep_network(id, is_done)
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   is_done = .not. overwrite .and. &
-    file_exists(strnk_get_f_network_mesh(resl, 'elv', id, opt_var_out))
+    file_exists(strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_out, dir2_elv_out))
   if( is_done )then
     call logmsg('Output file already exists.')
     call logret(PRCNAM, MODNAM)
@@ -1632,11 +1647,11 @@ subroutine prep_network(id, is_done)
   call realloc(fdr, (/gxs,gys/), (/gxe,gye/), clear=.true.)
   call realloc(aelv, (/gxs,gys/), (/gxe,gye/), clear=.true.)
 
-  f = strnk_get_f_network_mesh(resl, 'elv', id, opt_elv_in)
+  f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
 
-  f = strnk_get_f_network_mesh(resl, 'dir', id, opt_dir_in)
+  f = strnk_get_f_network_mesh(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
   call traperr( rbin(fdr, f, dtype=DTYPE_INT1) )
 
@@ -1654,7 +1669,7 @@ subroutine output_network(id)
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
-  f = strnk_get_f_network_mesh(resl, 'elv', id, opt_var_out)
+  f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f))
   call traperr( mkdir(dirname(f)) )
   call traperr( wbin(elv, f, dtype=DTYPE_REAL, replace=.true.) )
@@ -2065,7 +2080,9 @@ subroutine scaleUp(&
   character(32) :: id_
   integer :: id_int, idmin_int, idmax_int
   logical :: is_done
-  character(CLEN_PATH) :: opt_elv_in, opt_dir_in, opt_var_out
+
+  character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
+                          dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
   character(CLEN_PATH) :: f
   character(CLEN_PATH) :: f_elv, f_fdr, f_upg
   integer :: un
@@ -2085,7 +2102,8 @@ subroutine scaleUp(&
 
   call get_varopt(&
     catmType, modification, PRCNAM, &
-    opt_elv_in, opt_dir_in, opt_var_out &
+    dir1_elv_in , dir2_elv_in , dir1_fdr_in , dir2_fdr_in , &
+    dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out  &
   )
 
   call jflw_set_resolution(resl_in)
@@ -2169,7 +2187,7 @@ subroutine prep_basin(id, is_done)
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   is_done = .not. overwrite .and. &
-    file_exists(jflw_get_f_map_basin(resl_out, 'elv', id, opt_elv_in))
+    file_exists(jflw_get_f_map_basin(resl_out, 'elv', id, dir1_elv_out, dir2_elv_out))
   if( is_done )then
     call logmsg('Output file already exists.')
     call logret(PRCNAM, MODNAM)
@@ -2185,9 +2203,9 @@ subroutine prep_basin(id, is_done)
     echo=.true. &
   )
 
-  f_elv = jflw_get_f_map_basin(resl_in, 'elv', id, opt_elv_in)
-  f_fdr = jflw_get_f_map_basin(resl_in, 'dir', id, opt_dir_in)
-  f_upg = jflw_get_f_map_basin(resl_in, 'upg', id, opt_dir_in)
+  f_elv = jflw_get_f_map_basin(resl_in, 'elv', id, dir1_elv_in, dir2_elv_in)
+  f_fdr = jflw_get_f_map_basin(resl_in, 'dir', id, dir1_fdr_in, dir2_fdr_in)
+  f_upg = jflw_get_f_map_basin(resl_in, 'upg', id, dir1_fdr_in, dir2_fdr_in)
 
   call logext()
   !-------------------------------------------------------------
@@ -2210,12 +2228,12 @@ subroutine output_basin(id)
     echo=.true. &
   )
 
-  f_elv = jflw_get_f_map_basin(resl_out, 'elv', id, opt_var_out)
+  f_elv = jflw_get_f_map_basin(resl_out, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f_elv))
   call traperr( mkdir(dirname(f_elv)) )
   call traperr( wbin(elv2, f_elv, replace=.true.) )
 
-  f_fdr = jflw_get_f_map_basin(resl_out, 'dir', id, opt_var_out)
+  f_fdr = jflw_get_f_map_basin(resl_out, 'dir', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f_fdr))
   call traperr( mkdir(dirname(f_fdr)) )
   call traperr( wbin(fdr2, f_fdr, replace=.true.) )
@@ -2236,7 +2254,7 @@ subroutine prep_network(id, is_done)
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   is_done = .not. overwrite .and. &
-    file_exists(strnk_get_f_network_mesh(resl_out, 'elv', id, opt_elv_in))
+    file_exists(strnk_get_f_network_mesh(resl_out, 'elv', id, dir1_elv_out, dir2_elv_out))
   if( is_done )then
     call logmsg('Output file already exists.')
     call logret(PRCNAM, MODNAM)
@@ -2252,9 +2270,9 @@ subroutine prep_network(id, is_done)
     echo=.true. &
   )
 
-  f_elv = strnk_get_f_network_mesh(resl_in, 'elv', id, opt_elv_in)
-  f_fdr = strnk_get_f_network_mesh(resl_in, 'dir', id, opt_dir_in)
-  f_upg = strnk_get_f_network_mesh(resl_in, 'upg', id, opt_dir_in)
+  f_elv = strnk_get_f_network_mesh(resl_in, 'elv', id, dir1_elv_in, dir2_elv_in)
+  f_fdr = strnk_get_f_network_mesh(resl_in, 'dir', id, dir1_fdr_in, dir2_fdr_in)
+  f_upg = strnk_get_f_network_mesh(resl_in, 'upg', id, dir1_fdr_in, dir2_fdr_in)
 
   call logext()
   !-------------------------------------------------------------
@@ -2279,12 +2297,12 @@ subroutine output_network(id)
     echo=.true. &
   )
 
-  f_elv = strnk_get_f_network_mesh(resl_out, 'elv', id, opt_var_out)
+  f_elv = strnk_get_f_network_mesh(resl_out, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f_elv))
   call traperr( mkdir(dirname(f_elv)) )
   call traperr( wbin(elv2, f_elv, replace=.true.) )
 
-  f_fdr = strnk_get_f_network_mesh(resl_out, 'dir', id, opt_var_out)
+  f_fdr = strnk_get_f_network_mesh(resl_out, 'dir', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f_fdr))
   call traperr( mkdir(dirname(f_fdr)) )
   call traperr( wbin(fdr2, f_fdr, replace=.true.) )
