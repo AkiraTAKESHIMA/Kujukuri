@@ -296,7 +296,7 @@ subroutine write_basin_domain_for_each(&
   !-------------------------------------------------------------
   f = get_f_dat_basin(resl, 'domain', id)
   if( echo_ ) call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
+  call mkdir(dirname(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'nx '//str(gxe-gxs+1,DGT_GXY)
   write(un,"(a)") 'ny '//str(gye-gys+1,DGT_GXY)
@@ -369,9 +369,10 @@ subroutine read_map_from_tile__int1(&
       f = get_f_map_tile(resl, var, itx, ity, opt_var_)
       if( .not. file_exists(f) ) cycle
 
-      call traperr( rbin(&
-             dat(gxs_this:gxe_this,gys_this:gye_this), f, &
-             dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8)) )
+      call rbin(&
+        dat(gxs_this:gxe_this,gys_this:gye_this), f, &
+        dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8) &
+      )
     enddo  ! itx/
   enddo  ! ity/
   !-------------------------------------------------------------
@@ -438,9 +439,10 @@ subroutine read_map_from_tile__int4(&
       f = get_f_map_tile(resl, var, itx, ity, opt_var_)
       if( .not. file_exists(f) ) cycle
 
-      call traperr( rbin(&
-             dat(gxs_this:gxe_this,gys_this:gye_this), f, &
-             dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8)) )
+      call rbin(&
+        dat(gxs_this:gxe_this,gys_this:gye_this), f, &
+        dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8) &
+      )
     enddo  ! itx/
   enddo  ! ity/
   !-------------------------------------------------------------
@@ -506,10 +508,10 @@ subroutine read_map_from_tile__real(&
       f = get_f_map_tile(resl, var, itx, ity, opt_var_)
       if( .not. file_exists(f) ) cycle
 
-      call logmsg('Reading '//str(f))
-      call traperr( rbin(&
-             dat(gxs_this:gxe_this,gys_this:gye_this), f, &
-             dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8)) )
+      call rbin(&
+        dat(gxs_this:gxe_this,gys_this:gye_this), f, &
+        dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8) &
+      )
     enddo  ! itx/
   enddo  ! ity/
   !-------------------------------------------------------------
@@ -575,9 +577,10 @@ subroutine read_map_from_tile__dble(&
       f = get_f_map_tile(resl, var, itx, ity, opt_var_)
       if( .not. file_exists(f) ) cycle
 
-      call traperr( rbin(&
-             dat(gxs_this:gxe_this,gys_this:gye_this), f, &
-             dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8)) )
+      call rbin(&
+        dat(gxs_this:gxe_this,gys_this:gye_this), f, &
+        dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8) &
+      )
     enddo  ! itx/
   enddo  ! ity/
   !-------------------------------------------------------------
@@ -645,10 +648,11 @@ subroutine read_basin_map_from_tile__int1(&
       call errend(ERROR_CODE__CONDITION, 'Data are overlapping.')
     endif
 
-    call traperr( rbin(&
-           dat(lgxs:lgxe,lgys:lgye), &
-           get_f_map_tile(resl, var, tx, ty, opt_var_), &
-           dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
+    call rbin(&
+      dat(lgxs:lgxe,lgys:lgye), &
+      get_f_map_tile(resl, var, tx, ty, opt_var_), &
+      dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
+    )
   enddo  ! i/
   close(un)
 
@@ -722,10 +726,11 @@ subroutine read_basin_map_from_tile__int4(&
       call errend(ERROR_CODE__CONDITION, 'Data are overlapping.')
     endif
 
-    call traperr( rbin(&
-           dat(lgxs:lgxe,lgys:lgye), &
-           get_f_map_tile(resl, var, tx, ty, opt_var_), &
-           dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
+    call rbin(&
+      dat(lgxs:lgxe,lgys:lgye), &
+      get_f_map_tile(resl, var, tx, ty, opt_var_), &
+      dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
+    )
   enddo  ! i/
   close(un)
 
@@ -799,10 +804,11 @@ subroutine read_basin_map_from_tile__real(&
       call errend(ERROR_CODE__CONDITION, 'Data are overlapping.')
     endif
 
-    call traperr( rbin(&
-           dat(lgxs:lgxe,lgys:lgye), &
-           get_f_map_tile(resl, var, tx, ty, opt_var_), &
-           dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
+    call rbin(&
+      dat(lgxs:lgxe,lgys:lgye), &
+      get_f_map_tile(resl, var, tx, ty, opt_var_), &
+      dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
+    )
   enddo  ! i/
   close(un)
 
@@ -876,10 +882,11 @@ subroutine read_basin_map_from_tile__dble(&
       call errend(ERROR_CODE__CONDITION, 'Data are overlapping.')
     endif
 
-    call traperr( rbin(&
-           dat(lgxs:lgxe,lgys:lgye), &
-           get_f_map_tile(resl, var, tx, ty, opt_var_), &
-           dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
+    call rbin(&
+      dat(lgxs:lgxe,lgys:lgye), &
+      get_f_map_tile(resl, var, tx, ty, opt_var_), &
+      dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
+    )
   enddo  ! i/
   close(un)
 
@@ -946,10 +953,10 @@ character(CLEN_PATH) function get_f_map_tile(&
         'bsn_final_lres', &
         'Jaccard'       , &
         'landuse'       )
-    f = joined(DIR_TILED, trim(resl)//'/'//trim(var)//'/'//tilename(tx,ty)//'.bin')
+    f = joinpath(DIR_TILED, resl, var, tilename(tx,ty)//'.bin')
 
   case( 'Jaccard_lres' )
-    f = joined(DIR_TILED, trim(resl)//'/Jaccard/lres.bin')
+    f = joinpath(DIR_TILED, resl, 'Jaccard', 'lres.bin')
 
   case default
     call errend(ERROR_CODE__VALUE, 'var == '//str(var))
@@ -977,18 +984,18 @@ character(CLEN_PATH) function get_f_lst_tile(&
         'rivend_id', &
         'source'   , &
         'upper' )
-    f = joined(DIR_TILED, trim(resl)//'/'//trim(var)//'/'//tilename(tx,ty)//'.txt')
+    f = joinpath(DIR_TILED, resl, var, tilename(tx,ty)//'.txt')
 
   case( 'basin_domain' )
     if( present(tx) )then
-      f = joined(DIR_TILED, trim(resl)//'/'//trim(var)//'/'//tilename(tx,ty)//'.txt')
+      f = joinpath(DIR_TILED, resl, var, tilename(tx,ty)//'.txt')
     else
-      f = joined(DIR_TILED, trim(resl)//'/'//trim(var)//'/all.txt')
+      f = joinpath(DIR_TILED, resl, var, 'all.txt')
     endif
 
   case( 'id_all', &
         'id_area' )
-    f = joined(DIR_TILED, trim(resl)//'/'//trim(var)//'.txt')
+    f = joinpath(DIR_TILED, resl, trim(var)//'.txt')
 
   case default
     call errend(ERROR_CODE__VALUE, 'var == '//str(var))
@@ -1042,8 +1049,7 @@ character(CLEN_PATH) function get_f_dat_basin(&
         'obs'         , &
         'channel_topo', &
         'riv_plt'     )
-    f = joined(DIR_BASIN,&
-               trim(resl)//'/'//trim(var)//'/'//trim(id)//'.txt')
+    f = joinpath(DIR_BASIN, resl, var, trim(id)//'.txt')
 
   case default
     call errend(ERROR_CODE__VALUE, 'var == '//str(var), &
@@ -1061,7 +1067,7 @@ character(CLEN_PATH) function get_dir_bsnara_tile(&
   implicit none
   integer, intent(in) :: tx, ty
 
-  res = joined(DIR_TILED, 'bsnara/'//tilename(tx,ty))
+  res = joinpath(DIR_TILED, 'bsnara', tilename(tx,ty))
 end function get_dir_bsnara_tile
 !===============================================================
 !
@@ -1079,7 +1085,7 @@ character(CLEN_PATH) function get_f_lst_all(&
   selectcase( var )
 
   case( 'Jaccard' )
-    res = joined(DIR_ALL, trim(resl)//'/'//trim(var)//'.txt')
+    res = joinpath(DIR_ALL, resl, trim(var)//'.txt')
 
   case default
     call errend(ERROR_CODE__VALUE, 'var == '//str(var))
@@ -1096,7 +1102,7 @@ character(CLEN_PATH) function get_dir_rt(&
   implicit none
   character(*), intent(in) :: resl_src, resl_tgt
 
-  res = joined(DIR_TILED, str(resl_tgt)//'/rt_from_jflw-'//str(resl_src))
+  res = joinpath(DIR_TILED, resl_tgt, 'rt_from_jflw-'//str(resl_src))
 end function get_dir_rt
 !===============================================================
 !

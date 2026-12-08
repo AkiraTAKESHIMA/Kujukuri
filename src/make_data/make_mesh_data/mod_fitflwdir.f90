@@ -273,7 +273,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
   f_report = get_f_network_mesh(resl, 'report', id, &
     dir=dir1_fdr_out, opt_var=dir2_fdr_out)
-  call traperr( mkdir(dirname(f_report)) )
+  call mkdir(dirname(f_report))
   open(newunit=un_report, file=f_report, status='replace')
   !-------------------------------------------------------------
   ! Read input data
@@ -347,15 +347,15 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
   f = get_f_network_mesh(resl, 'dir', id, dir=dir1_fdr_in, opt_var=dir2_fdr_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(fdr, f) )
+  call rbin(fdr, f)
 
   f = get_f_network_mesh(resl, 'elv', id, dir=dir1_elv_in, opt_var=dir2_elv_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
+  call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = get_f_network_mesh(resl, 'rel', id)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(rel, f) )
+  call rbin(rel, f)
 
   call logext()
   !-------------------------------------------------------------
@@ -1068,13 +1068,13 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
   f = get_f_network_mesh(resl, 'dir', id, dir=dir1_fdr_out, opt_var=dir2_fdr_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(fdr, f, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(fdr, f, replace=.true.)
 
   f = get_f_network_mesh(resl, 'elv', id, dir=dir1_elv_out, opt_var=dir2_elv_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(elv, f, dtype=DTYPE_REAL, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(elv, f, dtype=DTYPE_REAL, replace=.true.)
 
   call logmsg('Saved '//str(f_report))
   close(un_report)

@@ -36,15 +36,6 @@ module mod_remap
   !-------------------------------------------------------------
   character(CLEN_PROC), parameter :: MODNAM = 'mod_remap'
   !-------------------------------------------------------------
-  ! Interfaces for intrisic functions
-  !-------------------------------------------------------------
-  interface
-    integer function access(f, mode)
-      character(*), intent(in) :: f
-      character(*), intent(in) :: mode
-    end function access
-  end interface
-  !-------------------------------------------------------------
 contains
 !===============================================================
 !
@@ -127,21 +118,21 @@ subroutine make_rt_from_jflw(resl, resl_src, overwrite)
     south2 = south_of_ty(ity)
     north2 = north_of_ty(ity)
 
-    dir = joined(get_dir_rt(resl_src, resl), tilename(itx,ity))
-    call traperr( mkdir(dir) )
+    dir = joinpath(get_dir_rt(resl_src, resl), tilename(itx,ity))
+    call mkdir(dir)
 
-    if( access(joined(dir,'grid.bin'),' ') == 0 .and. .not. overwrite )then
-      call logmsg('File already exists: '//str(joined(dir,'grid.bin')))
+    if( file_exists(joinpath(dir, 'grid.bin')) .and. .not. overwrite )then
+      call logmsg('File already exists: '//str(joinpath(dir, 'grid.bin')))
       cycle
     endif
 
-    f_conf = joined(dir, 'conf')
+    f_conf = joinpath(dir, 'conf')
     call logmsg('Writing '//str(f_conf))
     open(newunit=un, file=f_conf, status='replace')
     call write_conf()
     close(un)
 
-    f_log = joined(dir, 'log')
+    f_log = joinpath(dir, 'log')
     call logmsg('Log: '//str(f_log))
     call execute_command_line(&
         'srun '//PROG_SPRING_REMAP//' '//str(f_conf)//&
@@ -157,7 +148,7 @@ subroutine write_conf()
   implicit none
 
   call w('#')
-  call w('path_report: "'//str(joined(dir,'report.txt'))//'"')
+  call w('path_report: "'//str(joinpath(dir, 'report.txt'))//'"')
   call w('')
   call w('[mesh_latlon]')
   call w('  nx: '//str(nx1))
@@ -299,7 +290,7 @@ subroutine make_rt_from_nlni(&
     do ity2 = tys2, tye2
     do itx2 = txs2, txe2
       f_tile = nlni_get_f_map_tile('landuse', itx2, ity2)
-      if( access(f_tile, ' ') /= 0 ) cycle
+      if( .not. file_exists(f_tile) ) cycle
 
       west2 = nlni_west_of_tx(itx2)
       east2 = nlni_east_of_tx(itx2)
@@ -318,19 +309,19 @@ subroutine make_rt_from_nlni(&
       dir = joint_get_dir_rt_nlni2jflw(&
           resl_nlni, resl, itx2, ity2, itx, ity)
       if( .not. overwrite )then
-        if( access(joined(dir, 'grid.bin'), ' ') == 0 )then
+        if( file_exists(joinpath(dir, 'grid.bin')) )then
           call logmsg('Output file already exists.')
           cycle
         endif
       endif
 
-      f_conf = joined(dir, 'conf')
-      call traperr( mkdir(dir) )
+      f_conf = joinpath(dir, 'conf')
+      call mkdir(dir)
       open(newunit=un, file=f_conf, status='replace')
       call write_conf()
       close(un)
 
-      f_log = joined(dir, 'log')
+      f_log = joinpath(dir, 'log')
       call logmsg('Log: '//str(f_log))
       call execute_command_line(&
           'srun '//PROG_SPRING_REMAP//' '//str(f_conf)//&
@@ -350,7 +341,7 @@ subroutine write_conf()
   implicit none
 
   call w('#')
-  call w('path_report: "'//str(joined(dir,'report.txt'))//'"')
+  call w('path_report: "'//str(joinpath(dir, 'report.txt'))//'"')
   call w('')
   call w('[mesh_latlon]')
   call w('  nx: '//str(NLNI_MX))
@@ -545,7 +536,7 @@ subroutine remap_nlni(&
 
     f_tgt = get_f_map_tile(resl, var, itx, ity)
     if( .not. overwrite )then
-      if( access(f_tgt, ' ') == 0 )then
+      if( file_exists(f_tgt) )then
         call logmsg('Output file already exists.')
         call logext()
         cycle
@@ -580,7 +571,7 @@ subroutine remap_nlni(&
     do itx2 = txs2, txe2
 
       f_src = nlni_get_f_map_tile(var, itx2, ity2)
-      if( access(f_src,' ') /= 0 ) cycle
+      if( .not. file_exists(f_src) ) cycle
 
       is_exist = .true.
 
@@ -598,13 +589,13 @@ subroutine remap_nlni(&
         cycle
       endif
 
-      call traperr( rbin(srcmapi1, f_src) )
+      call rbin(srcmapi1, f_src)
 
       dir = joint_get_dir_rt_nlni2jflw(&
           resl_nlni, resl, itx2, ity2, itx, ity)
-      f_report = joined(dir, 'report.txt')
-      f_grid = joined(dir, 'grid.bin')
-      f_area = joined(dir, 'area.bin')
+      f_report = joinpath(dir, 'report.txt')
+      f_grid = joinpath(dir, 'grid.bin')
+      f_area = joinpath(dir, 'area.bin')
 
       open(newunit=un, file=f_report, status='old')
       read(un,*)
@@ -614,9 +605,9 @@ subroutine remap_nlni(&
       allocate(rt%tidx(rt%nij))
       allocate(rt%area(rt%nij))
 
-      call traperr( rbin(rt%sidx, f_grid, rec=1, sz=rt%nij) )
-      call traperr( rbin(rt%tidx, f_grid, rec=2, sz=rt%nij) )
-      call traperr( rbin(rt%area, f_area) )
+      call rbin(rt%sidx, f_grid, rec=1, sz=rt%nij)
+      call rbin(rt%tidx, f_grid, rec=2, sz=rt%nij)
+      call rbin(rt%area, f_area)
       call logmsg('  sidx min: '//str(minval(rt%sidx))//' max: '//str(maxval(rt%sidx)))
       call logmsg('  tidx min: '//str(minval(rt%tidx))//' max: '//str(maxval(rt%tidx)))
 
@@ -668,7 +659,7 @@ subroutine remap_nlni(&
     !
     !-----------------------------------------------------------
     call logmsg('Writing '//str(f_tgt))
-    call traperr( wbin(tgtmapi1, f_tgt, replace=.true.) )
+    call wbin(tgtmapi1, f_tgt, replace=.true.)
     !-----------------------------------------------------------
     call logext()
   enddo  ! itx/
@@ -756,13 +747,13 @@ subroutine remap_jflw(resl, resl_src, var, overwrite)
 !if( tilename(itx,ity) /= 'n35e140' ) cycle
 
     f_out = get_f_map_tile(resl, var, itx, ity)
-    if( .not. overwrite .and. access(f_out,' ') == 0 )then
+    if( .not. overwrite .and. file_exists(f_out) )then
       call logmsg('File already exists: '//str(f_out))
       cycle
     endif
 
-    dir_rt = joined(get_dir_rt(resl_src, resl), tilename(itx,ity))
-    f_report = joined(dir_rt, 'report.txt')
+    dir_rt = joinpath(get_dir_rt(resl_src, resl), tilename(itx,ity))
+    f_report = joinpath(dir_rt, 'report.txt')
     open(newunit=un, file=f_report, status='old')
     read(un,*)
     read(un,*) c_, nij
@@ -771,13 +762,14 @@ subroutine remap_jflw(resl, resl_src, var, overwrite)
     allocate(sidx(nij))
     allocate(tidx(nij))
     allocate(area(nij))
-    call traperr( rbin(sidx, joined(dir_rt,'grid.bin'), rec=1) )
-    call traperr( rbin(tidx, joined(dir_rt,'grid.bin'), rec=2) )
-    call traperr( rbin(area, joined(dir_rt,'area.bin')) )
+    call rbin(sidx, joinpath(dir_rt, 'grid.bin'), rec=1)
+    call rbin(tidx, joinpath(dir_rt, 'grid.bin'), rec=2)
+    call rbin(area, joinpath(dir_rt, 'area.bin'))
 
     call read_map_from_tile(&
-        resl_src, var, dtype, miss, &
-        gxs_of_tx(itx), gys_of_ty(ity), srcmap)
+      resl_src, var, dtype, miss, &
+      gxs_of_tx(itx), gys_of_ty(ity), srcmap &
+    )
     src1d = reshape(srcmap, (/size(srcmap)/))
 
     tgt1d(:) = 0.d0
@@ -795,7 +787,7 @@ subroutine remap_jflw(resl, resl_src, var, overwrite)
     endwhere
 
     call logmsg('Writing '//str(f_out))
-    call traperr( wbin(tgt1d, f_out, dtype=dtype, replace=.true.) )
+    call wbin(tgt1d, f_out, dtype=dtype, replace=.true.)
 
     deallocate(sidx)
     deallocate(tidx)

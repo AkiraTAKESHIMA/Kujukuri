@@ -255,7 +255,7 @@ subroutine separateNetworks(tmpid_in)
 
     f = get_f_lst_tmp_networks_separation()
     call logmsg('Writing '//str(f))
-    call traperr( mkdir(dirname(f)) )
+    call mkdir(dirname(f))
     open(newunit=un, file=f, status='replace')
     write(un,"(1x,a)") 'networks '//str(nNwk)
     write(un,"(1x,a)") 'i id tmpid jNwk nCh leng'
@@ -1356,7 +1356,7 @@ subroutine makeSeparatedNetworkData(id)
   if( id == '' )then
     f = get_f_lst_networks_channel()
     call logmsg('Writing '//str(f))
-    call traperr( mkdir(dirname(f)) )
+    call mkdir(dirname(f))
     open(newunit=un_lst, file=f, status='replace')
     write(un_lst,"(a)") 'n '//str(nNwk)
     write(un_lst,"(a)") 'i id info nCh leng_sum'

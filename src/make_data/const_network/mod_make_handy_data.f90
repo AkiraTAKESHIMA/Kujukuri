@@ -18,15 +18,6 @@ module mod_make_handy_data
   !-------------------------------------------------------------
   character(CLEN_PROC), parameter :: MODNAM = 'mod_make_handy_data'
   !-------------------------------------------------------------
-  ! Interfaces for intrisic functions
-  !-------------------------------------------------------------
-  interface
-    integer function access(f, mode)
-      character(*), intent(in) :: f
-      character(*), intent(in) :: mode
-    end function access
-  end interface
-  !-------------------------------------------------------------
 contains
 !===============================================================
 !
@@ -123,9 +114,9 @@ subroutine makeWscodeMasks()
   do ity = TYMIN, TYMAX
   do itx = TXMIN, TXMAX
     f = get_f_map_tile('wsCode', itx, ity)
-    if( access(f, ' ') /= 0 ) cycle
+    if( .not. file_exists(f) ) cycle
 
-    call traperr( rbin(wsCode, f) )
+    call rbin(wsCode, f)
 
     wsCode_prev = WSCODE_MISS_I
     do iy = 1, MY
@@ -213,7 +204,7 @@ subroutine makeWscodeMasks()
     enddo
     enddo
 
-    call traperr( wbin(wsCode, get_f_wsCodeMask(lst_wsCode(i)), dtype=DTYPE_INT1) )
+    call wbin(wsCode, get_f_wsCodeMask(lst_wsCode(i)), dtype=DTYPE_INT1)
   enddo  ! i/
   close(un)
 

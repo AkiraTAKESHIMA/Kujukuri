@@ -122,8 +122,9 @@ contains
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__log1_1d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__log1_1d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__log1_1d'
   logical(1)  , intent(out) :: dat(:)  !--dtype--
@@ -134,6 +135,7 @@ integer(4) function rb__log1_1d(&
   integer(8)  , intent(in) , optional :: sz
   integer(8)  , intent(in) , optional :: lb
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -153,7 +155,7 @@ integer(4) function rb__log1_1d(&
 
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -179,14 +181,14 @@ integer(4) function rb__log1_1d(&
   !
   !-------------------------------------------------------------
   if( check_input_file(f, dtype_, sz_, rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -199,7 +201,7 @@ integer(4) function rb__log1_1d(&
   pos = sz_*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + (lb_-1_8)*byte
@@ -207,7 +209,7 @@ integer(4) function rb__log1_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -216,22 +218,37 @@ integer(4) function rb__log1_1d(&
   pos = pos + (sz_-ub)*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__log1_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__log1_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__log4_1d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__log4_1d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__log4_1d'
   logical(4)  , intent(out) :: dat(:)  !--dtype--
@@ -242,6 +259,7 @@ integer(4) function rb__log4_1d(&
   integer(8)  , intent(in) , optional :: sz
   integer(8)  , intent(in) , optional :: lb
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -261,7 +279,7 @@ integer(4) function rb__log4_1d(&
 
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -287,14 +305,14 @@ integer(4) function rb__log4_1d(&
   !
   !-------------------------------------------------------------
   if( check_input_file(f, dtype_, sz_, rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -307,7 +325,7 @@ integer(4) function rb__log4_1d(&
   pos = sz_*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + (lb_-1_8)*byte
@@ -315,7 +333,7 @@ integer(4) function rb__log4_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -324,22 +342,37 @@ integer(4) function rb__log4_1d(&
   pos = pos + (sz_-ub)*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__log4_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__log4_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int1_1d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int1_1d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int1_1d'
   integer(1)  , intent(out) :: dat(:)  !--dtype--
@@ -350,6 +383,7 @@ integer(4) function rb__int1_1d(&
   integer(8)  , intent(in) , optional :: sz
   integer(8)  , intent(in) , optional :: lb
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -368,7 +402,7 @@ integer(4) function rb__int1_1d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -394,14 +428,14 @@ integer(4) function rb__int1_1d(&
   !
   !-------------------------------------------------------------
   if( check_input_file(f, dtype_, sz_, rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -414,7 +448,7 @@ integer(4) function rb__int1_1d(&
   pos = sz_*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + (lb_-1_8)*byte
@@ -422,7 +456,7 @@ integer(4) function rb__int1_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -431,22 +465,37 @@ integer(4) function rb__int1_1d(&
   pos = pos + (sz_-ub)*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int1_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int1_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int2_1d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int2_1d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int2_1d'
   integer(2)  , intent(out) :: dat(:)  !--dtype--
@@ -457,6 +506,7 @@ integer(4) function rb__int2_1d(&
   integer(8)  , intent(in) , optional :: sz
   integer(8)  , intent(in) , optional :: lb
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -475,7 +525,7 @@ integer(4) function rb__int2_1d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -501,14 +551,14 @@ integer(4) function rb__int2_1d(&
   !
   !-------------------------------------------------------------
   if( check_input_file(f, dtype_, sz_, rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -521,7 +571,7 @@ integer(4) function rb__int2_1d(&
   pos = sz_*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + (lb_-1_8)*byte
@@ -529,7 +579,7 @@ integer(4) function rb__int2_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -538,22 +588,37 @@ integer(4) function rb__int2_1d(&
   pos = pos + (sz_-ub)*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int2_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int2_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int4_1d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int4_1d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int4_1d'
   integer(4)  , intent(out) :: dat(:)  !--dtype--
@@ -564,6 +629,7 @@ integer(4) function rb__int4_1d(&
   integer(8)  , intent(in) , optional :: sz
   integer(8)  , intent(in) , optional :: lb
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -582,7 +648,7 @@ integer(4) function rb__int4_1d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -608,14 +674,14 @@ integer(4) function rb__int4_1d(&
   !
   !-------------------------------------------------------------
   if( check_input_file(f, dtype_, sz_, rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -628,7 +694,7 @@ integer(4) function rb__int4_1d(&
   pos = sz_*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + (lb_-1_8)*byte
@@ -636,7 +702,7 @@ integer(4) function rb__int4_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -645,22 +711,37 @@ integer(4) function rb__int4_1d(&
   pos = pos + (sz_-ub)*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int4_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int4_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int8_1d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int8_1d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int8_1d'
   integer(8)  , intent(out) :: dat(:)  !--dtype--
@@ -671,6 +752,7 @@ integer(4) function rb__int8_1d(&
   integer(8)  , intent(in) , optional :: sz
   integer(8)  , intent(in) , optional :: lb
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -689,7 +771,7 @@ integer(4) function rb__int8_1d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -715,14 +797,14 @@ integer(4) function rb__int8_1d(&
   !
   !-------------------------------------------------------------
   if( check_input_file(f, dtype_, sz_, rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -735,7 +817,7 @@ integer(4) function rb__int8_1d(&
   pos = sz_*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + (lb_-1_8)*byte
@@ -743,7 +825,7 @@ integer(4) function rb__int8_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -752,22 +834,37 @@ integer(4) function rb__int8_1d(&
   pos = pos + (sz_-ub)*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int8_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int8_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__real_1d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__real_1d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__real_1d'
   real(4)     , intent(out) :: dat(:)  !--dtype--
@@ -778,6 +875,7 @@ integer(4) function rb__real_1d(&
   integer(8)  , intent(in) , optional :: sz
   integer(8)  , intent(in) , optional :: lb
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -796,7 +894,7 @@ integer(4) function rb__real_1d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -822,14 +920,14 @@ integer(4) function rb__real_1d(&
   !
   !-------------------------------------------------------------
   if( check_input_file(f, dtype_, sz_, rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -842,7 +940,7 @@ integer(4) function rb__real_1d(&
   pos = sz_*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + (lb_-1_8)*byte
@@ -850,7 +948,7 @@ integer(4) function rb__real_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -859,22 +957,37 @@ integer(4) function rb__real_1d(&
   pos = pos + (sz_-ub)*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__real_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__real_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__dble_1d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__dble_1d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__dble_1d'
   real(8)     , intent(out) :: dat(:)  !--dtype--
@@ -885,6 +998,7 @@ integer(4) function rb__dble_1d(&
   integer(8)  , intent(in) , optional :: sz
   integer(8)  , intent(in) , optional :: lb
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -903,7 +1017,7 @@ integer(4) function rb__dble_1d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -929,14 +1043,14 @@ integer(4) function rb__dble_1d(&
   !
   !-------------------------------------------------------------
   if( check_input_file(f, dtype_, sz_, rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -949,7 +1063,7 @@ integer(4) function rb__dble_1d(&
   pos = sz_*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + (lb_-1_8)*byte
@@ -957,7 +1071,7 @@ integer(4) function rb__dble_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -966,17 +1080,31 @@ integer(4) function rb__dble_1d(&
   pos = pos + (sz_-ub)*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__dble_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__dble_1d
 !===============================================================
 !
 !===============================================================
@@ -988,8 +1116,9 @@ end function rb__dble_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__log1_2d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__log1_2d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__log1_2d'
   logical(1)  , intent(out) :: dat(:,:)  !--dtype--
@@ -1000,6 +1129,7 @@ integer(4) function rb__log1_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1019,7 +1149,7 @@ integer(4) function rb__log1_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1046,14 +1176,14 @@ integer(4) function rb__log1_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1066,7 +1196,7 @@ integer(4) function rb__log1_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -1076,7 +1206,7 @@ integer(4) function rb__log1_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -1087,22 +1217,37 @@ integer(4) function rb__log1_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__log1_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__log1_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int1_2d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int1_2d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int1_2d'
   integer(1)  , intent(out) :: dat(:,:)  !--dtype--
@@ -1113,6 +1258,7 @@ integer(4) function rb__int1_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1132,7 +1278,7 @@ integer(4) function rb__int1_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1159,14 +1305,14 @@ integer(4) function rb__int1_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1179,7 +1325,7 @@ integer(4) function rb__int1_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -1189,7 +1335,7 @@ integer(4) function rb__int1_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -1200,22 +1346,37 @@ integer(4) function rb__int1_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int1_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int1_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int2_2d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int2_2d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int2_2d'
   integer(2)  , intent(out) :: dat(:,:)  !--dtype--
@@ -1226,6 +1387,7 @@ integer(4) function rb__int2_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1245,7 +1407,7 @@ integer(4) function rb__int2_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1272,14 +1434,14 @@ integer(4) function rb__int2_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1292,7 +1454,7 @@ integer(4) function rb__int2_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -1302,7 +1464,7 @@ integer(4) function rb__int2_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -1313,22 +1475,37 @@ integer(4) function rb__int2_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int2_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int2_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int4_2d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int4_2d(&
+  dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int4_2d'
   integer(4)  , intent(out) :: dat(:,:)  !--dtype--
@@ -1339,6 +1516,7 @@ integer(4) function rb__int4_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1358,7 +1536,7 @@ integer(4) function rb__int4_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1385,14 +1563,14 @@ integer(4) function rb__int4_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1405,7 +1583,7 @@ integer(4) function rb__int4_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -1415,7 +1593,7 @@ integer(4) function rb__int4_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -1426,22 +1604,37 @@ integer(4) function rb__int4_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int4_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int4_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int8_2d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int8_2d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int8_2d'
   integer(8)  , intent(out) :: dat(:,:)  !--dtype--
@@ -1452,6 +1645,7 @@ integer(4) function rb__int8_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1471,7 +1665,7 @@ integer(4) function rb__int8_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1498,14 +1692,14 @@ integer(4) function rb__int8_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1518,7 +1712,7 @@ integer(4) function rb__int8_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -1528,7 +1722,7 @@ integer(4) function rb__int8_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -1539,22 +1733,37 @@ integer(4) function rb__int8_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int8_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int8_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__real_2d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__real_2d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__real_2d'
   real(4)     , intent(out) :: dat(:,:)  !--dtype--
@@ -1565,6 +1774,7 @@ integer(4) function rb__real_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1584,7 +1794,7 @@ integer(4) function rb__real_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1611,14 +1821,14 @@ integer(4) function rb__real_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1631,7 +1841,7 @@ integer(4) function rb__real_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -1641,7 +1851,7 @@ integer(4) function rb__real_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -1652,22 +1862,37 @@ integer(4) function rb__real_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__real_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__real_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__dble_2d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__dble_2d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__dble_2d'
   real(8)     , intent(out) :: dat(:,:)  !--dtype--
@@ -1678,6 +1903,7 @@ integer(4) function rb__dble_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1697,7 +1923,7 @@ integer(4) function rb__dble_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1724,14 +1950,14 @@ integer(4) function rb__dble_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1744,7 +1970,7 @@ integer(4) function rb__dble_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -1754,7 +1980,7 @@ integer(4) function rb__dble_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -1765,17 +1991,31 @@ integer(4) function rb__dble_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__dble_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__dble_2d
 !===============================================================
 !
 !===============================================================
@@ -1787,8 +2027,9 @@ end function rb__dble_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int1_3d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int1_3d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int1_3d'
   integer(1)  , intent(out) :: dat(:,:,:)  !--dtype--
@@ -1799,6 +2040,7 @@ integer(4) function rb__int1_3d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1818,7 +2060,7 @@ integer(4) function rb__int1_3d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1845,14 +2087,14 @@ integer(4) function rb__int1_3d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1865,7 +2107,7 @@ integer(4) function rb__int1_3d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + product(sz_(:2))*(lb(3)-1_8)*byte
@@ -1878,7 +2120,7 @@ integer(4) function rb__int1_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( read_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         is = is + n
         pos = pos + n*byte
@@ -1891,22 +2133,37 @@ integer(4) function rb__int1_3d(&
   pos = pos + product(sz_(:2))*(sz_(3)-ub(3))*byte
 
   if( read_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int1_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int1_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int2_3d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int2_3d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int2_3d'
   integer(2)  , intent(out) :: dat(:,:,:)  !--dtype--
@@ -1917,6 +2174,7 @@ integer(4) function rb__int2_3d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -1936,7 +2194,7 @@ integer(4) function rb__int2_3d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -1963,14 +2221,14 @@ integer(4) function rb__int2_3d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -1983,7 +2241,7 @@ integer(4) function rb__int2_3d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + product(sz_(:2))*(lb(3)-1_8)*byte
@@ -1996,7 +2254,7 @@ integer(4) function rb__int2_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( read_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         is = is + n
         pos = pos + n*byte
@@ -2009,22 +2267,37 @@ integer(4) function rb__int2_3d(&
   pos = pos + product(sz_(:2))*(sz_(3)-ub(3))*byte
 
   if( read_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int2_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int2_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int4_3d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int4_3d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int4_3d'
   integer(4)  , intent(out) :: dat(:,:,:)  !--dtype--
@@ -2035,6 +2308,7 @@ integer(4) function rb__int4_3d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2054,7 +2328,7 @@ integer(4) function rb__int4_3d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -2081,14 +2355,14 @@ integer(4) function rb__int4_3d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -2101,7 +2375,7 @@ integer(4) function rb__int4_3d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + product(sz_(:2))*(lb(3)-1_8)*byte
@@ -2114,7 +2388,7 @@ integer(4) function rb__int4_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( read_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         is = is + n
         pos = pos + n*byte
@@ -2127,22 +2401,37 @@ integer(4) function rb__int4_3d(&
   pos = pos + product(sz_(:2))*(sz_(3)-ub(3))*byte
 
   if( read_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int4_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int4_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__int8_3d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__int8_3d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__int8_3d'
   integer(8)  , intent(out) :: dat(:,:,:)  !--dtype--
@@ -2153,6 +2442,7 @@ integer(4) function rb__int8_3d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2172,7 +2462,7 @@ integer(4) function rb__int8_3d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -2199,14 +2489,14 @@ integer(4) function rb__int8_3d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -2219,7 +2509,7 @@ integer(4) function rb__int8_3d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + product(sz_(:2))*(lb(3)-1_8)*byte
@@ -2232,7 +2522,7 @@ integer(4) function rb__int8_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( read_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         is = is + n
         pos = pos + n*byte
@@ -2245,22 +2535,37 @@ integer(4) function rb__int8_3d(&
   pos = pos + product(sz_(:2))*(sz_(3)-ub(3))*byte
 
   if( read_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__int8_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__int8_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__real_3d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__real_3d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__real_3d'
   real(4)     , intent(out) :: dat(:,:,:)  !--dtype--
@@ -2271,6 +2576,7 @@ integer(4) function rb__real_3d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2290,7 +2596,7 @@ integer(4) function rb__real_3d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -2317,14 +2623,14 @@ integer(4) function rb__real_3d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -2337,7 +2643,7 @@ integer(4) function rb__real_3d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + product(sz_(:2))*(lb(3)-1_8)*byte
@@ -2350,7 +2656,7 @@ integer(4) function rb__real_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( read_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         is = is + n
         pos = pos + n*byte
@@ -2363,22 +2669,37 @@ integer(4) function rb__real_3d(&
   pos = pos + product(sz_(:2))*(sz_(3)-ub(3))*byte
 
   if( read_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__real_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__real_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__dble_3d(&
-    dat, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__dble_3d(&
+    dat, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__dble_3d'
   real(8)     , intent(out) :: dat(:,:,:)  !--dtype--
@@ -2389,6 +2710,7 @@ integer(4) function rb__dble_3d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2408,7 +2730,7 @@ integer(4) function rb__dble_3d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -2435,14 +2757,14 @@ integer(4) function rb__dble_3d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -2455,7 +2777,7 @@ integer(4) function rb__dble_3d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + product(sz_(:2))*(lb(3)-1_8)*byte
@@ -2468,7 +2790,7 @@ integer(4) function rb__dble_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( read_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         is = is + n
         pos = pos + n*byte
@@ -2481,17 +2803,31 @@ integer(4) function rb__dble_3d(&
   pos = pos + product(sz_(:2))*(sz_(3)-ub(3))*byte
 
   if( read_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__dble_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__dble_3d
 !===============================================================
 !
 !===============================================================
@@ -2503,8 +2839,9 @@ end function rb__dble_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__as1d__log1_2d(&
-    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__as1d__log1_2d(&
+    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__as1d__log1_2d'
   logical(1)  , intent(out) :: dat(:)  !--dtype--
@@ -2516,6 +2853,7 @@ integer(4) function rb__as1d__log1_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2535,7 +2873,7 @@ integer(4) function rb__as1d__log1_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -2563,14 +2901,14 @@ integer(4) function rb__as1d__log1_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -2583,7 +2921,7 @@ integer(4) function rb__as1d__log1_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -2593,7 +2931,7 @@ integer(4) function rb__as1d__log1_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -2604,22 +2942,37 @@ integer(4) function rb__as1d__log1_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__as1d__log1_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__as1d__log1_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__as1d__log4_2d(&
-    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__as1d__log4_2d(&
+  dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__as1d__log4_2d'
   logical(4)  , intent(out) :: dat(:)  !--dtype--
@@ -2631,6 +2984,7 @@ integer(4) function rb__as1d__log4_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2648,10 +3002,9 @@ integer(4) function rb__as1d__log4_2d(&
   integer(8) :: i2
   integer(8) :: is
   integer(8) :: pos
-
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -2679,14 +3032,14 @@ integer(4) function rb__as1d__log4_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -2699,7 +3052,7 @@ integer(4) function rb__as1d__log4_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -2709,7 +3062,7 @@ integer(4) function rb__as1d__log4_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -2720,22 +3073,37 @@ integer(4) function rb__as1d__log4_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__as1d__log4_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__as1d__log4_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__as1d__int1_2d(&
-    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__as1d__int1_2d(&
+  dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__as1d__int1_2d'
   integer(1)  , intent(out) :: dat(:)  !--dtype--
@@ -2747,6 +3115,7 @@ integer(4) function rb__as1d__int1_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2766,7 +3135,7 @@ integer(4) function rb__as1d__int1_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -2794,14 +3163,14 @@ integer(4) function rb__as1d__int1_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -2814,7 +3183,7 @@ integer(4) function rb__as1d__int1_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -2824,7 +3193,7 @@ integer(4) function rb__as1d__int1_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -2835,22 +3204,37 @@ integer(4) function rb__as1d__int1_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__as1d__int1_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__as1d__int1_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__as1d__int2_2d(&
-    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__as1d__int2_2d(&
+  dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__as1d__int2_2d'
   integer(2)  , intent(out) :: dat(:)  !--dtype--
@@ -2862,6 +3246,7 @@ integer(4) function rb__as1d__int2_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2881,7 +3266,7 @@ integer(4) function rb__as1d__int2_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -2909,14 +3294,14 @@ integer(4) function rb__as1d__int2_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -2929,7 +3314,7 @@ integer(4) function rb__as1d__int2_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -2939,7 +3324,7 @@ integer(4) function rb__as1d__int2_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -2950,22 +3335,37 @@ integer(4) function rb__as1d__int2_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__as1d__int2_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__as1d__int2_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__as1d__int4_2d(&
-    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__as1d__int4_2d(&
+  dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__as1d__int4_2d'
   integer(4)  , intent(out) :: dat(:)  !--dtype--
@@ -2977,6 +3377,7 @@ integer(4) function rb__as1d__int4_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -2996,7 +3397,7 @@ integer(4) function rb__as1d__int4_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -3024,14 +3425,14 @@ integer(4) function rb__as1d__int4_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -3044,7 +3445,7 @@ integer(4) function rb__as1d__int4_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -3054,7 +3455,7 @@ integer(4) function rb__as1d__int4_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -3065,22 +3466,37 @@ integer(4) function rb__as1d__int4_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__as1d__int4_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__as1d__int4_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__as1d__int8_2d(&
-    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__as1d__int8_2d(&
+  dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__as1d__int8_2d'
   integer(8)  , intent(out) :: dat(:)  !--dtype--
@@ -3092,6 +3508,7 @@ integer(4) function rb__as1d__int8_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -3111,7 +3528,7 @@ integer(4) function rb__as1d__int8_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -3139,14 +3556,14 @@ integer(4) function rb__as1d__int8_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -3159,7 +3576,7 @@ integer(4) function rb__as1d__int8_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -3169,7 +3586,7 @@ integer(4) function rb__as1d__int8_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -3180,22 +3597,37 @@ integer(4) function rb__as1d__int8_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__as1d__int8_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__as1d__int8_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__as1d__real_2d(&
-    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__as1d__real_2d(&
+  dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__as1d__real_2d'
   real(4)     , intent(out) :: dat(:)  !--dtype--
@@ -3207,6 +3639,7 @@ integer(4) function rb__as1d__real_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -3226,7 +3659,7 @@ integer(4) function rb__as1d__real_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -3254,14 +3687,14 @@ integer(4) function rb__as1d__real_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -3274,7 +3707,7 @@ integer(4) function rb__as1d__real_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -3284,7 +3717,7 @@ integer(4) function rb__as1d__real_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -3295,22 +3728,37 @@ integer(4) function rb__as1d__real_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__as1d__real_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__as1d__real_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function rb__as1d__dble_2d(&
-    dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl) result(info)
+subroutine rb__as1d__dble_2d(&
+  dat, n1, n2, f, dtype, endian, rec, sz, lb, check_recl, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'rb__as1d__dble_2d'
   real(8)     , intent(out) :: dat(:)  !--dtype--
@@ -3322,6 +3770,7 @@ integer(4) function rb__as1d__dble_2d(&
   integer(8)  , intent(in) , optional :: sz(:)
   integer(8)  , intent(in) , optional :: lb(:)
   logical     , intent(in) , optional :: check_recl
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -3341,7 +3790,7 @@ integer(4) function rb__as1d__dble_2d(&
   integer(8) :: pos
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -3369,14 +3818,14 @@ integer(4) function rb__as1d__dble_2d(&
   !-------------------------------------------------------------
   if( check_input_file(&
         f, dtype_, product(sz_), rec_, check_recl_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_input_file_stream(un, f, endian_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -3389,7 +3838,7 @@ integer(4) function rb__as1d__dble_2d(&
   pos = product(sz_)*(rec_-1)*byte + 1_8
 
   if( read_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   pos = pos + sz_(1)*(lb_(2)-1_8)*byte
@@ -3399,7 +3848,7 @@ integer(4) function rb__as1d__dble_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( read_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -3410,17 +3859,31 @@ integer(4) function rb__as1d__dble_2d(&
   pos = pos + sz_(1)*(sz_(2)-ub(2))*byte
 
   if( read_block(-1, dat(:), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function rb__as1d__dble_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine rb__as1d__dble_2d
 !===============================================================
 !
 !===============================================================
@@ -3432,8 +3895,9 @@ end function rb__as1d__dble_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__log1_1d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__log1_1d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__log1_1d'
   logical(1)  , intent(in) :: dat(:)  !--dtype--
@@ -3445,6 +3909,7 @@ integer(4) function wb__log1_1d(&
   integer(8)  , intent(in) , optional :: lb
   logical(1)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -3468,7 +3933,7 @@ integer(4) function wb__log1_1d(&
   integer(8) :: ifillblock
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -3496,14 +3961,14 @@ integer(4) function wb__log1_1d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, sz_, replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -3515,14 +3980,14 @@ integer(4) function wb__log1_1d(&
 
   ! Allocate
   if( write_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(1, fs, present(fill), (/sz_/), (/lb_/), (/ub/))
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -3533,7 +3998,7 @@ integer(4) function wb__log1_1d(&
     nfill = mod(lb_-1_8-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (lb_-1_8-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -3546,7 +4011,7 @@ integer(4) function wb__log1_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( write_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -3558,7 +4023,7 @@ integer(4) function wb__log1_1d(&
     nfill = mod(sz_-ub-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_-ub-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -3569,29 +4034,44 @@ integer(4) function wb__log1_1d(&
 
   ! Deallocate
   if( write_block(-1, dat(:), dtype_, un, pos, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__log1_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__log1_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__log4_1d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__log4_1d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__log4_1d'
   logical(4)  , intent(in) :: dat(:)  !--dtype--
@@ -3603,6 +4083,7 @@ integer(4) function wb__log4_1d(&
   integer(8)  , intent(in) , optional :: lb
   logical(4)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -3626,7 +4107,7 @@ integer(4) function wb__log4_1d(&
   integer(8) :: ifillblock
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -3654,14 +4135,14 @@ integer(4) function wb__log4_1d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, sz_, replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -3673,14 +4154,14 @@ integer(4) function wb__log4_1d(&
 
   ! Allocate
   if( write_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(1, fs, present(fill), (/sz_/), (/lb_/), (/ub/))
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -3691,7 +4172,7 @@ integer(4) function wb__log4_1d(&
     nfill = mod(lb_-1_8-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (lb_-1_8-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -3704,7 +4185,7 @@ integer(4) function wb__log4_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( write_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -3716,7 +4197,7 @@ integer(4) function wb__log4_1d(&
     nfill = mod(sz_-ub-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_-ub-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -3727,29 +4208,44 @@ integer(4) function wb__log4_1d(&
 
   ! Deallocate
   if( write_block(-1, dat(:), dtype_, un, pos, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__log4_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__log4_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int1_1d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int1_1d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int1_1d'
   integer(1)  , intent(in) :: dat(:)  !--dtype--
@@ -3761,6 +4257,7 @@ integer(4) function wb__int1_1d(&
   integer(8)  , intent(in) , optional :: lb
   integer(1)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -3784,7 +4281,7 @@ integer(4) function wb__int1_1d(&
   integer(8) :: ifillblock
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -3812,14 +4309,14 @@ integer(4) function wb__int1_1d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, sz_, replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -3831,14 +4328,14 @@ integer(4) function wb__int1_1d(&
 
   ! Allocate
   if( write_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(1, fs, present(fill), (/sz_/), (/lb_/), (/ub/))
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -3849,7 +4346,7 @@ integer(4) function wb__int1_1d(&
     nfill = mod(lb_-1_8-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (lb_-1_8-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -3862,7 +4359,7 @@ integer(4) function wb__int1_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( write_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -3874,7 +4371,7 @@ integer(4) function wb__int1_1d(&
     nfill = mod(sz_-ub-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_-ub-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -3885,29 +4382,44 @@ integer(4) function wb__int1_1d(&
 
   ! Deallocate
   if( write_block(-1, dat(:), dtype_, un, pos, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int1_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int1_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int2_1d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int2_1d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int2_1d'
   integer(2)  , intent(in) :: dat(:)  !--dtype--
@@ -3919,6 +4431,7 @@ integer(4) function wb__int2_1d(&
   integer(8)  , intent(in) , optional :: lb
   integer(2)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -3942,7 +4455,7 @@ integer(4) function wb__int2_1d(&
   integer(8) :: ifillblock
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -3970,14 +4483,14 @@ integer(4) function wb__int2_1d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, sz_, replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -3989,14 +4502,14 @@ integer(4) function wb__int2_1d(&
 
   ! Allocate
   if( write_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(1, fs, present(fill), (/sz_/), (/lb_/), (/ub/))
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -4007,7 +4520,7 @@ integer(4) function wb__int2_1d(&
     nfill = mod(lb_-1_8-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (lb_-1_8-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4020,7 +4533,7 @@ integer(4) function wb__int2_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( write_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -4032,7 +4545,7 @@ integer(4) function wb__int2_1d(&
     nfill = mod(sz_-ub-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_-ub-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4043,29 +4556,44 @@ integer(4) function wb__int2_1d(&
 
   ! Deallocate
   if( write_block(-1, dat(:), dtype_, un, pos, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int2_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int2_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int4_1d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int4_1d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int4_1d'
   integer(4)  , intent(in) :: dat(:)  !--dtype--
@@ -4077,6 +4605,7 @@ integer(4) function wb__int4_1d(&
   integer(8)  , intent(in) , optional :: lb
   integer(4)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -4100,7 +4629,7 @@ integer(4) function wb__int4_1d(&
   integer(8) :: ifillblock
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -4128,14 +4657,14 @@ integer(4) function wb__int4_1d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, sz_, replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -4147,14 +4676,14 @@ integer(4) function wb__int4_1d(&
 
   ! Allocate
   if( write_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(1, fs, present(fill), (/sz_/), (/lb_/), (/ub/))
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -4165,7 +4694,7 @@ integer(4) function wb__int4_1d(&
     nfill = mod(lb_-1_8-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (lb_-1_8-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4178,7 +4707,7 @@ integer(4) function wb__int4_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( write_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -4190,7 +4719,7 @@ integer(4) function wb__int4_1d(&
     nfill = mod(sz_-ub-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_-ub-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4201,29 +4730,44 @@ integer(4) function wb__int4_1d(&
 
   ! Deallocate
   if( write_block(-1, dat(:), dtype_, un, pos, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int4_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int4_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int8_1d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int8_1d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int8_1d'
   integer(8)  , intent(in) :: dat(:)  !--dtype--
@@ -4235,6 +4779,7 @@ integer(4) function wb__int8_1d(&
   integer(8)  , intent(in) , optional :: lb
   integer(8)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -4258,7 +4803,7 @@ integer(4) function wb__int8_1d(&
   integer(8) :: ifillblock
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -4286,14 +4831,14 @@ integer(4) function wb__int8_1d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, sz_, replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -4305,14 +4850,14 @@ integer(4) function wb__int8_1d(&
 
   ! Allocate
   if( write_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(1, fs, present(fill), (/sz_/), (/lb_/), (/ub/))
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -4323,7 +4868,7 @@ integer(4) function wb__int8_1d(&
     nfill = mod(lb_-1_8-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (lb_-1_8-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4336,7 +4881,7 @@ integer(4) function wb__int8_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( write_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -4348,7 +4893,7 @@ integer(4) function wb__int8_1d(&
     nfill = mod(sz_-ub-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_-ub-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4359,29 +4904,44 @@ integer(4) function wb__int8_1d(&
 
   ! Deallocate
   if( write_block(-1, dat(:), dtype_, un, pos, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int8_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int8_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__real_1d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__real_1d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__real_1d'
   real(4)     , intent(in) :: dat(:)  !--dtype--
@@ -4393,6 +4953,7 @@ integer(4) function wb__real_1d(&
   integer(8)  , intent(in) , optional :: lb
   real(4)     , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -4416,7 +4977,7 @@ integer(4) function wb__real_1d(&
   integer(8) :: ifillblock
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -4444,14 +5005,14 @@ integer(4) function wb__real_1d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, sz_, replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -4463,14 +5024,14 @@ integer(4) function wb__real_1d(&
 
   ! Allocate
   if( write_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(1, fs, present(fill), (/sz_/), (/lb_/), (/ub/))
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -4481,7 +5042,7 @@ integer(4) function wb__real_1d(&
     nfill = mod(lb_-1_8-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (lb_-1_8-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4494,7 +5055,7 @@ integer(4) function wb__real_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( write_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -4506,7 +5067,7 @@ integer(4) function wb__real_1d(&
     nfill = mod(sz_-ub-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_-ub-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4517,29 +5078,44 @@ integer(4) function wb__real_1d(&
 
   ! Deallocate
   if( write_block(-1, dat(:), dtype_, un, pos, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__real_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__real_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__dble_1d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__dble_1d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__dble_1d'
   real(8)     , intent(in) :: dat(:)  !--dtype--
@@ -4551,6 +5127,7 @@ integer(4) function wb__dble_1d(&
   integer(8)  , intent(in) , optional :: lb
   real(8)     , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -4574,7 +5151,7 @@ integer(4) function wb__dble_1d(&
   integer(8) :: ifillblock
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -4602,14 +5179,14 @@ integer(4) function wb__dble_1d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, sz_, replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -4621,14 +5198,14 @@ integer(4) function wb__dble_1d(&
 
   ! Allocate
   if( write_block(0, dat(:), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(1, fs, present(fill), (/sz_/), (/lb_/), (/ub/))
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -4639,7 +5216,7 @@ integer(4) function wb__dble_1d(&
     nfill = mod(lb_-1_8-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (lb_-1_8-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4652,7 +5229,7 @@ integer(4) function wb__dble_1d(&
   n = shp - nn*(nblock-1_8)
   do kk = 1_8, nblock
     if( write_block(1, dat(is+1_8:is+n), dtype_, un, pos, n) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
     is = is + n
     pos = pos + n*byte
@@ -4664,7 +5241,7 @@ integer(4) function wb__dble_1d(&
     nfill = mod(sz_-ub-1_8, thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_-ub-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4675,24 +5252,38 @@ integer(4) function wb__dble_1d(&
 
   ! Deallocate
   if( write_block(-1, dat(:), dtype_, un, pos, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__dble_1d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__dble_1d
 !===============================================================
 !
 !===============================================================
@@ -4704,8 +5295,9 @@ end function wb__dble_1d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int1_2d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int1_2d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int1_2d'
   integer(1)  , intent(in) :: dat(:,:)  !--dtype--
@@ -4717,6 +5309,7 @@ integer(4) function wb__int1_2d(&
   integer(8)  , intent(in) , optional :: lb(:)
   integer(1)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -4741,7 +5334,7 @@ integer(4) function wb__int1_2d(&
   integer(8) :: i2
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -4769,14 +5362,14 @@ integer(4) function wb__int1_2d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -4788,14 +5381,14 @@ integer(4) function wb__int1_2d(&
 
   ! Allocate
   if( write_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -4806,7 +5399,7 @@ integer(4) function wb__int1_2d(&
     nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4820,7 +5413,7 @@ integer(4) function wb__int1_2d(&
       nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
       do ifillblock = 1, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -4833,7 +5426,7 @@ integer(4) function wb__int1_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( write_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -4844,7 +5437,7 @@ integer(4) function wb__int1_2d(&
       nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -4859,7 +5452,7 @@ integer(4) function wb__int1_2d(&
     nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -4870,29 +5463,44 @@ integer(4) function wb__int1_2d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int1_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int1_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int2_2d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int2_2d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int2_2d'
   integer(2)  , intent(in) :: dat(:,:)  !--dtype--
@@ -4904,6 +5512,7 @@ integer(4) function wb__int2_2d(&
   integer(8)  , intent(in) , optional :: lb(:)
   integer(2)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -4928,7 +5537,7 @@ integer(4) function wb__int2_2d(&
   integer(8) :: i2
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -4956,14 +5565,14 @@ integer(4) function wb__int2_2d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -4975,14 +5584,14 @@ integer(4) function wb__int2_2d(&
 
   ! Allocate
   if( write_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -4993,7 +5602,7 @@ integer(4) function wb__int2_2d(&
     nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5007,7 +5616,7 @@ integer(4) function wb__int2_2d(&
       nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
       do ifillblock = 1, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5020,7 +5629,7 @@ integer(4) function wb__int2_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( write_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -5031,7 +5640,7 @@ integer(4) function wb__int2_2d(&
       nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5046,7 +5655,7 @@ integer(4) function wb__int2_2d(&
     nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5057,29 +5666,44 @@ integer(4) function wb__int2_2d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int2_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int2_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int4_2d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int4_2d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int4_2d'
   integer(4)  , intent(in) :: dat(:,:)  !--dtype--
@@ -5091,6 +5715,7 @@ integer(4) function wb__int4_2d(&
   integer(8)  , intent(in) , optional :: lb(:)
   integer(4)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -5115,7 +5740,7 @@ integer(4) function wb__int4_2d(&
   integer(8) :: i2
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -5143,14 +5768,14 @@ integer(4) function wb__int4_2d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -5162,14 +5787,14 @@ integer(4) function wb__int4_2d(&
 
   ! Allocate
   if( write_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -5180,7 +5805,7 @@ integer(4) function wb__int4_2d(&
     nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5194,7 +5819,7 @@ integer(4) function wb__int4_2d(&
       nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
       do ifillblock = 1, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5207,7 +5832,7 @@ integer(4) function wb__int4_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( write_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -5218,7 +5843,7 @@ integer(4) function wb__int4_2d(&
       nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5233,7 +5858,7 @@ integer(4) function wb__int4_2d(&
     nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5244,29 +5869,44 @@ integer(4) function wb__int4_2d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int4_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int4_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int8_2d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int8_2d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int8_2d'
   integer(8)  , intent(in) :: dat(:,:)  !--dtype--
@@ -5278,6 +5918,7 @@ integer(4) function wb__int8_2d(&
   integer(8)  , intent(in) , optional :: lb(:)
   integer(8)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -5302,7 +5943,7 @@ integer(4) function wb__int8_2d(&
   integer(8) :: i2
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -5330,14 +5971,14 @@ integer(4) function wb__int8_2d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -5349,14 +5990,14 @@ integer(4) function wb__int8_2d(&
 
   ! Allocate
   if( write_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -5367,7 +6008,7 @@ integer(4) function wb__int8_2d(&
     nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5381,7 +6022,7 @@ integer(4) function wb__int8_2d(&
       nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
       do ifillblock = 1, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5394,7 +6035,7 @@ integer(4) function wb__int8_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( write_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -5405,7 +6046,7 @@ integer(4) function wb__int8_2d(&
       nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5420,7 +6061,7 @@ integer(4) function wb__int8_2d(&
     nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5431,29 +6072,44 @@ integer(4) function wb__int8_2d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int8_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int8_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__real_2d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__real_2d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__real_2d'
   real(4)     , intent(in) :: dat(:,:)  !--dtype--
@@ -5465,6 +6121,7 @@ integer(4) function wb__real_2d(&
   integer(8)  , intent(in) , optional :: lb(:)
   real(4)     , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -5489,7 +6146,7 @@ integer(4) function wb__real_2d(&
   integer(8) :: i2
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -5517,14 +6174,14 @@ integer(4) function wb__real_2d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -5536,14 +6193,14 @@ integer(4) function wb__real_2d(&
 
   ! Allocate
   if( write_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -5554,7 +6211,7 @@ integer(4) function wb__real_2d(&
     nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5568,7 +6225,7 @@ integer(4) function wb__real_2d(&
       nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
       do ifillblock = 1, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5581,7 +6238,7 @@ integer(4) function wb__real_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( write_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -5592,7 +6249,7 @@ integer(4) function wb__real_2d(&
       nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5607,7 +6264,7 @@ integer(4) function wb__real_2d(&
     nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5618,29 +6275,44 @@ integer(4) function wb__real_2d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__real_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__real_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__dble_2d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__dble_2d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__dble_2d'
   real(8)     , intent(in) :: dat(:,:)  !--dtype--
@@ -5652,6 +6324,7 @@ integer(4) function wb__dble_2d(&
   integer(8)  , intent(in) , optional :: lb(:)
   real(8)     , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -5676,7 +6349,7 @@ integer(4) function wb__dble_2d(&
   integer(8) :: i2
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -5704,14 +6377,14 @@ integer(4) function wb__dble_2d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -5723,14 +6396,14 @@ integer(4) function wb__dble_2d(&
 
   ! Allocate
   if( write_block(0, dat(:,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+    call finerr(); return
     endif
   endif
 
@@ -5741,7 +6414,7 @@ integer(4) function wb__dble_2d(&
     nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5755,7 +6428,7 @@ integer(4) function wb__dble_2d(&
       nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
       do ifillblock = 1, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5768,7 +6441,7 @@ integer(4) function wb__dble_2d(&
     n = shp(1) - nn*(nblock-1_8)
     do kk = 1_8, nblock
       if( write_block(1, dat(is+1_8:is+n,i2), dtype_, un, pos, n) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       is = is + n
       pos = pos + n*byte
@@ -5779,7 +6452,7 @@ integer(4) function wb__dble_2d(&
       nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5794,7 +6467,7 @@ integer(4) function wb__dble_2d(&
     nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5805,24 +6478,38 @@ integer(4) function wb__dble_2d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+    call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__dble_2d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__dble_2d
 !===============================================================
 !
 !===============================================================
@@ -5834,8 +6521,9 @@ end function wb__dble_2d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int1_3d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int1_3d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int1_3d'
   integer(1)  , intent(in) :: dat(:,:,:)  !--dtype--
@@ -5847,6 +6535,7 @@ integer(4) function wb__int1_3d(&
   integer(8)  , intent(in) , optional :: lb(:)
   integer(1)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -5871,7 +6560,7 @@ integer(4) function wb__int1_3d(&
   integer(8) :: i2, i3
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -5899,14 +6588,14 @@ integer(4) function wb__int1_3d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -5918,14 +6607,14 @@ integer(4) function wb__int1_3d(&
 
   ! Allocate
   if( write_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -5936,7 +6625,7 @@ integer(4) function wb__int1_3d(&
     nfill = mod(product(sz_(:2))*(lb_(3)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (product(sz_(:2))*(lb_(3)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -5950,7 +6639,7 @@ integer(4) function wb__int1_3d(&
       nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -5964,7 +6653,7 @@ integer(4) function wb__int1_3d(&
         nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -5977,7 +6666,7 @@ integer(4) function wb__int1_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( write_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
 
         is = is + n
@@ -5989,7 +6678,7 @@ integer(4) function wb__int1_3d(&
         nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6003,7 +6692,7 @@ integer(4) function wb__int1_3d(&
       nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6018,7 +6707,7 @@ integer(4) function wb__int1_3d(&
     nfill = mod(product(sz_(:2))*(sz_(3)-ub(3))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (product(sz_(:2))*(sz_(3)-ub(3))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6029,29 +6718,44 @@ integer(4) function wb__int1_3d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int1_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int1_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int2_3d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int2_3d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int2_3d'
   integer(2)  , intent(in) :: dat(:,:,:)  !--dtype--
@@ -6063,6 +6767,7 @@ integer(4) function wb__int2_3d(&
   integer(8)  , intent(in) , optional :: lb(:)
   integer(2)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -6087,7 +6792,7 @@ integer(4) function wb__int2_3d(&
   integer(8) :: i2, i3
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -6115,14 +6820,14 @@ integer(4) function wb__int2_3d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -6134,14 +6839,14 @@ integer(4) function wb__int2_3d(&
 
   ! Allocate
   if( write_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -6152,7 +6857,7 @@ integer(4) function wb__int2_3d(&
     nfill = mod(product(sz_(:2))*(lb_(3)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (product(sz_(:2))*(lb_(3)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6166,7 +6871,7 @@ integer(4) function wb__int2_3d(&
       nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6180,7 +6885,7 @@ integer(4) function wb__int2_3d(&
         nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6193,7 +6898,7 @@ integer(4) function wb__int2_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( write_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
 
         is = is + n
@@ -6205,7 +6910,7 @@ integer(4) function wb__int2_3d(&
         nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6219,7 +6924,7 @@ integer(4) function wb__int2_3d(&
       nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6234,7 +6939,7 @@ integer(4) function wb__int2_3d(&
     nfill = mod(product(sz_(:2))*(sz_(3)-ub(3))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (product(sz_(:2))*(sz_(3)-ub(3))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6245,29 +6950,44 @@ integer(4) function wb__int2_3d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int2_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int2_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int4_3d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int4_3d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int4_3d'
   integer(4)  , intent(in) :: dat(:,:,:)  !--dtype--
@@ -6279,6 +6999,7 @@ integer(4) function wb__int4_3d(&
   integer(8)  , intent(in) , optional :: lb(:)
   integer(4)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -6303,7 +7024,7 @@ integer(4) function wb__int4_3d(&
   integer(8) :: i2, i3
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -6331,14 +7052,14 @@ integer(4) function wb__int4_3d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -6350,14 +7071,14 @@ integer(4) function wb__int4_3d(&
 
   ! Allocate
   if( write_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -6368,7 +7089,7 @@ integer(4) function wb__int4_3d(&
     nfill = mod(product(sz_(:2))*(lb_(3)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (product(sz_(:2))*(lb_(3)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6382,7 +7103,7 @@ integer(4) function wb__int4_3d(&
       nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6396,7 +7117,7 @@ integer(4) function wb__int4_3d(&
         nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6409,7 +7130,7 @@ integer(4) function wb__int4_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( write_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
 
         is = is + n
@@ -6421,7 +7142,7 @@ integer(4) function wb__int4_3d(&
         nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6435,7 +7156,7 @@ integer(4) function wb__int4_3d(&
       nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6450,7 +7171,7 @@ integer(4) function wb__int4_3d(&
     nfill = mod(product(sz_(:2))*(sz_(3)-ub(3))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (product(sz_(:2))*(sz_(3)-ub(3))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6461,29 +7182,44 @@ integer(4) function wb__int4_3d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+    call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int4_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int4_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__int8_3d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__int8_3d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__int8_3d'
   integer(8)  , intent(in) :: dat(:,:,:)  !--dtype--
@@ -6495,6 +7231,7 @@ integer(4) function wb__int8_3d(&
   integer(8)  , intent(in) , optional :: lb(:)
   integer(8)  , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -6519,7 +7256,7 @@ integer(4) function wb__int8_3d(&
   integer(8) :: i2, i3
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -6547,14 +7284,14 @@ integer(4) function wb__int8_3d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -6566,14 +7303,14 @@ integer(4) function wb__int8_3d(&
 
   ! Allocate
   if( write_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -6584,7 +7321,7 @@ integer(4) function wb__int8_3d(&
     nfill = mod(product(sz_(:2))*(lb_(3)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (product(sz_(:2))*(lb_(3)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6598,7 +7335,7 @@ integer(4) function wb__int8_3d(&
       nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6612,7 +7349,7 @@ integer(4) function wb__int8_3d(&
         nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6625,7 +7362,7 @@ integer(4) function wb__int8_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( write_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
 
         is = is + n
@@ -6637,7 +7374,7 @@ integer(4) function wb__int8_3d(&
         nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6651,7 +7388,7 @@ integer(4) function wb__int8_3d(&
       nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6666,7 +7403,7 @@ integer(4) function wb__int8_3d(&
     nfill = mod(product(sz_(:2))*(sz_(3)-ub(3))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (product(sz_(:2))*(sz_(3)-ub(3))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6677,29 +7414,44 @@ integer(4) function wb__int8_3d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__int8_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__int8_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__real_3d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__real_3d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__real_3d'
   real(4)     , intent(in) :: dat(:,:,:)  !--dtype--
@@ -6711,6 +7463,7 @@ integer(4) function wb__real_3d(&
   integer(8)  , intent(in) , optional :: lb(:)
   real(4)     , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -6735,7 +7488,7 @@ integer(4) function wb__real_3d(&
   integer(8) :: i2, i3
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -6763,14 +7516,14 @@ integer(4) function wb__real_3d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -6782,14 +7535,14 @@ integer(4) function wb__real_3d(&
 
   ! Allocate
   if( write_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -6800,7 +7553,7 @@ integer(4) function wb__real_3d(&
     nfill = mod(product(sz_(:2))*(lb_(3)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (product(sz_(:2))*(lb_(3)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6814,7 +7567,7 @@ integer(4) function wb__real_3d(&
       nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6828,7 +7581,7 @@ integer(4) function wb__real_3d(&
         nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6841,7 +7594,7 @@ integer(4) function wb__real_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( write_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
 
         is = is + n
@@ -6853,7 +7606,7 @@ integer(4) function wb__real_3d(&
         nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -6867,7 +7620,7 @@ integer(4) function wb__real_3d(&
       nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -6882,7 +7635,7 @@ integer(4) function wb__real_3d(&
     nfill = mod(product(sz_(:2))*(sz_(3)-ub(3))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (product(sz_(:2))*(sz_(3)-ub(3))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -6893,29 +7646,44 @@ integer(4) function wb__real_3d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__real_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__real_3d
 !===============================================================
 !
 !===============================================================
-integer(4) function wb__dble_3d(&
-    dat, f, dtype, endian, rec, sz, lb, fill, replace) result(info)
+subroutine wb__dble_3d(&
+  dat, f, dtype, endian, rec, sz, lb, fill, replace, info &
+)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'wb__dble_3d'
   real(8)     , intent(in) :: dat(:,:,:)  !--dtype--
@@ -6927,6 +7695,7 @@ integer(4) function wb__dble_3d(&
   integer(8)  , intent(in) , optional :: lb(:)
   real(8)     , intent(in) , optional :: fill  !--dtype--
   logical     , intent(in) , optional :: replace
+  integer(4)  , intent(out), optional :: info
 
   character(clen_key) :: dtype_
   character(clen_key) :: endian_
@@ -6951,7 +7720,7 @@ integer(4) function wb__dble_3d(&
   integer(8) :: i2, i3
   integer :: un
 
-  info = 0
+  if( present(info) ) info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
@@ -6979,14 +7748,14 @@ integer(4) function wb__dble_3d(&
   !
   !-------------------------------------------------------------
   if( prep_output_file(f, dtype_, product(sz_), replace_, fs) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   un = unit_number()
   if( open_output_file_stream(un, f, endian_, replace_) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   !
@@ -6998,14 +7767,14 @@ integer(4) function wb__dble_3d(&
 
   ! Allocate
   if( write_block(0, dat(:,1,1), dtype_, un, 0_8, nn) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Allocate
   nfill_max = get_nfill_max(size(shp), fs, present(fill), sz_, lb_, ub)
   if( nfill_max > 0_8 )then
     if( fill_block(0, fill_, dtype_, un, 0_8, min(nfill_max,thresh_ndata)) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
 
@@ -7016,7 +7785,7 @@ integer(4) function wb__dble_3d(&
     nfill = mod(product(sz_(:2))*(lb_(3)-1_8)-1_8,thresh_ndata)+1_8
     do ifillblock = 1, (product(sz_(:2))*(lb_(3)-1_8)-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -7030,7 +7799,7 @@ integer(4) function wb__dble_3d(&
       nfill = mod(sz_(1)*(lb_(2)-1_8)-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(lb_(2)-1_8)-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -7044,7 +7813,7 @@ integer(4) function wb__dble_3d(&
         nfill = mod(lb_(1)-1_8-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (lb_(1)-1_8-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -7057,7 +7826,7 @@ integer(4) function wb__dble_3d(&
       n = shp(1) - nn*(nblock-1)
       do kk = 1_8, nblock
         if( write_block(1, dat(is+1:is+n,i2,i3), dtype_, un, pos, n) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
 
         is = is + n
@@ -7069,7 +7838,7 @@ integer(4) function wb__dble_3d(&
         nfill = mod(sz_(1)-ub(1)-1_8,thresh_ndata)+1_8
         do ifillblock = 1_8, (sz_(1)-ub(1)-1_8)/thresh_ndata+1_8
           if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-            info = 1; call errret(); return
+            call finerr(); return
           endif
           pos = pos + nfill*byte
           nfill = thresh_ndata
@@ -7083,7 +7852,7 @@ integer(4) function wb__dble_3d(&
       nfill = mod(sz_(1)*(sz_(2)-ub(2))-1_8,thresh_ndata)+1_8
       do ifillblock = 1_8, (sz_(1)*(sz_(2)-ub(2))-1_8)/thresh_ndata+1_8
         if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-          info = 1; call errret(); return
+          call finerr(); return
         endif
         pos = pos + nfill*byte
         nfill = thresh_ndata
@@ -7098,7 +7867,7 @@ integer(4) function wb__dble_3d(&
     nfill = mod(product(sz_(:2))*(sz_(3)-ub(3))-1_8,thresh_ndata)+1_8
     do ifillblock = 1_8, (product(sz_(:2))*(sz_(3)-ub(3))-1_8)/thresh_ndata+1_8
       if( fill_block(1, fill_, dtype_, un, pos, nfill) /= 0 )then
-        info = 1; call errret(); return
+        call finerr(); return
       endif
       pos = pos + nfill*byte
       nfill = thresh_ndata
@@ -7109,24 +7878,38 @@ integer(4) function wb__dble_3d(&
 
   ! Deallocate
   if( write_block(-1, dat(:,1,1), dtype_, un, 0_8, 0_8) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
 
   ! Deallocate
   if( nfill_max > 0_8 )then
     if( fill_block(-1, fill_, dtype_, un, 0_8, 0_8) /= 0 )then
-      info = 1; call errret(); return
+      call finerr(); return
     endif
   endif
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( close_file(un) /= 0 )then
-    info = 1; call errret(); return
+    call finerr(); return
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function wb__dble_3d
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine finerr()
+  implicit none
+
+  if( present(info) )then
+    info = 1
+    call errret()
+  else
+    call errend()
+  endif
+end subroutine finerr
+!---------------------------------------------------------------
+end subroutine wb__dble_3d
 !===============================================================
 !
 !===============================================================

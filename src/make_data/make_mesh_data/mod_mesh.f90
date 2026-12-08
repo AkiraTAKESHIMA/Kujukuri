@@ -315,7 +315,7 @@ subroutine calcMeshIntersections__core(resl, id)
   call logmsg('Writing '//str(f))
 
   open(newunit=un, file=f, form='unformatted', access='sequential', status='replace')
-call logmsg('nCh '//str(nwk%nCh))
+  !call logmsg('nCh '//str(nwk%nCh))
 
   write(un) nwk%nCh
 
@@ -826,7 +826,7 @@ subroutine makeHiresNetworkMask__core(&
   !            ','//str((/gys_outer,gye_outer/),DGT_GXY,':')//']')
   !call logmsg(sBBox(west_of_gx(gxs_outer),east_of_gx(gxe_outer),&
   !            south_of_gy(gye_outer),north_of_gy(gys_outer)))
-  !call traperr( wbin(nwkmap, 'tmp/nwkmap.bin', replace=.true.) )
+  !call wbin(nwkmap, 'tmp/nwkmap.bin', replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -852,7 +852,7 @@ subroutine makeHiresNetworkMask__core(&
   enddo  ! iPix/
 
   !print*, gxe-gxs+1, gye-gys+1
-  !call traperr( wbin(nwkmap(gxs:gxe,gys:gye), 'tmp/nwkmap.bin', replace=.true.) )
+  !call wbin(nwkmap(gxs:gxe,gys:gye), 'tmp/nwkmap.bin', replace=.true.)
 
   if( any(nwkmap(gxs:gxe,gys:gye) == NWKMESHREL__UNKNOWN) )then
     call errend(ERROR_CODE__CONDITION, 'any(nwkmap == UNKNOWN)')
@@ -890,8 +890,8 @@ subroutine makeHiresNetworkMask__core(&
   call realloc(lst_gy_edge, nEdgePix, clear=.false.)
   call logmsg('# of edge pixels: '//str(nEdgePix))
 
-  !call traperr( wbin(lst_gx_edge, 'tmp/edge_x.bin', replace=.true.) )
-  !call traperr( wbin(lst_gy_edge, 'tmp/edge_y.bin', replace=.true.) )
+  !call wbin(lst_gx_edge, 'tmp/edge_x.bin', replace=.true.)
+  !call wbin(lst_gy_edge, 'tmp/edge_y.bin', replace=.true.)
 
   call realloc(lst_gx_edge, 0)
   call realloc(lst_gy_edge, 0)
@@ -915,7 +915,7 @@ subroutine makeHiresNetworkMask__core(&
 
   f = get_f_network_mesh(RESOLUTION_1SEC, 'rel', nwk_self%id)
   call logmsg('Writing '//str(f))
-  call traperr( wbin(nwkmap(gxs:gxe,gys:gye), f, replace=.true.) )
+  call wbin(nwkmap(gxs:gxe,gys:gye), f, replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -1174,7 +1174,8 @@ subroutine trimCatm(&
   use c3_jflw_util, only: &
     jflw_get_id_range
   use c3_jflw_io, only: &
-    jflw_strid
+    jflw_strid, &
+    jflw_get_f_lst_tile
   use c3_strnk_io, only: &
     strnk_get_f_lst_networks_mesh
   use c3_joint_util, only: &
@@ -1194,6 +1195,7 @@ subroutine trimCatm(&
   character(32) :: id_
   integer :: id_int, idmin_int, idmax_int
   integer :: nCatm, jCatm
+  real(8) :: area
 
   character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
                           dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
@@ -1223,7 +1225,17 @@ subroutine trimCatm(&
   ! Case: J-FlwDir basin
   case( CATMTYPE__BASIN )
     if( id == '' )then
-      call errend(ERROR_CODE__VALUE, 'Id is missing.')
+      f = jflw_get_f_lst_tile(resl, 'id_area')
+      call logmsg('Reading '//str(f))
+      open(newunit=un, file=f, status='old')
+      read(un,*) c_, nCatm
+      read(un,*)
+      do jCatm = 1, nCatm
+        read(un,*) c_, id_, area
+        if( area < BASIN_AREA_THRESH_M2 ) exit
+        call core(id_)
+      enddo  ! jCatm
+      close(un)
 
     elseif( index(id, '-') /= 0 )then
       call jflw_get_id_range(id, idmin_int, idmax_int)
@@ -1249,7 +1261,7 @@ subroutine trimCatm(&
         read(un,*) c_, id_
         call logmsg('Network '//str(id_))
         call core(id_)
-      enddo
+      enddo  ! jCatm
       close(un)
 
     else
@@ -1413,7 +1425,7 @@ subroutine trimCatm__core(&
     allocate(i1map(gxs:gxe,gys:gye))
 
     f_msk = strnk_get_f_network_mesh(resl, 'rel', id)
-    call traperr( rbin(i1map, f_msk) )
+    call rbin(i1map, f_msk)
 
     where( i1map > 0_1 )
       mskmap = .true.
@@ -1511,7 +1523,7 @@ subroutine trimCatm__core(&
       ! Output
       !-----------------------------------------------------------
       f_var = get_f_var(catmType, varName, outFmt)
-      call traperr( mkdir(dirname(f_var)) )
+      call mkdir(dirname(f_var))
 
       selectcase( outFmt )
       !---------------------------------------------------------
@@ -1521,11 +1533,11 @@ subroutine trimCatm__core(&
 
         selectcase( dtype )
         case( DTYPE_INT1 )
-          call traperr( wbin(i1map, f_var, replace=.true.) )
+          call wbin(i1map, f_var, replace=.true.)
         case( DTYPE_INT4 )
-          call traperr( wbin(i4map, f_var, replace=.true.) )
+          call wbin(i4map, f_var, replace=.true.)
         case( DTYPE_REAL )
-          call traperr( wbin(r4map, f_var, replace=.true.) )
+          call wbin(r4map, f_var, replace=.true.)
         case default
           call errend(ERROR_CODE__VALUE, 'dtype == '//str(dtype))
         endselect

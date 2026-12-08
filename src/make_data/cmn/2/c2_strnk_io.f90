@@ -152,7 +152,7 @@ subroutine read_strrank_all(wsCode, shp)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f_str = joined(DIR_PRD, 'StrRank/'//trim(wsCode)//'/Stream.shp')
+  f_str = joinpath(DIR_PRD, 'StrRank', wsCode, 'Stream.shp')
   call logmsg('Reading '//str(f_str))
   call traperr( shp_open(f_str) )
   call traperr( shp_get_all(shp) )
@@ -361,7 +361,7 @@ subroutine write_network(f, nwk)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call traperr( mkdir(dirname(f)) )
+  call mkdir(dirname(f))
   open(newunit=un, file=f, form='unformatted', access='sequential', status='replace')
 
   write(un) nwk%nWsys
@@ -443,7 +443,7 @@ subroutine write_network_mesh_domain(&
 
   f = get_f_network_mesh(resl, 'domain', id)
   if( echo_ ) call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
+  call mkdir(dirname(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'nx '//str(nx)
   write(un,"(a)") 'ny '//str(ny)
@@ -519,7 +519,7 @@ character(CLEN_PATH) function get_f_stream_shp(region) result(f)
         REGION__SHIKOKU , &
         REGION__KYUSHU  , &
         REGION__OKINAWA )
-    f = joined(DIR_ORG, str(region)//'/StrRank-'//str(region)//'_Stream.shp')
+    f = joinpath(DIR_ORG, region, 'StrRank-'//str(region)//'_Stream.shp')
   case default
     call errend(ERROR_CODE__VALUE, 'region == '//str(region))
   endselect
@@ -542,7 +542,7 @@ character(CLEN_PATH) function get_f_stream_dbf(region) result(f)
         REGION__SHIKOKU , &
         REGION__KYUSHU  , &
         REGION__OKINAWA )
-    f = joined(DIR_ORG, str(region)//'/StrRank-'//str(region)//'_Stream.dbf')
+    f = joinpath(DIR_ORG, region, 'StrRank-'//str(region)//'_Stream.dbf')
   case default
     call errend(ERROR_CODE__VALUE, 'region == '//str(region))
   endselect
@@ -565,7 +565,7 @@ character(CLEN_PATH) function get_f_rivernode_shp(region) result(f)
         REGION__SHIKOKU , &
         REGION__KYUSHU  , &
         REGION__OKINAWA )
-    f = joined(DIR_ORG, str(region)//'/StrRank-'//str(region)//'_RiverNode.shp')
+    f = joinpath(DIR_ORG, region, 'StrRank-'//str(region)//'_RiverNode.shp')
   case default
     call errend(ERROR_CODE__VALUE, 'region == '//str(region))
   endselect
@@ -588,7 +588,7 @@ character(CLEN_PATH) function get_f_rivernode_dbf(region) result(f)
         REGION__SHIKOKU , &
         REGION__KYUSHU  , &
         REGION__OKINAWA )
-    f = joined(DIR_ORG, str(region)//'/StrRank-'//str(region)//'_RiverNode.dbf')
+    f = joinpath(DIR_ORG, region, 'StrRank-'//str(region)//'_RiverNode.dbf')
   case default
     call errend(ERROR_CODE__VALUE, 'region == '//str(region))
   endselect
@@ -603,7 +603,7 @@ character(CLEN_PATH) function get_f_lst_tiled_idx(tileName) result(f)
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_tiled_idx'
   character(*), intent(in) :: tileName
 
-  f = joined(DIR_PRD, 'lst_tiled_idx/'//trim(tileName)//'.txt')
+  f = joinpath(DIR_PRD, 'lst_tiled_idx', trim(tileName)//'.txt')
 end function get_f_lst_tiled_idx
 !===============================================================
 !
@@ -613,7 +613,7 @@ character(CLEN_PATH) function get_f_lst_tiled_id(tileName) result(f)
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_tiled_id'
   character(*), intent(in) :: tileName
 
-  f = joined(DIR_PRD, 'lst_tiled_id/'//trim(tileName)//'.txt')
+  f = joinpath(DIR_PRD, 'lst_tiled_id', trim(tileName)//'.txt')
 end function get_f_lst_tiled_id
 !===============================================================
 !
@@ -622,7 +622,7 @@ character(CLEN_PATH) function get_f_lst_tmp_networks() result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_tmp_networks'
 
-  f = joined(DIR_PRD, 'tmp_network/all.txt')
+  f = joinpath(DIR_PRD, 'tmp_network', 'all.txt')
 end function get_f_lst_tmp_networks
 !===============================================================
 !
@@ -631,7 +631,7 @@ character(CLEN_PATH) function get_f_lst_tmp_networks_separation() result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_tmp_networks_separation'
 
-  f = joined(DIR_PRD, 'tmp_network_separation/all.txt')
+  f = joinpath(DIR_PRD, 'tmp_network_separation', 'all.txt')
 end function get_f_lst_tmp_networks_separation
 !===============================================================
 !
@@ -640,7 +640,7 @@ character(CLEN_PATH) function get_f_tmp_networks_fmt() result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_tmp_networks_fmt'
 
-  f = joined(DIR_PRD, 'tmp_network/format.txt')
+  f = joinpath(DIR_PRD, 'tmp_network', 'format.txt')
 end function get_f_tmp_networks_fmt
 !===============================================================
 !
@@ -650,24 +650,24 @@ character(CLEN_PATH) function get_f_tmp_network_entity(id) result(f)
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_tmp_network_entity'
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'tmp_network_entity_node/'//str(id)//'.txt')
+  f = joinpath(DIR_PRD, 'tmp_network_entity_node', str(id)//'.txt')
 end function get_f_tmp_network_entity
 !===============================================================
 !
 !===============================================================
-character(CLEN_PATH) function get_f_tmp_network_channel(id, typ) result(f)
+character(CLEN_PATH) function get_f_tmp_network_channel(id, ext) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_tmp_network_channel'
   character(*), intent(in) :: id
-  character(*), intent(in) :: typ
+  character(*), intent(in) :: ext
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
-  selectcase( typ )
+  selectcase( ext )
   case( 'sbin', 'json' )
-    f = joined(DIR_PRD, 'tmp_network_channel/'//str(typ)//'/'//str(id)//'.'//str(typ))
+    f = joinpath(DIR_PRD, 'tmp_network_channel', ext, str(id)//'.'//str(ext))
   case default
-    call errend(ERROR_CODE__VALUE, 'typ == '//str(typ))
+    call errend(ERROR_CODE__VALUE, 'ext == '//str(ext))
   endselect
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
@@ -680,7 +680,7 @@ character(CLEN_PATH) function get_f_tmp_network_separation(id) result(f)
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_network_separation'
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'tmp_network_separation/'//str(id)//'.txt')
+  f = joinpath(DIR_PRD, 'tmp_network_separation', str(id)//'.txt')
 end function get_f_tmp_network_separation
 !===============================================================
 !
@@ -689,35 +689,36 @@ character(CLEN_PATH) function get_f_lst_networks_channel() result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_networks_channel'
 
-  f = joined(DIR_PRD, 'network_channel/all.txt')
+  f = joinpath(DIR_PRD, 'network_channel', 'all.txt')
 end function get_f_lst_networks_channel
 !===============================================================
 !
 !===============================================================
 character(CLEN_PATH) function get_f_lst_networks_mesh(&
-    resl) result(f)
+  resl &
+) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_networks_mesh'
   character(*), intent(in) :: resl
 
-  f = joined(DIR_PRD, 'network_mesh/'//str(resl)//'/domain/all.txt')
+  f = joinpath(DIR_PRD, 'network_mesh', resl, 'domain', 'all.txt')
 end function get_f_lst_networks_mesh
 !===============================================================
 !
 !===============================================================
-character(CLEN_PATH) function get_f_network_channel(id, typ) result(f)
+character(CLEN_PATH) function get_f_network_channel(id, ext) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_network_channel'
   character(*), intent(in) :: id
-  character(*), intent(in) :: typ
+  character(*), intent(in) :: ext
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
-  selectcase( typ )
+  selectcase( ext )
   case( 'sbin', 'json' )
-    f = joined(DIR_PRD, 'network_channel/'//str(typ)//'/'//str(id)//'.'//str(typ))
+    f = joinpath(DIR_PRD, 'network_channel', ext, str(id)//'.'//str(ext))
   case default
-    call errend(ERROR_CODE__VALUE, 'typ == '//str(typ))
+    call errend(ERROR_CODE__VALUE, 'typ == '//str(ext))
   endselect
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
@@ -726,7 +727,7 @@ end function get_f_network_channel
 !
 !===============================================================
 character(CLEN_PATH) function get_f_network_meshisct(&
-    meshType, resl, id &
+  meshType, resl, id &
 ) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_network_meshisct'
@@ -734,8 +735,7 @@ character(CLEN_PATH) function get_f_network_meshisct(&
   character(*), intent(in) :: resl
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'network_meshisct/'//&
-             str(meshType)//'/'//str(resl)//'/'//str(id)//'.sbin')
+  f = joinpath(DIR_PRD, 'network_meshisct', meshType, resl, str(id)//'.sbin')
 end function get_f_network_meshisct
 !===============================================================
 !
@@ -795,7 +795,7 @@ character(CLEN_PATH) function get_f_network_channelscale(id) result(f)
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_network_channelscale'
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'network_channelscale/'//str(id)//'.bin')
+  f = joinpath(DIR_PRD, 'network_channelscale', str(id)//'.bin')
 end function get_f_network_channelscale
 !===============================================================
 !
@@ -809,8 +809,7 @@ character(CLEN_PATH) function get_f_network_crosssection(&
   character(*), intent(in) :: var
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'network_crosssection/'//&
-    str(productName)//'/'//str(var)//'/'//str(id)//'.bin')
+  f = joinpath(DIR_PRD, 'network_crosssection', productName, var, str(id)//'.bin')
 end function get_f_network_crosssection
 !===============================================================
 !
@@ -823,7 +822,7 @@ character(CLEN_PATH) function get_f_model_network(&
   character(*), intent(in) :: name
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'model_network/'//str(name)//'/'//str(id)//'.txt')
+  f = joinpath(DIR_PRD, 'model_network', name, str(id)//'.txt')
 end function get_f_model_network
 !===============================================================
 !
@@ -838,9 +837,8 @@ character(CLEN_PATH) function get_f_model_crosssection(&
   character(*), intent(in) :: var
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'model_crosssection/'//&
-    str(name_network)//'/'//str(name_crosssection)//'/'//&
-    str(var)//'/'//str(id)//'.bin')
+  f = joinpath(DIR_PRD, 'model_crosssection', &
+    name_network, name_crosssection, var, str(id)//'.bin')
 end function get_f_model_crosssection
 !===============================================================
 !
@@ -850,7 +848,7 @@ character(CLEN_PATH) function get_f_entdown(id) result(f)
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_entdown'
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'entdown/'//str(id)//'.txt')
+  f = joinpath(DIR_PRD, 'entdown', str(id)//'.txt')
 end function get_f_entdown
 !===============================================================
 !
@@ -860,7 +858,7 @@ character(CLEN_PATH) function get_f_isct_basin(id) result(f)
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_isct_basin'
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'isct_basin/'//str(id)//'.txt')
+  f = joinpath(DIR_PRD, 'isct_basin', str(id)//'.txt')
 end function get_f_isct_basin
 !===============================================================
 !
@@ -870,7 +868,7 @@ character(CLEN_PATH) function get_f_eval_basin(id) result(f)
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_eval_basin'
   character(*), intent(in) :: id
 
-  f = joined(DIR_PRD, 'eval_basin/'//str(id)//'.json')
+  f = joinpath(DIR_PRD, 'eval_basin', str(id)//'.json')
 end function get_f_eval_basin
 !===============================================================
 !
@@ -879,7 +877,7 @@ character(CLEN_PATH) function get_f_lst_eval_basin() result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_lst_eval_basin'
 
-  f = joined(DIR_PRD, 'eval_basin/summary.txt')
+  f = joinpath(DIR_PRD, 'eval_basin', 'summary.txt')
 end function get_f_lst_eval_basin
 !===============================================================
 !
@@ -898,8 +896,7 @@ character(CLEN_PATH) function get_f_isct_wsys(region) result(f)
         REGION__KYUSHU  , &
         REGION__OKINAWA , &
         REGION__ALL     )
-    f = joined(DIR_PRD, 'isct_wsys/'//str(region)//'.txt')
-    call traperr( mkdir(dirname(f)) )
+    f = joinpath(DIR_PRD, 'isct_wsys', str(region)//'.txt')
   case default
     call errend(ERROR_CODE__VALUE, 'region == '//str(region))
   endselect
@@ -923,8 +920,7 @@ character(CLEN_PATH) function get_f_incons_isct_wsys(region) result(f)
         REGION__KYUSHU  , &
         REGION__OKINAWA , &
         REGION__ALL     )
-    f = joined(DIR_PRD, 'incons_isct_wsys/'//str(region)//'.txt')
-    call traperr( mkdir(dirname(f)) )
+    f = joinpath(DIR_PRD, 'incons_isct_wsys', str(region)//'.txt')
   case default
     call errend(ERROR_CODE__VALUE, 'region == '//str(region))
   endselect

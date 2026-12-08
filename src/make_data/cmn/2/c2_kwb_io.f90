@@ -26,7 +26,7 @@ character(CLEN_PATH) function get_f_lst_rsys(var) result(res)
   implicit none
   character(*), intent(in) :: var
 
-  res = joined(DIR_OBSINFO, str(var)//'/rsys.lst')
+  res = joinpath(DIR_OBSINFO, var, 'rsys.lst')
 end function get_f_lst_rsys
 !===============================================================
 !
@@ -35,7 +35,7 @@ character(CLEN_PATH) function get_f_lst_obsId(var) result(res)
   implicit none
   character(*), intent(in) :: var
 
-  res = joined(DIR_OBSINFO, str(var)//'/all/id.lst')
+  res = joinpath(DIR_OBSINFO, var, 'all', 'id.lst')
 end function get_f_lst_obsId
 !===============================================================
 !
@@ -46,7 +46,7 @@ character(CLEN_PATH) function get_f_lst_obsId_rsys(&
   character(*), intent(in) :: var
   character(*), intent(in) :: rsysCd
 
-  res = joined(DIR_OBSINFO, str(var)//'/'//str(rsysCd)//'/id.lst')
+  res = joinpath(DIR_OBSINFO, var, rsysCd, 'id.lst')
 end function get_f_lst_obsId_rsys
 !===============================================================
 !
@@ -57,7 +57,7 @@ character(CLEN_PATH) function get_f_json_obsinfo(&
   character(*), intent(in) :: var
   character(*), intent(in) :: obsId
 
-  res = joined(DIR_OBSINFO, str(var)//'/all/'//str(obsId)//'.json')
+  res = joinpath(DIR_OBSINFO, var, 'all', str(obsId)//'.json')
 end function get_f_json_obsinfo
 !===============================================================
 !

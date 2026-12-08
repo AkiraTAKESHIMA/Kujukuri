@@ -38,13 +38,6 @@ module c2_nlni_io
   interface clip_from_tile
     module procedure clip_from_tile__int1
   end interface
-
-  interface
-    integer function access(f, mode)
-      character(*), intent(in) :: f
-      character(*), intent(in) :: mode
-    end function access
-  end interface
   !-------------------------------------------------------------
   ! Private module variables
   !-------------------------------------------------------------
@@ -195,10 +188,11 @@ subroutine read_map_from_tile__int4(&
              ','//str((/gys_this,gye_this/),DGT_GXY,':')//')'//&
              ' l ('//str((/xs,xe/),DGT_XY,':')//&
              ','//str((/ys,ye/),DGT_XY,':')//')')
-      if( access(f,' ') /= 0 ) cycle
-      call traperr( rbin(&
-               dat(gxs_this:gxe_this,gys_this:gye_this), &
-               f, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8)) )
+      if( .not. file_exists(f) ) cycle
+      call rbin(&
+        dat(gxs_this:gxe_this,gys_this:gye_this), &
+        f, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
+      )
     enddo  ! itx/
   enddo  ! ity/
   !-------------------------------------------------------------
@@ -279,10 +273,11 @@ subroutine clip_from_tile__int1(&
       gxe_ = min(gxe, (itx-txmin+1)*MX)
 
       f = get_f_map_tile_remapped(varName, resolution_org, resolution, itx, ity)
-      if( access(f,' ') /= 0 ) cycle
-      call traperr( rbin(&
-             dat(gxs_-gxs+1:gxe_-gxs+1,gys_-gys+1:gye_-gys+1), &
-             f, sz=int((/MX,MY/),8), lb=int((/lxs,lys/),8)) )
+      if( .not. file_exists(f) ) cycle
+      call rbin(&
+        dat(gxs_-gxs+1:gxe_-gxs+1,gys_-gys+1:gye_-gys+1), &
+        f, sz=int((/MX,MY/),8), lb=int((/lxs,lys/),8) &
+      )
     enddo  ! itx/
   enddo  ! ity/
 
@@ -325,7 +320,7 @@ end function dirname_resolution
 character(CLEN_PATH) function get_f_lst_wsCode() result(res)
   implicit none
 
-  res = joined(DIR_DL, 'wsCode/all.lst')
+  res = joinpath(DIR_DL, 'wsCode', 'all.lst')
 end function get_f_lst_wsCode
 !===============================================================
 !
@@ -338,9 +333,7 @@ character(CLEN_PATH) function get_f_lst_wsCodeRange() result(res)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  res = joined(DIR_PRD, 'wsCodeMask/range.txt')
-
-  call traperr( mkdir(dirname(res)) )
+  res = joinpath(DIR_PRD, 'wsCodeMask', 'range.txt')
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end function get_f_lst_wsCodeRange
@@ -356,9 +349,7 @@ character(CLEN_PATH) function get_f_wsCodeMask(wsCode) result(res)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  res = joined(DIR_PRD, 'wsCodeMask/'//strWsCode(wsCode)//'.bin')
-
-  call traperr( mkdir(dirname(res)) )
+  res = joinpath(DIR_PRD, 'wsCodeMask', strWsCode(wsCode)//'.bin')
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end function get_f_wsCodeMask
@@ -374,9 +365,7 @@ character(CLEN_PATH) function get_dir_bsnara_tile(tx,ty) result(res)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  res = joined(DIR_PRD, 'bsnara/'//tilename(tx,ty))
-
-  call traperr( mkdir(res) )
+  res = joinpath(DIR_PRD, 'bsnara', tilename(tx,ty))
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end function get_dir_bsnara_tile
@@ -387,7 +376,7 @@ character(CLEN_PATH) function get_f_dat_channel(bsnId) result(res)
   implicit none
   integer, intent(in) :: bsnId
 
-  res = joined(DIR_PRD, 'channel/'//str(bsnId,-6)//'.txt')
+  res = joinpath(DIR_PRD, 'channel', str(bsnId,-6)//'.txt')
 end function get_f_dat_channel
 !===============================================================
 !
@@ -396,7 +385,7 @@ character(CLEN_PATH) function get_f_shp_lake(ext) result(res)
   implicit none
   character(*), intent(in) :: ext
 
-  res = joined(DIR_DL, 'lake/W09-05-g_Lake.'//trim(ext))
+  res = joinpath(DIR_DL, 'lake', 'W09-05-g_Lake.'//trim(ext))
 end function get_f_shp_lake
 !===============================================================
 !
@@ -404,7 +393,7 @@ end function get_f_shp_lake
 character(CLEN_PATH) function get_f_tbl_landuse() result(res)
   implicit none
 
-  res = joined(DIR_PRD, 'landuse/categories.tbl')
+  res = joinpath(DIR_PRD, 'landuse', 'categories.tbl')
 end function get_f_tbl_landuse
 !===============================================================
 !
@@ -415,7 +404,7 @@ character(CLEN_PATH) function get_f_map_tile(&
   character(*), intent(in) :: var
   integer     , intent(in) :: tx, ty
 
-  res = joined(DIR_PRD, trim(var)//'/'//tilename(tx,ty)//'.bin')
+  res = joinpath(DIR_PRD, var, tilename(tx,ty)//'.bin')
 end function get_f_map_tile
 !===============================================================
 !
@@ -437,13 +426,13 @@ character(CLEN_PATH) function get_f_map_tile_remapped(&
   !-------------------------------------------------------------
   selectcase( varName )
   case( 'landuse' )
-    dir = joined(DIR_PRD, varName)
+    dir = joinpath(DIR_PRD, varName)
   case default
     call errend(ERROR_CODE__VALUE, 'varName == '//str(varName))
   endselect
 
-  res = joined(dir, trim(dirname_resolution(resolution_org, resolution_rmp))//&
-               '/'//tilename(tx,ty)//'.bin')
+  res = joinpath(dir, dirname_resolution(resolution_org, resolution_rmp), &
+          tilename(tx,ty)//'.bin')
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end function get_f_map_tile_remapped

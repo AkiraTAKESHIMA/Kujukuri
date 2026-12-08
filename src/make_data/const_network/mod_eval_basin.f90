@@ -23,15 +23,6 @@ module mod_eval_basin
   !-------------------------------------------------------------
   integer :: dgt_irEnt, dgt_uid
   !-------------------------------------------------------------
-  ! Interfaces for intrisic functions
-  !-------------------------------------------------------------
-  interface
-    integer function access(f, mode)
-      character(*), intent(in) :: f
-      character(*), intent(in) :: mode
-    end function access
-  end interface
-  !-------------------------------------------------------------
 contains
 !===============================================================
 !
@@ -287,7 +278,7 @@ subroutine calc_channel_intersections(uid)
       if( itx == txe ) xe_this = xe
 
       f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-      if( access(f,' ') /= 0 ) cycle
+      if( .not. file_exists(f) ) cycle
 
       gxs_this = gx_of_x(itx, xs_this)
       gxe_this = gx_of_x(itx, xe_this)
@@ -299,9 +290,10 @@ subroutine calc_channel_intersections(uid)
                   ' ['//str((/gxs_this,gxe_this/),DGT_GXY,':')//&
                   ', '//str((/gys_this,gye_this/),DGT_GXY,':')//']')
       
-      call traperr( rbin(&
-             bsnmap(gxs_this:gxe_this,gys_this:gye_this), &
-             f, lb=int((/xs_this,ys_this/),8), sz=int((/MX,MY/),8)) )
+      call rbin(&
+        bsnmap(gxs_this:gxe_this,gys_this:gye_this), &
+        f, lb=int((/xs_this,ys_this/),8), sz=int((/MX,MY/),8) &
+      )
     enddo  ! itx/
   enddo  ! ity/
 
@@ -614,7 +606,7 @@ subroutine calc_channel_intersections(uid)
   do ity = tys, tye
   do itx = txs, txe
     f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-    if( access(f,' ') /= 0 ) cycle
+    if( .not. file_exists(f) ) cycle
     call add(mTile)
   enddo
   enddo
@@ -666,7 +658,7 @@ subroutine calc_channel_intersections(uid)
         if( itx == txe ) xe_this = xe
 
         f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-        if( access(f,' ') /= 0 ) cycle
+        if( .not. file_exists(f) ) cycle
 
         gxs_this = gx_of_x(itx, xs_this)
         gxe_this = gx_of_x(itx, xe_this)

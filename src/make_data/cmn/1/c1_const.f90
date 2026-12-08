@@ -44,6 +44,8 @@ module c1_const
   ! Distance
   real(8), parameter :: DIST_MISS = -9999.d0
 
+  real(8), parameter :: BASIN_AREA_THRESH_M2 = 100.d0  ![m2]
+
   ! Eearth's shape
   character(CLEN_VAR), parameter :: EARTH_GEOSYS = EARTH_GEOSYS__WGS84
   character(CLEN_VAR), parameter :: EARTH_RTYP = EARTH_RTYP__AUTHALIC
