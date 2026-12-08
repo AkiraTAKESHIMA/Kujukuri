@@ -9,10 +9,11 @@ module lib_io_plainbinary
         byte_of_dtype   , &
         endian_name_long
   use lib_io_file, only: &
-        filesize        , &
-        check_permission, &
-        make_empty_file , &
-        remove
+        file_exists, &
+        filesize              , &
+        func_assert_permission, &
+        func_make_empty_file  , &
+        func_remove
   implicit none
   private
   !-------------------------------------------------------------
@@ -9436,12 +9437,12 @@ integer(4) function check_input_file(&
   info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
-  if( check_permission(&
+  if( func_assert_permission(&
         path, action_read, allow_empty=.false.) /= 0 )then
     info = 1; call errret(); return
   endif
 
-  if( check_input_filesize(&
+  if( assert_input_filesize(&
         path, dtype, sz, rec, check_recl) /= 0 )then
     info = 1; call errret(); return
   endif
@@ -9461,32 +9462,30 @@ integer(4) function prep_output_file(&
   logical     , intent(in)  :: replace
   integer(8)  , intent(out) :: fs
 
-  integer :: access
-
   info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   fs = 0_8
 
-  if( access(path,' ') == 0 )then
-    if( check_permission(&
+  if( file_exists(path) )then
+    if( func_assert_permission(&
           path, action_for_replace(replace), allow_empty=.false.) /= 0 )then
       info = 1; call errret(); return
     endif
   endif
 
-  if( replace .and. access(path,' ') == 0 )then
-    if( remove(path, dir=.false., output=.false.) /= 0 )then
+  if( replace .and. file_exists(path) )then
+    if( func_remove(path, is_dir=.false., echo=.false.) /= 0 )then
       info = 1; call errret(); return
     endif
   endif
 
-  if( check_output_filesize(path, dtype, sz, fs) /= 0 )then
+  if( assert_output_filesize(path, dtype, sz, fs) /= 0 )then
     info = 1; call errret(); return
   endif
 
-  if( access(path,' ') /= 0 )then
-    if( make_empty_file(path, .false.) /= 0 )then
+  if( .not. file_exists(path) )then
+    if( func_make_empty_file(path, .false.) /= 0 )then
       info = 1; call errret(); return
     endif
   endif
@@ -9496,10 +9495,10 @@ end function prep_output_file
 !===============================================================
 !
 !===============================================================
-integer(4) function check_input_filesize(&
+integer(4) function assert_input_filesize(&
     path, dtype, sz, rec, check_recl) result(info)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'check_input_filesize'
+  character(CLEN_PROC), parameter :: PRCNAM = 'assert_input_filesize'
   character(*), intent(in)  :: path
   character(*), intent(in)  :: dtype
   integer(8)  , intent(in)  :: sz
@@ -9549,14 +9548,14 @@ integer(4) function check_input_filesize(&
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function check_input_filesize
+end function assert_input_filesize
 !===============================================================
 !
 !===============================================================
-integer(4) function check_output_filesize(&
+integer(4) function assert_output_filesize(&
     path, dtype, sz, fs) result(info)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'check_output_filesize'
+  character(CLEN_PROC), parameter :: PRCNAM = 'assert_output_filesize'
   character(*), intent(in)  :: path
   character(*), intent(in)  :: dtype
   integer(8)  , intent(in)  :: sz
@@ -9565,14 +9564,12 @@ integer(4) function check_output_filesize(&
   integer    :: byte
   integer(8) :: recl
 
-  integer :: access
-
   info = 0
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  if( access(path,' ') /= 0 )then
+  if( .not. file_exists(path) )then
     call logret(PRCNAM, MODNAM)
     return
   endif
@@ -9593,7 +9590,7 @@ integer(4) function check_output_filesize(&
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function check_output_filesize
+end function assert_output_filesize
 !===============================================================
 !
 !===============================================================
