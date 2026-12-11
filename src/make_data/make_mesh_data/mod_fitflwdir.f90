@@ -231,6 +231,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
   integer :: iter
   real(8) :: leng_mesh
+  integer :: info
 
   character(CLEN_PATH) :: f, f_report
   integer :: un, un_report
@@ -281,12 +282,15 @@ subroutine fitFlwDirToRiverNetwork__network(&
   call logent('Loading input data')
 
   ! Channels
-  f = get_f_network_channel(id, 'sbin')
-  call logmsg('Reading '//str(f))
-
   allocate(character(1) :: cmnnwk%id)
   cmnnwk%id = trim(id)
-  call read_network(f, cmnnwk)
+
+  call read_network(cmnnwk, info)
+  if( info /= 0 )then
+    call clear_cmn_network(cmnnwk)
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
 
   call copy_cmnnwk(cmnnwk, nwk)
 

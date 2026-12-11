@@ -9,7 +9,11 @@ module mod_mesh
   use c1_const
   use c1_util
   use c2_strnk_const
-  use c2_strnk_type
+  use c2_strnk_type, only: &
+    cmn_node_    , &
+    cmn_meshisct_, &
+    cmn_channel_ , &
+    cmn_network_
   use c3_joint_const
   implicit none
   private
@@ -26,32 +30,23 @@ module mod_mesh
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  type node_
-    real(8) :: lon, lat
+  type, extends(cmn_node_) :: node_
   end type
 
-  type isct_
-    integer :: n
-    integer, pointer :: gx(:), gy(:)
-    real(8), pointer :: leng(:)
-    integer :: gxs, gxe, gys, gye
+  type, extends(cmn_meshisct_) :: meshisct_
   end type
 
-  type channel_
-    integer :: nPt
-    real(8), pointer :: lon(:), lat(:)
-    type(node_) :: node(2)
-    type(isct_) :: isct
+  type, extends(cmn_channel_) :: channel_
+    type(node_), pointer :: node(:)
+    type(meshisct_) :: meshisct
   end type
 
-  type network_
-    character(DGT_NWKID) :: id
+  type, extends(cmn_network_) :: network_
     integer :: info
-    integer :: nCh
     type(channel_), pointer :: channel(:)
     real(8) :: leng
     real(8) :: west, east, south, north
-    type(isct_) :: isct
+    type(meshisct_) :: meshisct
   end type
   !-------------------------------------------------------------
 contains
@@ -84,20 +79,31 @@ subroutine calcMeshIntersections(resl, id)
   !-------------------------------------------------------------
   if( id == '' )then
     f = get_f_lst_networks_channel()
-    call logmsg('Reading '//str(f))
+    call logmsg('Reading '//dataPath(f))
     open(newunit=un, file=f, status='old')
     read(un,*) c_, nNwk
     read(un,*)
     do iNwk = 1, nNwk
       read(un,*) c_, id_
-      call calcMeshIntersections__core(resl, id_)
+      call core(id_)
     enddo
     close(un)
   else
-    call calcMeshIntersections__core(resl, id)
+    call core(id)
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+subroutine core(id)
+  implicit none
+  character(*), intent(in) :: id
+
+  call logmsg('Network '//str(id))
+  call calcMeshIntersections__core(resl, id)
+end subroutine core
+!---------------------------------------------------------------
 end subroutine calcMeshIntersections
 !===============================================================
 !
@@ -119,7 +125,7 @@ subroutine calcMeshIntersections__core(resl, id)
   use c2_strnk_io, only: &
     read_network          , &
     get_f_network_channel , &
-    get_f_network_meshisct
+    write_network_meshisct
   use c2_strnk_util, only: &
     clear_cmn_network
   use c3_joint_const
@@ -131,7 +137,7 @@ subroutine calcMeshIntersections__core(resl, id)
   type(cmn_network_) :: cmnnwk
   type(network_) :: nwk
   type(channel_), pointer :: ch
-  type(isct_), pointer :: ci
+  type(meshisct_), pointer :: ci
   integer :: jCh
   integer :: jPt
   integer :: xs, xe, ys, ye
@@ -143,32 +149,26 @@ subroutine calcMeshIntersections__core(resl, id)
   real(8) :: leng
   real(8) :: leng_nwk, leng_isct
 
-  character(CLEN_PATH) :: f
-  integer :: un
+  integer :: info
 
   integer :: jCh_debug = 0
   logical :: debug_this
 
-  call logbgn(PRCNAM, MODNAM)
+  call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   ! Read StrRank network data
   !-------------------------------------------------------------
-  call logmsg('Network '//str(id))
-
-  allocate(character(len_trim(id)) :: cmnnwk%id)
+  allocate(character(1) :: cmnnwk%id)
   cmnnwk%id = id
 
-  f = get_f_network_channel(id, 'sbin')
-  if( .not. file_exists(f) )then
-    call logmsg('File not found: '//str(f))
+  call read_network(cmnnwk, info)
+  if( info /= 0 )then
+    call clear_cmn_network(cmnnwk)
     call logret(PRCNAM, MODNAM)
     return
   endif
 
-  call logmsg('Reading '//str(f))
-  call read_network(f, cmnnwk)
-
-  call copy_cmnnwk_to_nwk(cmnnwk, nwk)
+  call copy_network_cmn2local(cmnnwk, nwk)
 
   call clear_cmn_network(cmnnwk)
   !-------------------------------------------------------------
@@ -181,7 +181,7 @@ subroutine calcMeshIntersections__core(resl, id)
     debug_this = jCh == jCh_debug
 
     ch => nwk%channel(jCh)
-    ci => ch%isct
+    ci => ch%meshisct
 
     xs = gxs_of_lon(minval(ch%node(:)%lon))
     xe = gxe_of_lon(maxval(ch%node(:)%lon))
@@ -198,11 +198,11 @@ subroutine calcMeshIntersections__core(resl, id)
     ci%n = 0
 
     if( debug_this )then
-      call logmsg('ch#'//str(jCh)//' nPt '//str(ch%nPt))
+      call logmsg('ch#'//str(jCh)//' n '//str(ch%n))
       call logmsg('  x '//str((/xs,xe/),' - ')//' y '//str((/ys,ye/),' - '))
     endif
 
-    do jPt = 1, ch%nPt-1
+    do jPt = 1, ch%n-1
 
       if( debug_this )then
         call logmsg('pt#'//str(jPt)//' '//&
@@ -298,7 +298,7 @@ subroutine calcMeshIntersections__core(resl, id)
 
     call add(leng_isct, sum(ci%leng))
 
-    do jPt = 1, ch%nPt-1
+    do jPt = 1, ch%n-1
       call add(leng_nwk, dist_earth(&
         ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1) &
       ) )
@@ -311,25 +311,11 @@ subroutine calcMeshIntersections__core(resl, id)
   !-------------------------------------------------------------
   ! Output
   !-------------------------------------------------------------
-  f = get_f_network_meshisct(MESHTYPE__JFLW, resl, id)
-  call logmsg('Writing '//str(f))
+  call copy_meshisct_local2cmn(nwk, cmnnwk)
 
-  open(newunit=un, file=f, form='unformatted', access='sequential', status='replace')
-  !call logmsg('nCh '//str(nwk%nCh))
+  call write_network_meshisct(MESHTYPE__JFLW, resl, cmnnwk)
 
-  write(un) nwk%nCh
-
-  do jCh = 1, nwk%nCh
-    ch => nwk%channel(jCh)
-    ci => ch%isct
-
-    write(un) ci%n
-    write(un) ci%gx(:)
-    write(un) ci%gy(:)
-    write(un) ci%leng(:)
-  enddo  ! jCh/
-
-  close(un)
+  call clear_cmn_network(cmnnwk)
   !-------------------------------------------------------------
   ! Clear
   !-------------------------------------------------------------
@@ -421,8 +407,8 @@ subroutine update()
         abs(ci%gy(ci%n) - iy) > 1 )then
       call errend(ERROR_CODE__CONDITION, &
         'Discontinuity was found in the intersection. ch#'//str(jCh)//&
-      '\n  isct#'//str(ci%n)//' ('//str((/ci%gx(ci%n),ci%gy(ci%n)/),DGT_GXY,',')//')'//&
-      '\n  isct#'//str(ci%n+1)//' ('//str((/ix,iy/),DGT_GXY,',')//')')
+      '\n  meshisct#'//str(ci%n)//' ('//str((/ci%gx(ci%n),ci%gy(ci%n)/),DGT_GXY,',')//')'//&
+      '\n  meshisct#'//str(ci%n+1)//' ('//str((/ix,iy/),DGT_GXY,',')//')')
     endif
   endif
 
@@ -480,7 +466,7 @@ subroutine makeHiresNetworkMask(id)
   !
   !-------------------------------------------------------------
   f = get_f_lst_networks_channel()
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, n
   allocate(lst_nwk(n))
@@ -488,6 +474,7 @@ subroutine makeHiresNetworkMask(id)
   read(un,*)
   do i = 1, n
     nwk => lst_nwk(i)
+    allocate(character(DGT_NWKID) :: nwk%id)
     read(un,*) c_, nwk%id, nwk%info, nwk%nCh, nwk%leng
   enddo
   close(un)
@@ -500,7 +487,7 @@ subroutine makeHiresNetworkMask(id)
   !-------------------------------------------------------------
   if( id == '' )then
     f = get_f_lst_networks_mesh(RESOLUTION_1SEC)
-    call logmsg('Writing '//str(f))
+    call logmsg('Writing '//dataPath(f))
     open(newunit=un, file=f, status='replace')
     write(un,"(a)") 'networks '//str(n)
     write(un,"(a)") 'i id gxs gxe gys gye west east south north'
@@ -529,7 +516,7 @@ subroutine makeHiresNetworkMask(id)
     enddo  ! i/
 
     close(un)
-    call logmsg('Saved '//str(f))
+    call logmsg('Saved '//dataPath(f))
   else
     call logmsg('====== DEBUG MODE ======')
 
@@ -568,16 +555,19 @@ subroutine makeHiresNetworkMask__core(&
   use c2_strnk_io, only: &
     write_network_mesh_domain, &
     get_f_network_channel    , &
-    get_f_network_meshisct   , &
+    read_network_meshisct, &
     get_f_network_mesh       
+  use c2_strnk_util, only: &
+    clear_cmn_network
   implicit none
   character(CLEN_PATH), parameter :: PRCNAM = 'makeHiresNetworkMask__core'
   type(network_), intent(inout), target :: lst_nwk(:)
   integer, intent(in) :: jNwk_self
   integer, intent(out) :: gxs, gxe, gys, gye
 
+  type(cmn_network_) :: cmnnwk
   type(network_), pointer :: nwk, nwk_self
-  type(isct_), pointer :: isct_self
+  type(meshisct_), pointer :: isct_self
   integer :: nNwk
 
   integer :: iPix
@@ -592,6 +582,7 @@ subroutine makeHiresNetworkMask__core(&
   integer(1), pointer :: fdrmap(:,:)
   integer(1), pointer :: nwkmap(:,:)
   logical :: is_ok
+  integer :: info
 
   character(CLEN_PATH) :: f
 
@@ -608,13 +599,33 @@ subroutine makeHiresNetworkMask__core(&
     call logret(PRCNAM, MODNAM)
     return
   endif
-  call read_isct_with_mesh(nwk_self)
+  !-------------------------------------------------------------
+  ! Load network-mesh intersection data
+  !-------------------------------------------------------------
+  call logent('Loading network-mesh intersection data')
+
+  allocate(character(1) :: cmnnwk%id)
+  cmnnwk%id = nwk_self%id
+
+  call read_network_meshisct(MESHTYPE__JFLW, RESOLUTION_1SEC, cmnnwk, info)
+  if( info /= 0 )then
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+
+  call copy_meshisct_cmn2local(cmnnwk, nwk_self)
+
+  call clear_cmn_network(cmnnwk)
+
+  call aggregate_network_meshisect(nwk_self)
+
+  call logext()
   !-------------------------------------------------------------
   ! Init. nwkmap
   !-------------------------------------------------------------
   call logent('Initializing network mesh')
 
-  isct_self => nwk_self%isct
+  isct_self => nwk_self%meshisct
   gxs = isct_self%gxs
   gxe = isct_self%gxe
   gys = isct_self%gys
@@ -662,24 +673,24 @@ subroutine makeHiresNetworkMask__core(&
 !  do jNwk = 1, nNwk
 !    if( jNwk == jNwk_self ) cycle
 !    nwk => lst_nwk(jNwk)
-!    isct => nwk%isct
+!    meshisct => nwk%meshisct
 !
-!    if( isct%gxe < gxs_outer .or. gxe_outer < isct%gxs .or. &
-!        isct%gye < gys_outer .or. gye_outer < isct%gys ) cycle
+!    if( meshisct%gxe < gxs_outer .or. gxe_outer < meshisct%gxs .or. &
+!        meshisct%gye < gys_outer .or. gye_outer < meshisct%gys ) cycle
 !
 !    !call logmsg('nwk '//str(nwk%id)//&
 !    !    ' ('//str((/nwk%west,nwk%east/),'f12.7',',')//&
 !    !     ','//str((/nwk%south,nwk%north/),'f11.7',',')//')'//&
 !    !     ' nCh: '//str(nwk%nCh))
 !
-!    if( isct%n == 0 )then
+!    if( meshisct%n == 0 )then
 !      call read_isct_with_mesh(nwk)
 !    endif
 !
-!    do iPix = 1, isct%n
-!      if( isct%gx(iPix) < gxs_outer .or. gxe_outer < isct%gx(iPix) .or. &
-!          isct%gy(iPix) < gys_outer .or. gye_outer < isct%gy(iPix) ) cycle
-!      nwkmap(isct%gx(iPix),isct%gy(iPix)) = NWKMESHREL__ISCT_OTHER
+!    do iPix = 1, meshisct%n
+!      if( meshisct%gx(iPix) < gxs_outer .or. gxe_outer < meshisct%gx(iPix) .or. &
+!          meshisct%gy(iPix) < gys_outer .or. gye_outer < meshisct%gy(iPix) ) cycle
+!      nwkmap(meshisct%gx(iPix),meshisct%gy(iPix)) = NWKMESHREL__ISCT_OTHER
 !    enddo  ! iPix/
 !  enddo  ! jNwk/
 !
@@ -914,7 +925,7 @@ subroutine makeHiresNetworkMask__core(&
   )
 
   f = get_f_network_mesh(RESOLUTION_1SEC, 'rel', nwk_self%id)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call wbin(nwkmap(gxs:gxe,gys:gye), f, replace=.true.)
 
   call logext()
@@ -934,12 +945,12 @@ contains
 !---------------------------------------------------------------
 !
 !---------------------------------------------------------------
-subroutine read_isct_with_mesh(nwk)
+subroutine aggregate_network_meshisect(nwk)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'IP__read_isct_with_mesh'
+  character(CLEN_PROC), parameter :: PRCNAM = 'IP__aggregate_network_meshisect'
   type(network_), intent(inout), target :: nwk
 
-  type(isct_), pointer :: ni, ci
+  type(meshisct_), pointer :: ni, ci
   integer :: jCh, nCh
   integer :: is, ie, iis, iie, imax
   integer, allocatable :: arg(:)
@@ -950,37 +961,15 @@ subroutine read_isct_with_mesh(nwk)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f = get_f_network_meshisct(MESHTYPE__JFLW, RESOLUTION_1SEC, nwk%id)
-  open(newunit=un, file=f, form='unformatted', access='sequential', status='old')
-  read(un) nCh
-  if( nCh /= nwk%nCh )then
-    call errend(ERROR_CODE__CONDITION, &
-      'The number of channels mismatch. Record in the file: '//str(nCh)//&
-      ', stored value: '//str(nwk%nCh))
-  endif
-
-  allocate(nwk%channel(nwk%nCh))
-  do jCh = 1, nwk%nCh
-    ci => nwk%channel(jCh)%isct
-    read(un) ci%n
-    allocate(ci%gx(ci%n))
-    allocate(ci%gy(ci%n))
-    allocate(ci%leng(ci%n))
-    read(un) ci%gx
-    read(un) ci%gy
-    read(un) ci%leng
-  enddo  ! jCh
-  close(un)
-
-  ni => nwk%isct
-  ni%n = sum(nwk%channel(:)%isct%n)
+  ni => nwk%meshisct
+  ni%n = sum(nwk%channel(:)%meshisct%n)
   call logmsg('Total # of cells: '//str(ni%n))
   allocate(ni%gx(ni%n))
   allocate(ni%gy(ni%n))
   allocate(ni%leng(ni%n))
   ni%n = 0
   do jCh = 1, nwk%nCh
-    ci => nwk%channel(jCh)%isct
+    ci => nwk%channel(jCh)%meshisct
     ni%gx(ni%n+1:ni%n+ci%n) = ci%gx(:)
     ni%gy(ni%n+1:ni%n+ci%n) = ci%gy(:)
     ni%leng(ni%n+1:ni%n+ci%n) = ci%leng(:)
@@ -1041,7 +1030,7 @@ subroutine read_isct_with_mesh(nwk)
   ni%gye = maxval(ni%gy)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end subroutine read_isct_with_mesh
+end subroutine aggregate_network_meshisect
 !---------------------------------------------------------------
 !
 !---------------------------------------------------------------
@@ -1226,7 +1215,7 @@ subroutine trimCatm(&
   case( CATMTYPE__BASIN )
     if( id == '' )then
       f = jflw_get_f_lst_tile(resl, 'id_area')
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nCatm
       read(un,*)
@@ -1254,7 +1243,7 @@ subroutine trimCatm(&
   case( CATMTYPE__NETWORK )
     if( id == '' )then
       f = strnk_get_f_lst_networks_mesh(resl)
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nCatm
       do jCatm = 1, nCatm
@@ -1678,14 +1667,17 @@ end subroutine trimCatm__core
 !===============================================================
 !
 !===============================================================
-subroutine copy_cmnnwk_to_nwk(cmnnwk, nwk)
+subroutine copy_network_cmn2local(cmnnwk, nwk)
   implicit none
   type(cmn_network_), intent(in) :: cmnnwk
-  type(network_), intent(out) :: nwk
+  type(network_), intent(inout) :: nwk
 
   type(cmn_channel_), pointer :: cmnch
   type(channel_), pointer :: ch
   integer :: jCh
+
+  allocate(character(1) :: nwk%id)
+  nwk%id = cmnnwk%id
 
   nwk%nCh = cmnnwk%nCh
   allocate(nwk%channel(nwk%nCh))
@@ -1693,16 +1685,101 @@ subroutine copy_cmnnwk_to_nwk(cmnnwk, nwk)
     ch => nwk%channel(jCh)
     cmnch => cmnnwk%channel_(jCh)
 
-    ch%nPt = cmnch%n
-    allocate(ch%lon(ch%nPt))
-    allocate(ch%lat(ch%nPt))
+    ch%n = cmnch%n
+    allocate(ch%lon(ch%n))
+    allocate(ch%lat(ch%n))
     ch%lon(:) = cmnch%lon(:)
     ch%lat(:) = cmnch%lat(:)
 
+    allocate(ch%node(2))
     ch%node(:)%lon = cmnch%node_(:)%lon
     ch%node(:)%lat = cmnch%node_(:)%lat
-  enddo  ! jCh/
-end subroutine copy_cmnnwk_to_nwk
+  enddo  ! jCh
+end subroutine copy_network_cmn2local
+!===============================================================
+!
+!===============================================================
+subroutine copy_meshisct_cmn2local(cmnnwk, nwk)
+  implicit none
+  type(cmn_network_), intent(in) :: cmnnwk
+  type(network_), intent(inout) :: nwk
+
+  type(cmn_meshisct_), pointer :: cmnisct
+  type(meshisct_), pointer :: isct
+
+  integer :: jCh
+
+  if( .not. allocated(nwk%id) )then
+    allocate(character(1) :: nwk%id)
+    nwk%id = cmnnwk%id
+  endif
+
+  if( nwk%nCh == 0 )then
+    nwk%nCh = cmnnwk%nCh
+    allocate(nwk%channel(nwk%nCh))
+  else
+    if( nwk%nCh /= cmnnwk%nCh )then
+      call errend(ERROR_CODE__CONDITION, 'nwk%nCh /= cmnnwk%nCh')
+    endif
+
+    if( associated(nwk%channel) )then
+      if( size(nwk%channel) /= nwk%nCh )then
+        call errend(ERROR_CODE__CONDITION, 'size(nwk%channel) /= nwk%nCh')
+      endif
+    else
+      allocate(nwk%channel(nwk%nCh))
+    endif
+  endif
+
+  do jCh = 1, nwk%nCh
+    isct => nwk%channel(jCh)%meshisct
+    cmnisct => cmnnwk%channel_(jCh)%meshisct_
+
+    isct%n = cmnisct%n
+    allocate(isct%gx(isct%n))
+    allocate(isct%gy(isct%n))
+    allocate(isct%leng(isct%n))
+    isct%gx(:) = cmnisct%gx(:)
+    isct%gy(:) = cmnisct%gy(:)
+    isct%leng(:) = cmnisct%leng(:)
+  enddo  ! jCh
+end subroutine copy_meshisct_cmn2local
+!===============================================================
+!
+!===============================================================
+subroutine copy_meshisct_local2cmn(nwk, cmnnwk)
+  implicit none
+  type(network_), intent(in) :: nwk
+  type(cmn_network_), intent(inout) :: cmnnwk
+
+  type(cmn_meshisct_), pointer :: cmnisct
+  type(meshisct_), pointer :: isct
+
+  integer :: jCh
+
+  if( .not. allocated(cmnnwk%id) )then
+    allocate(character(1) :: cmnnwk%id)
+    cmnnwk%id = nwk%id
+  endif
+
+  if( cmnnwk%nCh == 0 )then
+    cmnnwk%nCh = nwk%nCh
+    allocate(cmnnwk%channel_(cmnnwk%nCh))
+  endif
+
+  do jCh = 1, cmnnwk%nCh
+    cmnisct => cmnnwk%channel_(jCh)%meshisct_
+    isct => nwk%channel(jCh)%meshisct
+
+    cmnisct%n = isct%n
+    allocate(cmnisct%gx(cmnisct%n))
+    allocate(cmnisct%gy(cmnisct%n))
+    allocate(cmnisct%leng(cmnisct%n))
+    cmnisct%gx(:) = isct%gx(:)
+    cmnisct%gy(:) = isct%gy(:)
+    cmnisct%leng(:) = isct%leng(:)
+  enddo  ! jCh
+end subroutine copy_meshisct_local2cmn
 !===============================================================
 !
 !===============================================================

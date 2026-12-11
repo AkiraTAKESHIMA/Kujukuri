@@ -6,6 +6,7 @@ module mod_make_handy_data
   use lib_math
   use lib_array
   use lib_io
+  use c1_util
   implicit none
   private
   !-------------------------------------------------------------
@@ -168,7 +169,7 @@ subroutine makeWscodeMasks()
   call realloc(wsCode, 0)
 
   f = get_f_lst_wsCodeRange()
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(1x,a,1x,i0)") 'watsys', nWsCode
   write(un,"(a)") 'wsCode gxs gxe gys gye west east south north'
@@ -293,7 +294,7 @@ subroutine divideStrrankIntoTiles()
   do iRegion = 1, STRNK_NREGION
     region = strnk_region_idx2str(iRegion)
     f = strnk_get_f_stream_shp(region)
-    call logmsg('Reading '//str(f))
+    call logmsg('Reading '//dataPath(f))
     call traperr( shp_open(f) )
     call traperr( shp_get_all(shp) )
     call traperr( shp_close() )
@@ -377,7 +378,7 @@ subroutine divideStrrankIntoTiles()
     wfmt = "(5x,i"//str(dgt(iEnt_max))//")"
 
     f = strnk_get_f_lst_tiled_idx(tilename(itx,ity))
-    call logmsg('Writing '//str(f))
+    call logmsg('Writing '//dataPath(f))
     open(newunit=un_tile, file=f, status='replace')
     write(un_tile,"(1x,a,1x,i0)") 'regions', nRegion
     do iRegion = 1, STRNK_NREGION

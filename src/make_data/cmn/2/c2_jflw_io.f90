@@ -4,16 +4,17 @@ module c2_jflw_io
   use lib_io
   use lib_array
   use c1_const
+  use c1_util
   use c2_jflw_const
   use c2_jflw_grid, only: &
-        xy_to_gxy, &
-        gxy_to_xy, &
-        gx_of_x, &
-        gy_of_y, &
-        gxs_of_lon, &
-        gxe_of_lon, &
-        gys_of_lat, &
-        gye_of_lat
+    xy_to_gxy , &
+    gxy_to_xy , &
+    gx_of_x   , &
+    gy_of_y   , &
+    gxs_of_lon, &
+    gxe_of_lon, &
+    gys_of_lat, &
+    gye_of_lat
   implicit none
   private
   !-------------------------------------------------------------
@@ -111,18 +112,18 @@ end function intId
 !===============================================================
 !
 !===============================================================
-character(DGT_BSNID_MAX) function strId(id) result(s)
+character(DGT_BSNID) function strId(id) result(s)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'strId'
   integer, intent(in) :: id
 
-  if( dgt(id) > DGT_BSNID_MAX )then
+  if( dgt(id) > DGT_BSNID )then
     call errend(ERROR_CODE__IO, &
       'Failed to convert integer to character: '//str(id), &
       MODNAM, PRCNAM)
   endif
 
-  s = str(id, -DGT_BSNID_MAX)
+  s = str(id, -DGT_BSNID)
 end function strId
 !===============================================================
 !
@@ -167,7 +168,7 @@ subroutine read_basin_domain_from_all(&
   if( present(echo) ) echo_ = echo
 
   f = get_f_lst_tile(resl, 'basin_domain')
-  if( echo_ ) call logmsg('Reading '//str(f))
+  if( echo_ ) call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=get_f_lst_tile(resl, 'basin_domain'), status='old')
   read(un,*)
 
@@ -234,7 +235,7 @@ subroutine read_basin_domain_from_each(&
   !
   !-------------------------------------------------------------
   f = get_f_dat_basin(resl, 'domain', id)
-  if( echo_ ) call logmsg('Reading '//str(f))
+  if( echo_ ) call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, nx
   read(un,*) c_, ny
@@ -295,7 +296,7 @@ subroutine write_basin_domain_for_each(&
   !
   !-------------------------------------------------------------
   f = get_f_dat_basin(resl, 'domain', id)
-  if( echo_ ) call logmsg('Writing '//str(f))
+  if( echo_ ) call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'nx '//str(gxe-gxs+1,DGT_GXY)

@@ -6,6 +6,7 @@ module mod_eval_wscode
   use lib_math
   use lib_array
   use lib_io
+  use c1_util
   implicit none
   private
   !-------------------------------------------------------------
@@ -122,13 +123,13 @@ subroutine evalWsCodeConsistency(regionName)
   ! Read stream data
   !-------------------------------------------------------------
   f = strnk_get_f_stream_shp(regionName)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call traperr( shp_open(f) )
   call traperr( shp_get_all(shp) )
   call traperr( shp_close() )
 
   f = strnk_get_f_stream_dbf(regionName)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call traperr( dbf_open(f) )
   call traperr( dbf_get_all(dbf) )
   call traperr( dbf_close() )
@@ -189,7 +190,7 @@ subroutine evalWsCodeConsistency(regionName)
   !
   !-------------------------------------------------------------
   f = strnk_get_f_isct_wsys(regionName)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un_isct, file=f, status='replace')
 
   do iEnt = 1, shp%nEntity
@@ -548,7 +549,7 @@ subroutine evalWsCodeConsistency(regionName)
             '\nCase 23  '//str(n_case23,dgt(shp%nEntity)))
 
   f = strnk_get_f_incons_isct_wsys(regionName)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un_all, file=f, status='replace')
   write(un_all,"(1x,a,1x,i0)") 'n', nWsCode-count(tbl_wsCode_shp(:)%is_consistent)
   do i = 1, nWsCode

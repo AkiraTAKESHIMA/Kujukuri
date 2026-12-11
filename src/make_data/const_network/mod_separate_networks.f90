@@ -9,6 +9,10 @@ module mod_separate_networks
   use c1_const
   use c1_util, only: &
     dist_earth, &
+    comma_json, &
+    jPt2jNode , &
+    jNode2jPt , &
+    dataPath  , &
     slonlat   , &
     sBBox
   use c2_strnk_type
@@ -254,7 +258,7 @@ subroutine separateNetworks(tmpid_in)
     call logent('Outputting')
 
     f = get_f_lst_tmp_networks_separation()
-    call logmsg('Writing '//str(f))
+    call logmsg('Writing '//dataPath(f))
     call mkdir(dirname(f))
     open(newunit=un, file=f, status='replace')
     write(un,"(1x,a)") 'networks '//str(nNwk)
@@ -288,8 +292,6 @@ subroutine separate_network(id)
     jflw_gxe_of_lon, &
     jflw_gys_of_lat, &
     jflw_gye_of_lat
-  use mod_util, only: &
-    jNode2jPt
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'separate_network'
   character(*), intent(in) :: id
@@ -342,7 +344,7 @@ subroutine separate_network(id)
   nwk%id = id
 
   f = get_f_tmp_network_channel(nwk%id, 'sbin')
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, form='unformatted', access='sequential', &
        action='read', status='old')
 
@@ -1119,7 +1121,7 @@ subroutine separate_network(id)
   call logent('Outputting info. of separation')
 
   f = get_f_tmp_network_separation(id)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
 
   write(un,"(1x,a)") 'Channels '//str(nwk%nCh)//' removed '//str(nwk%nCh_removed)
@@ -1343,7 +1345,7 @@ subroutine makeSeparatedNetworkData(id)
   !
   !-------------------------------------------------------------
   f = get_f_lst_tmp_networks_separation()
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, nNwk
   read(un,*)
@@ -1355,7 +1357,7 @@ subroutine makeSeparatedNetworkData(id)
 
   if( id == '' )then
     f = get_f_lst_networks_channel()
-    call logmsg('Writing '//str(f))
+    call logmsg('Writing '//dataPath(f))
     call mkdir(dirname(f))
     open(newunit=un_lst, file=f, status='replace')
     write(un_lst,"(a)") 'n '//str(nNwk)
@@ -1414,7 +1416,7 @@ subroutine make_separated_network_data(&
     get_f_lst_tmp_networks      , &
     get_f_tmp_network_separation, &
     get_f_tmp_network_channel   , &
-    get_f_network_channel       
+    get_f_network_channel
   use c2_strnk_util, only: &
     str_nodetype_new , &
     clear_cmn_network
@@ -1428,9 +1430,6 @@ subroutine make_separated_network_data(&
     center_of_gy
   use c2_jflw_io, only: &
     read_map_from_tile
-  use mod_util, only: &
-    jNode2jPt , &
-    comma_json
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'make_separated_network_data'
   character(*), intent(in) :: id
@@ -1481,7 +1480,7 @@ subroutine make_separated_network_data(&
   nwk%tmpid = trim(tmpid)
 
   f = get_f_tmp_network_separation(nwk%tmpid)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, nCh, c_, nCh_removed
   read(un,*) c_, mNwk
@@ -1967,15 +1966,13 @@ subroutine make_separated_network_data(&
   call logent('Outputting')
 
   ! Sequential binary
-  f = get_f_network_channel(nwk%id, 'sbin')
-  call logmsg('Writing '//str(f))
   call copy_nwk2cmn(nwk, cmnnwk)
-  call write_network(f, cmnnwk)
+  call write_network(cmnnwk)
   call clear_cmn_network(cmnnwk)
 
   ! JSON
   f = get_f_network_channel(nwk%id, 'json')
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") '{'
   write(un,"(2x,a)") '"bbox": ['//str((/nwk%west,nwk%east/),'f16.11',', ')//&
@@ -2172,8 +2169,6 @@ subroutine calc_distance_to_outlet(nwk)
   use c2_jflw_grid, only: &
     gxs_of_lon, &
     gys_of_lat
-  use mod_util, only: &
-    jNode2jPt
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'calc_distance_to_outlet'
   type(network_), intent(inout) :: nwk

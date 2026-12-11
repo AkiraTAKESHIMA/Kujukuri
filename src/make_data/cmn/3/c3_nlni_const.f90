@@ -1,8 +1,8 @@
 module c3_nlni_const
   use c2_nlni_const, only: &
-    NLNI_DIR_NLNI   => DIR_NLNI, &
-    NLNI_DIR_DL     => DIR_DL  , &
-    NLNI_DIR_PRD    => DIR_PRD , &
+    NLNI_DIR_NLNI => DIR_NLNI, &
+    NLNI_DIR_DL   => DIR_DL  , &
+    NLNI_DIR_PRD  => DIR_PRD , &
     NLNI_VARNAME_LANDUSE => VARNAME_LANDUSE, &
     NLNI_DGT_WSCODE => DGT_WSCODE, &
     NLNI_DGT_RVCODE => DGT_RVCODE, &

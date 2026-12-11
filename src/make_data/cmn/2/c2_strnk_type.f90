@@ -12,6 +12,13 @@ module c2_strnk_type
     integer :: jCh_down
   end type
 
+  type cmn_meshisct_
+    integer :: n
+    integer, pointer :: gx(:), gy(:)
+    real(8), pointer :: leng(:)
+    integer :: gxs, gxe, gys, gye
+  end type
+
   type cmn_channel_
     character(:), allocatable :: wsCode
     character(:), allocatable :: rvCode
@@ -20,6 +27,7 @@ module c2_strnk_type
     real(8), pointer :: lon(:), lat(:)
     type(cmn_node_), pointer :: node_(:)
     real(8) :: leng
+    type(cmn_meshisct_) :: meshisct_
   end type
 
   type cmn_watsys_

@@ -596,15 +596,16 @@ end subroutine mergeWsCodeRemappingTables
 subroutine calcWatsysCorresp()
   use c3_nlni_const
   use c2_jflw_const, &
-        set_resolution => set_resolution
+    set_resolution => set_resolution
   use c2_jflw_io, only: &
-        tilename      , &
-        get_f_map_tile, &
-        get_f_lst_tile, &
-        get_f_lst_all           
+    strId         , &
+    tilename      , &
+    get_f_map_tile, &
+    get_f_lst_tile, &
+    get_f_lst_all           
   use c3_joint_const
   use c3_joint_io, only: &
-        get_dir_rt_nlni2jflw_wsCode_merged
+    get_dir_rt_nlni2jflw_wsCode_merged
   implicit none
   integer :: size_rt
   integer :: nij_rt, ij, ijs, ije
@@ -647,7 +648,7 @@ subroutine calcWatsysCorresp()
   character(CLEN_PATH) :: f_lst_jaccard
   character(CLEN_PATH) :: f_bsnmap_jflw, f_Jcdmap, f_Jcdmap_lres
   integer :: un
-  integer :: dgt_bsnid, dgt_bsnid_nlni
+  integer :: dgt_bsnid_nlni
   character(1) :: c_
   integer :: i_
 
@@ -708,7 +709,6 @@ subroutine calcWatsysCorresp()
   enddo
   close(un)
 
-  dgt_bsnid = dgt(bsnid(nbsn))
   dgt_bsnid_nlni = dgt(bsnid_nlni(:), DGT_OPT_MAX)
   allocate(arg(nbsn_nlni))
   call argsort(bsnid_nlni, arg)
@@ -754,7 +754,7 @@ subroutine calcWatsysCorresp()
     ! meaning that it has no intersecting basin
     !-------------------------------------------------------------
     if( ijs == 0 )then
-      call logmsg(str(bsnid(ibsn),dgt_bsnid)//' '//str(bsnara(ibsn),'es9.2')//&
+      call logmsg(strId(bsnid(ibsn))//' '//str(bsnara(ibsn),'es9.2')//&
                 ' no intersection')
       Jcd%n = 0
       Jcd%area_ovrlap_tot = 0.d0
@@ -842,7 +842,7 @@ subroutine calcWatsysCorresp()
           Jcd%Jaccard(Jcd%argmax), Jcd%n, Jcd%area_ovrlap_tot
     do iibsn_Jcd = 1, Jcd%n
       ibsn_Jcd = arg(iibsn_Jcd)
-      call logmsg(str(bsnid(ibsn),dgt_bsnid)//' '//str(bsnara(ibsn),'es9.2')//&
+      call logmsg(strId(bsnid(ibsn))//' '//str(bsnara(ibsn),'es9.2')//&
                 ' '//str(Jcd%bsnid_nlni(ibsn_Jcd),dgt_bsnid_nlni)//&
                 ' '//str(Jcd%bsnara_nlni(ibsn_Jcd),'es9.2')//&
                 ' '//str(Jcd%area_ovrlap(ibsn_Jcd),'es9.2')//&

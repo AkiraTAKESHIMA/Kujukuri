@@ -4,6 +4,7 @@ module c2_rri_io
   use lib_log
   use lib_io
   use c1_const
+  use c1_util
   use c2_rri_const
   implicit none
   private
@@ -96,7 +97,7 @@ subroutine read_basin_domain(&
   !
   !-------------------------------------------------------------
   f = get_f_data(basinType, resl, 'domain', bsnId)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*)
   read(un,*)
@@ -137,7 +138,7 @@ subroutine write_basin_domain(&
   mgy = gyf - gyi + 1
 
   f = get_f_data(basinType, resl, 'domain', bsnId)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'nx '//str(mgx,dgt(max(mgx,mgy)))
   write(un,"(a)") 'ny '//str(mgy,dgt(max(mgx,mgy)))
@@ -177,7 +178,7 @@ subroutine read_map__int4(&
   !
   !-------------------------------------------------------------
   f = get_f_data(basinType, resl, varName, bsnId)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, ngx
   read(un,*) c_, ngy
@@ -221,7 +222,7 @@ subroutine read_map__real(&
   !
   !-------------------------------------------------------------
   f = get_f_data(basinType, resl, varName, bsnId)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, ngx
   read(un,*) c_, ngy
@@ -265,7 +266,7 @@ subroutine write_map__int1(&
   !
   !-------------------------------------------------------------
   f = get_f_data(basinType, resl, varName, bsnId)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'ncols '//str(size(dat,1))
   write(un,"(a)") 'nrows '//str(size(dat,2))
@@ -306,7 +307,7 @@ subroutine write_map__int4(&
   !
   !-------------------------------------------------------------
   f = get_f_data(basinType, resl, varName, bsnId)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'ncols '//str(size(dat,1))
   write(un,"(a)") 'nrows '//str(size(dat,2))
@@ -347,7 +348,7 @@ subroutine write_map__real(&
   !
   !-------------------------------------------------------------
   f = get_f_data(basinType, resl, varName, bsnId)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'ncols '//str(size(dat,1))
   write(un,"(a)") 'nrows '//str(size(dat,2))
@@ -388,7 +389,7 @@ subroutine write_map__dble(&
   !
   !-------------------------------------------------------------
   f = get_f_data(basinType, resl, varName, bsnId)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'ncols '//str(size(dat,1))
   write(un,"(a)") 'nrows '//str(size(dat,2))

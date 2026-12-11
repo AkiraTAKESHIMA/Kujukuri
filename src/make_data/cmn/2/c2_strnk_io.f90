@@ -3,6 +3,7 @@ module c2_strnk_io
   use lib_base
   use lib_log
   use lib_io
+  use c1_util
   use c2_strnk_const
   use c2_strnk_type
   implicit none
@@ -22,6 +23,9 @@ module c2_strnk_io
 
   public :: write_network_mesh_domain
   public :: read_network_mesh_domain
+
+  public :: write_network_meshisct
+  public :: read_network_meshisct
 
   public :: get_f_stream_shp
   public :: get_f_stream_dbf
@@ -153,7 +157,7 @@ subroutine read_strrank_all(wsCode, shp)
   !
   !-------------------------------------------------------------
   f_str = joinpath(DIR_PRD, 'StrRank', wsCode, 'Stream.shp')
-  call logmsg('Reading '//str(f_str))
+  call logmsg('Reading '//dataPath(f_str))
   call traperr( shp_open(f_str) )
   call traperr( shp_get_all(shp) )
   call traperr( shp_close() )
@@ -218,11 +222,11 @@ end subroutine show_strrank_all
 !===============================================================
 !
 !===============================================================
-subroutine read_network(f, nwk)
+subroutine read_network(nwk, info)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_network'
-  character(*), intent(in) :: f
   type(cmn_network_), intent(inout) :: nwk
+  integer, intent(out) :: info
 
   type(cmn_watsys_), pointer :: wsys
   type(cmn_channel_), pointer :: ch
@@ -233,8 +237,10 @@ subroutine read_network(f, nwk)
   integer :: jNode, iNode
   integer :: clen_wsCode, clen_rvCode, clen_rvName
 
+  character(CLEN_PATH) :: f
   integer :: un
 
+  info = 0
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   !
@@ -243,6 +249,15 @@ subroutine read_network(f, nwk)
     call errend(ERROR_CODE__CONDITION, 'ID of the network is undefined.')
   endif
 
+  f = get_f_network_channel(nwk%id, 'sbin')
+  if( .not. file_exists(f) )then
+    info = -1
+    call logmsg('File not found: '//str(f))
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, form='unformatted', access='sequential', status='old')
 
   read(un) nwk%nWsys
@@ -341,10 +356,9 @@ end subroutine read_network_size
 !===============================================================
 !
 !===============================================================
-subroutine write_network(f, nwk)
+subroutine write_network(nwk)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'write_network'
-  character(*), intent(in) :: f
   type(cmn_network_), intent(in) :: nwk
 
   type(cmn_watsys_), pointer :: wsys
@@ -355,12 +369,15 @@ subroutine write_network(f, nwk)
   integer :: jCh
   integer :: jNode, iNode
 
+  character(CLEN_PATH) :: f
   integer :: un
 
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
+  f = get_f_network_channel(nwk%id, 'sbin')
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   open(newunit=un, file=f, form='unformatted', access='sequential', status='replace')
 
@@ -442,7 +459,7 @@ subroutine write_network_mesh_domain(&
   if( present(echo) ) echo_ = echo
 
   f = get_f_network_mesh(resl, 'domain', id)
-  if( echo_ ) call logmsg('Writing '//str(f))
+  if( echo_ ) call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(a)") 'nx '//str(nx)
@@ -483,7 +500,7 @@ subroutine read_network_mesh_domain(&
   if( present(echo) ) echo_ = echo
 
   f = get_f_network_mesh(resl, 'domain', id)
-  if( echo_ ) call logmsg('Reading '//str(f))
+  if( echo_ ) call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, nx
   read(un,*) c_, ny
@@ -498,6 +515,116 @@ end subroutine read_network_mesh_domain
 !===============================================================
 !
 !===============================================================
+!
+!
+!
+!
+!
+!===============================================================
+!
+!===============================================================
+subroutine write_network_meshisct(meshType, resl, nwk)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'write_network_meshisct'
+  character(*), intent(in) :: meshType
+  character(*), intent(in) :: resl
+  type(cmn_network_), intent(in), target :: nwk
+
+  type(cmn_meshisct_), pointer :: ci
+  integer :: jCh
+
+  character(CLEN_PATH) :: f
+  integer :: un
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  f = get_f_network_meshisct(meshType, resl, nwk%id)
+  call logmsg('Writing '//dataPath(f))
+  open(newunit=un, file=f, form='unformatted', access='sequential', status='replace')
+  write(un) nwk%nCh
+
+  do jCh = 1, nwk%nCh
+    ci => nwk%channel_(jCh)%meshisct_
+    write(un) ci%n
+    write(un) ci%gx
+    write(un) ci%gy
+    write(un) ci%leng
+  enddo  ! jCh
+
+  close(un)
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine write_network_meshisct
+!===============================================================
+!
+!===============================================================
+subroutine read_network_meshisct(meshType, resl, nwk, info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'read_network_meshisct'
+  character(*), intent(in) :: meshType
+  character(*), intent(in) :: resl
+  type(cmn_network_), intent(inout), target :: nwk
+  integer, intent(out) :: info
+
+  type(cmn_meshisct_), pointer :: ci
+  integer :: jCh, nCh
+
+  character(CLEN_PATH) :: f
+  integer :: un
+
+  info = 0
+  !call logbgn(PRCNAM, MODNAM, '-p -x2')
+  call logbgn(PRCNAM, MODNAM)
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  f = get_f_network_meshisct(meshType, resl, nwk%id)
+  if( .not. file_exists(f) )then
+    info = -1
+    call logmsg('File not found: '//str(f))
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+
+  call logmsg('Reading '//dataPath(f))
+  open(newunit=un, file=f, form='unformatted', access='sequential', status='old')
+  read(un) nCh
+  if( nwk%nCh == 0 )then
+    nwk%nCh = nCh
+    allocate(nwk%channel_(nwk%nCh))
+  else
+    if( nCh /= nwk%nCh )then
+      call errend(ERROR_CODE__CONDITION, &
+        'The number of channels mismatch. Record in the file: '//str(nCh)//&
+        ', stored value: '//str(nwk%nCh))
+    endif
+    if( .not. associated(nwk%channel_) )then
+      call errend(ERROR_CODE__CONDITION, &
+        'Network data has not been loaded.')
+    endif
+  endif
+
+  do jCh = 1, nwk%nCh
+    ci => nwk%channel_(jCh)%meshisct_
+    read(un) ci%n
+    allocate(ci%gx(ci%n))
+    allocate(ci%gy(ci%n))
+    allocate(ci%leng(ci%n))
+    read(un) ci%gx
+    read(un) ci%gy
+    read(un) ci%leng
+  enddo  ! jCh
+
+  close(un)
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine read_network_meshisct
+!===============================================================
+!
+!===============================================================
+!
 !
 !
 !
@@ -735,6 +862,10 @@ character(CLEN_PATH) function get_f_network_meshisct(&
   character(*), intent(in) :: resl
   character(*), intent(in) :: id
 
+  if( id == '' )then
+    call errend(ERROR_CODE__VALUE, 'id == ""', &
+      MODNAM, PRCNAM)
+  endif
   f = joinpath(DIR_PRD, 'network_meshisct', meshType, resl, str(id)//'.sbin')
 end function get_f_network_meshisct
 !===============================================================
@@ -927,44 +1058,6 @@ character(CLEN_PATH) function get_f_incons_isct_wsys(region) result(f)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end function get_f_incons_isct_wsys
-!===============================================================
-!
-!===============================================================
-!
-!
-!
-!
-!
-!===============================================================
-!
-!===============================================================
-function slonlat(lon, lat) result(res)
-  implicit none
-  real(8), intent(in) :: lon, lat
-  character(:), allocatable :: res
-
-  allocate(character(1) :: res)
-  res = '('//str(lon,WFMT_LON)//','//str(lat,WFMT_LAT)//')'
-end function slonlat
-!===============================================================
-!
-!===============================================================
-function sBBox(west, east, south, north, dlm) result(res)
-  implicit none
-  real(8), intent(in) :: west, east, south, north
-  character(*), intent(in), optional :: dlm
-  character(:), allocatable :: res
-
-  character(:), allocatable :: dlm_
-
-  allocate(character(1) :: dlm_)
-  dlm_ = ','
-  if( present(dlm) ) dlm_ = dlm
-
-  allocate(character(1) :: res)
-  res = str((/west,east/),WFMT_LON,dlm_)//&
-        dlm_//str((/south,north/),WFMT_LAT,dlm_)
-end function sBBox
 !===============================================================
 !
 !===============================================================

@@ -4,8 +4,8 @@ program main
   use lib_log
   use lib_io
   use c1_const
-  use c2_strnk_const, only: &
-    DGT_NWKID
+  use c3_joint_const, only: &
+    DGT_CATMID_MAX
   use mod_remap, only: &
     makeRemappingTables, &
     remap                   
@@ -21,12 +21,10 @@ program main
     fillDepressions         , &
     scaleUp              
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'program make_mesh_data'
-
   character(CLEN_KEY) :: task
 
+  character(DGT_CATMID_MAX) :: id
   character(CLEN_KEY) :: resl
-  character(DGT_NWKID) :: id
   character(CLEN_KEY) :: catmType
   character(CLEN_KEY) :: name_src
   character(CLEN_KEY) :: resl_src
@@ -34,6 +32,8 @@ program main
   integer             :: modification
   character(CLEN_KEY) :: outfmt
   logical :: overwrite
+
+  call logbgn('make_mesh_data', 'program')
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
@@ -241,9 +241,11 @@ program main
 
     call scaleUp(catmType, resl_src, resl, modification, id, overwrite)
 
-  !
+  ! ERROR
   !-------------------------------------------------------------
   case default
     call errend(ERROR_CODE__VALUE, 'task == '//str(task))
   endselect
+  !-------------------------------------------------------------
+  call logret()
 end program main
