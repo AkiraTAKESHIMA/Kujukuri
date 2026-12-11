@@ -980,7 +980,7 @@ subroutine logwrn(ec, msg, mod, prc, stp, opt)
   if( echoBar )then
     allocate(character(1) :: head)
     head = wrnHead(ec)
-    call echo_lines(STDOUT, head//strprc(mod_,prc_,stp_), set%indent(depth), .true.)
+    call echo_lines(STDOUT, head//' in '//strprc(mod_,prc_,stp_), set%indent(depth), .true.)
   endif
   if( echoMsg )then
     call echo_lines(STDOUT, trim(msg), set%indent(depth), makeNewLine)
@@ -1114,7 +1114,7 @@ subroutine logerr(ec, msg, mod, prc, stp, opt)
   if( echoBar )then
     allocate(character(1) :: head)
     head = errHead(ec)
-    call echo_lines(STDERR, head//'in '//strprc(mod_,prc_,stp_), set%indent(depth), .true.)
+    call echo_lines(STDERR, head//' in '//strprc(mod_,prc_,stp_), set%indent(depth), .true.)
   endif
   if( echoMsg )then
     call echo_lines(STDERR, trim(msg), set%indent(depth), makeNewLine)

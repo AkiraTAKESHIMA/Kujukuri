@@ -141,19 +141,23 @@ function strprc(mod, prc, stp) result(s)
   else
     if( prc_ == '' )then
       if( stp_ == '' )then
-        if( index(mod_, 'program') == 1 .and. len_trim(mod_) > len('program ') )then
-          s = 'PROGRAM '//trim(mod_(len('program ')+1:))
-        else
-          s = 'MOD__'//trim(mod_)
-        endif
+        s = 'MOD__'//trim(mod_)
       else
         s = 'MOD__'//trim(mod_)//' step "'//trim(stp_)//'"'
       endif
     else
-      if( stp_ == '' )then
-        s = 'MOD__'//trim(mod_)//'__PROC__'//trim(prc_)
+      if( mod_ == 'program' )then
+        if( stp_ == '' )then
+          s = 'PROGRAM '//trim(prc_)
+        else
+          s = 'PROGRAM '//trim(prc_)//' step "'//trim(stp_)//'"'
+        endif
       else
-        s = 'MOD__'//trim(mod_)//'__PROC__'//trim(prc_)//' step "'//trim(stp_)//'"'
+        if( stp_ == '' )then
+          s = 'MOD__'//trim(mod_)//'__PROC__'//trim(prc_)
+        else
+          s = 'MOD__'//trim(mod_)//'__PROC__'//trim(prc_)//' step "'//trim(stp_)//'"'
+        endif
       endif
     endif
   endif

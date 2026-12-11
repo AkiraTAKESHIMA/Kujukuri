@@ -5908,18 +5908,19 @@ real(8) function dist_ellips_hubeny__0d(&
   real(8), intent(in) :: lon1, lat1, lon2, lat2  ![rad]
   real(8), intent(in) :: e  ! eccentricity
 
-  real(8) :: dlat, dlon, clon
+  real(8) :: clat
+  real(8) :: dlat, dlon
   real(8) :: w, n, m
 
+  clat = (lat1 + lat2) * 0.5d0
   dlat = lat2 - lat1
   dlon = londiff_rad(lon1, lon2)
-  clon = lonmean_rad(lon1, lon2)
 
-  w = sqrt(1.d0 - (e*sin(clon))**2)
+  w = sqrt(1.d0 - (e*sin(clat))**2)
   n = 1.d0 / w
   m = 1.d0 * (1.d0 - e**2) / w**3
 
-  dist = sqrt((dlat * m)**2 + (dlon * n * cos(clon))**2)
+  dist = sqrt((dlat * m)**2 + (dlon * n * cos(clat))**2)
 end function dist_ellips_hubeny__0d
 !===============================================================
 !
