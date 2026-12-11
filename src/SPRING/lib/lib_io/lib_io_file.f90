@@ -19,7 +19,7 @@ module lib_io_file
   ! Public procedures
   !-------------------------------------------------------------
   public :: joinpath
-  public :: joined
+  !public :: joined
   public :: dirname
   public :: filename
   public :: path_ins
@@ -43,17 +43,23 @@ module lib_io_file
 
   public :: fileinfo
 
-  public :: set_opt_check_permission
-  public :: init_opt_check_permission
+  public :: set_opt_assert_permission
+  public :: init_opt_assert_permission
   public :: file_exists
-  public :: check_permission
-  public :: check_file_size
+  public :: assert_permission
+  public :: func_assert_permission
+  public :: assert_file_size
+  public :: func_assert_file_size
   public :: try_make_empty_file
+  public :: func_try_make_empty_file
   public :: set_opt_mkdir
   public :: init_opt_mkdir
   public :: mkdir
+  public :: func_mkdir
   public :: remove
+  public :: func_remove
   public :: make_empty_file
+  public :: func_make_empty_file
   !-------------------------------------------------------------
   ! Interfaces
   !-------------------------------------------------------------
@@ -109,9 +115,19 @@ module lib_io_file
     module procedure try_make_empty_file__dir
   end interface
 
-  interface check_permission
-    module procedure check_permission__file
-    module procedure check_permission__path
+  interface func_try_make_empty_file
+    module procedure func_try_make_empty_file__file
+    module procedure func_try_make_empty_file__dir
+  end interface
+
+  interface assert_permission
+    module procedure assert_permission__file
+    module procedure assert_permission__path
+  end interface
+
+  interface func_assert_permission
+    module procedure func_assert_permission__file
+    module procedure func_assert_permission__path
   end interface
   !-------------------------------------------------------------
   ! Public module variables and types
@@ -145,12 +161,12 @@ module lib_io_file
   integer, parameter :: OPT_DEFAULT_MKDIR__CLEN_HUT = 2
   integer, save      :: opt_mkdir__clen_hut = OPT_DEFAULT_MKDIR__CLEN_HUT
 
-  logical, parameter :: OPT_DEFAULT_MKDIR__OUTPUT = .false.
-  logical, save      :: opt_mkdir__output = OPT_DEFAULT_MKDIR__OUTPUT
+  logical, parameter :: OPT_DEFAULT_MKDIR__ECHO = .false.
+  logical, save      :: opt_mkdir__echo = OPT_DEFAULT_MKDIR__ECHO
 
-  logical, parameter :: OPT_DEFAULT_CHECK_PERMISSION__ALLOW_EMPTY = .false.
-  logical, save      :: opt_check_permission__allow_empty &
-                          = OPT_DEFAULT_CHECK_PERMISSION__ALLOW_EMPTY
+  logical, parameter :: OPT_DEFAULT_ASSERT_PERMISSION__ALLOW_EMPTY = .false.
+  logical, save      :: opt_assert_permission__allow_empty &
+                          = OPT_DEFAULT_ASSERT_PERMISSION__ALLOW_EMPTY
 !---------------------------------------------------------------
 contains
 !===============================================================
@@ -185,17 +201,26 @@ function join(a, b) result(c)
   character(*), intent(in) :: a, b
   character(:), allocatable :: c
 
-  integer :: la
+  integer :: la, lb
 
   allocate(character(1) :: c)
 
   la = len_trim(a)
-  if( la == 0 )then
-    c = trim(b)
-  elseif( a(la:la) == '/' )then
-    c = trim(a)//trim(b)
+  lb = len_trim(b)
+  if( lb == 0 )then
+    if( la == 0 )then
+      c = ''
+    else
+      c = trim(a)
+    endif
   else
-    c = trim(a)//'/'//trim(b)
+    if( la == 0 .or. b(1:1) == '/' )then
+      c = trim(b)
+    elseif( a(la:la) == '/' )then
+      c = trim(a)//trim(b)
+    else
+      c = trim(a)//'/'//trim(b)
+    endif
   endif
 end function join
 !---------------------------------------------------------------
@@ -570,7 +595,7 @@ subroutine set_path_0d(path, path_specific, path_general, path_default, dir)
     if( path_specific /= '' ) path = path_specific
   endif
 
-  if( present(dir) ) path = joined(dir, path)
+  if( present(dir) ) path = joinpath(dir, path)
 end subroutine set_path_0d
 !===============================================================
 !
@@ -597,7 +622,7 @@ subroutine set_path_1d(path, path_specific, path_general, path_default, dir)
       if( path_specific /= '' ) path(i) = path_specific
     endif
 
-    if( present(dir) ) path(i) = joined(dir, path(i))
+    if( present(dir) ) path(i) = joinpath(dir, path(i))
   enddo
 end subroutine set_path_1d
 !===============================================================
@@ -1139,46 +1164,42 @@ end function fileinfo
 !===============================================================
 !
 !===============================================================
-integer(4) function set_opt_check_permission(allow_empty) result(info)
+subroutine set_opt_assert_permission(allow_empty)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'set_opt_check_permission'
+  character(CLEN_PROC), parameter :: PRCNAM = 'set_opt_assert_permission'
   logical, intent(in), optional :: allow_empty
 
-  info = 0
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( present(allow_empty) )then
-    opt_check_permission__allow_empty = allow_empty
+    opt_assert_permission__allow_empty = allow_empty
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function set_opt_check_permission
+end subroutine set_opt_assert_permission
 !===============================================================
 !
 !===============================================================
-integer(4) function init_opt_check_permission(key) result(info)
+subroutine init_opt_assert_permission(key)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'init_opt_check_permission'
+  character(CLEN_PROC), parameter :: PRCNAM = 'init_opt_assert_permission'
   character(*), intent(in) :: key
 
-  info = 0
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   selectcase( key )
   case( 'allow_empty' )
-    opt_check_permission__allow_empty = OPT_DEFAULT_CHECK_PERMISSION__ALLOW_EMPTY
+    opt_assert_permission__allow_empty = OPT_DEFAULT_ASSERT_PERMISSION__ALLOW_EMPTY
   case default
-    info = 1
-    call errret(ERROR_CODE__VALUE, 'key == '//str(key))
-    return
+    call errend(ERROR_CODE__VALUE, 'key == '//str(key))
   endselect
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function init_opt_check_permission
+end subroutine init_opt_assert_permission
 !===============================================================
 !
 !===============================================================
@@ -1194,10 +1215,11 @@ end function file_exists
 !===============================================================
 !
 !===============================================================
-integer(4) function check_permission__file(&
-    f, action, id, allow_empty) result(info)
+subroutine assert_permission__file(&
+  f, action, id, allow_empty &
+)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'check_permission__file'
+  character(CLEN_PROC), parameter :: PRCNAM = 'assert_permission__file'
   type(file_) , intent(in) :: f
   character(*), intent(in), optional :: action
   character(*), intent(in), optional :: id
@@ -1207,9 +1229,105 @@ integer(4) function check_permission__file(&
   character(:), allocatable :: id_
   logical :: allow_empty_
 
-  character(clen_var), parameter :: id_default = 'f%path'
+  character(CLEN_VAR), parameter :: ID_DEFAULT = 'f%path'
 
-  integer :: cl
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  ! Options
+  !-------------------------------------------------------------
+  if( present(action) )then
+    action_ = action
+  else
+    action_ = f%action
+  endif
+
+  allocate(character(1) :: id_)
+  if( present(id) )then
+    id_ = id
+  else
+    if( f%id == '' )then
+      id_ = trim(ID_DEFAULT)
+    else
+      id_ = trim(f%id)
+    endif
+  endif
+
+  allow_empty_ = opt_assert_permission__allow_empty
+  if( present(allow_empty) ) allow_empty_ = allow_empty
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  if( basefunc_assert_permission__file(f, action_, id_, allow_empty_) /= 0 )then
+    call errend()
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine assert_permission__file
+!===============================================================
+!
+!===============================================================
+integer(4) function func_assert_permission__file(&
+  f, action, id, allow_empty &
+) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'func_assert_permission__file'
+  type(file_) , intent(in) :: f
+  character(*), intent(in), optional :: action
+  character(*), intent(in), optional :: id
+  logical     , intent(in), optional :: allow_empty
+
+  character(clen_key) :: action_
+  character(:), allocatable :: id_
+  logical :: allow_empty_
+
+  character(CLEN_VAR), parameter :: ID_DEFAULT = 'f%path'
+
+  info = 0
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  ! Options
+  !-------------------------------------------------------------
+  if( present(action) )then
+    action_ = action
+  else
+    action_ = f%action
+  endif
+
+  allocate(character(1) :: id_)
+  if( present(id) )then
+    id_ = id
+  else
+    if( f%id == '' )then
+      id_ = trim(ID_DEFAULT)
+    else
+      id_ = trim(f%id)
+    endif
+  endif
+
+  allow_empty_ = opt_assert_permission__allow_empty
+  if( present(allow_empty) ) allow_empty_ = allow_empty
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  info = basefunc_assert_permission__file(f, action_, id_, allow_empty_)
+  if( info /= 0 )then
+    call errret(); return
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end function func_assert_permission__file
+!===============================================================
+!
+!===============================================================
+integer(4) function basefunc_assert_permission__file(&
+  f, action, id, allow_empty &
+) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'basefunc_assert_permission__file'
+  type(file_) , intent(in) :: f
+  character(*), intent(in) :: action
+  character(*), intent(in) :: id
+  logical     , intent(in) :: allow_empty
 
   integer :: access
 
@@ -1218,68 +1336,18 @@ integer(4) function check_permission__file(&
   !-------------------------------------------------------------
   ! Options
   !-------------------------------------------------------------
-  if( present(action) )then
-    selectcase( action )
-    case( action_read, &
-          action_write, &
-          action_readwrite, &
-          action_undef )
-      action_ = action
-    case default
-      info = 1
-      call errret(ERROR_CODE__VALUE, 'action == '//str(action))
-      return
-    endselect
-  else
-    selectcase( f%action )
-    case( action_read, &
-          action_write, &
-          action_readwrite, &
-          action_undef )
-      action_ = f%action
-    case default
-      info = 1
-      call errret(ERROR_CODE__VALUE, &
-        'f%action == '//str(f%action)//&
-      '\n  id: '//str(f%id)//&
-      '\n  path: '//str(f%path))
-      return
-    endselect
-  endif
-
-  if( present(id) )then
-    cl = len(id)
-    allocate(character(cl) :: id_)
-    id_ = id
-  else
-    if( f%id == '' )then
-      cl = len_trim(id_default)
-      allocate(character(cl) :: id_)
-      id_ = trim(id_default)
-    else
-      cl = len_trim(f%id)
-      allocate(character(cl) :: id_)
-      id_ = trim(f%id)
-    endif
-  endif
-
-  allow_empty_ = opt_check_permission__allow_empty
-  if( present(allow_empty) ) allow_empty_ = allow_empty
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
   if( f%path == '' )then
-    if( .not. allow_empty_ )then
+    if( .not. allow_empty )then
       info = 1
       call errret(ERROR_CODE__CONDITION, &
         'f%path == "" .and. .not. allow_empty'//&
-      '\n  id: '//str(f%id))
+      '\n  id: '//str(id))
     endif
     call logret(PRCNAM, MODNAM)
     return
   endif
 
-  selectcase( action_ )
+  selectcase( action )
   case( action_undef )
     continue
   case( action_read )
@@ -1294,7 +1362,7 @@ integer(4) function check_permission__file(&
       info = 1
       call errret(ERROR_CODE__CONDITION, &
         'File does not exist: "'//str(f%path)//'"'//&
-      '\n  id: '//str(id_))
+      '\n  id: '//str(id))
       return
     endif
   case( action_write )
@@ -1306,7 +1374,7 @@ integer(4) function check_permission__file(&
         return
       endif
     else
-      if( try_make_empty_file(f) /= 0 )then
+      if( func_try_make_empty_file(f) /= 0 )then
         info = 1; call errret(); return
       endif
     endif
@@ -1319,27 +1387,26 @@ integer(4) function check_permission__file(&
         return
       endif
     else
-      if( try_make_empty_file(f) /= 0 )then
+      if( func_try_make_empty_file(f) /= 0 )then
         info = 1; call errret(); return
       endif
     endif
   case default
     info = 1
-    call errret(ERROR_CODE__VALUE, 'action == '//str(action_))
+    call errret(ERROR_CODE__VALUE, 'action == '//str(action))
     return
   endselect
   !-------------------------------------------------------------
-  deallocate(id_)
-  !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function check_permission__file
+end function basefunc_assert_permission__file
 !===============================================================
 !
 !===============================================================
-integer(4) function check_permission__path(&
-    path, action, id, allow_empty) result(info)
+subroutine assert_permission__path(&
+  path, action, id, allow_empty &
+)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'check_permission__path'
+  character(CLEN_PROC), parameter :: PRCNAM = 'assert_permission__path'
   character(*), intent(in) :: path
   character(*), intent(in) :: action
   character(*), intent(in) , optional :: id
@@ -1347,7 +1414,86 @@ integer(4) function check_permission__path(&
 
   character(:), allocatable :: id_
   logical :: allow_empty_
-  integer :: cl
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !------------------------------------------------------------
+  ! Options
+  !------------------------------------------------------------
+  allocate(character(1) :: id_)
+  if( present(id) )then
+    id_ = trim(id)
+  else
+    id_ = trim(ID_UNDEF)
+  endif
+
+  allow_empty_ = opt_assert_permission__allow_empty
+  if( present(allow_empty) ) allow_empty_ = allow_empty
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  if( basefunc_assert_permission__path(&
+    path, action, id_, allow_empty_ &
+  ) /= 0 )then
+    call errend()
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine assert_permission__path
+!===============================================================
+!
+!===============================================================
+integer(4) function func_assert_permission__path(&
+  path, action, id, allow_empty &
+) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'func_assert_permission__path'
+  character(*), intent(in) :: path
+  character(*), intent(in) :: action
+  character(*), intent(in) , optional :: id
+  logical     , intent(in) , optional :: allow_empty
+
+  character(:), allocatable :: id_
+  logical :: allow_empty_
+
+  info = 0
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !------------------------------------------------------------
+  ! Options
+  !------------------------------------------------------------
+  allocate(character(1) :: id_)
+  if( present(id) )then
+    id_ = trim(id)
+  else
+    id_ = trim(ID_UNDEF)
+  endif
+
+  allow_empty_ = opt_assert_permission__allow_empty
+  if( present(allow_empty) ) allow_empty_ = allow_empty
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  info = basefunc_assert_permission__path(&
+    path, action, id_, allow_empty_ &
+  )
+  if( info /= 0 )then
+    call errret(); return
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end function func_assert_permission__path
+!===============================================================
+!
+!===============================================================
+integer(4) function basefunc_assert_permission__path(&
+  path, action, id, allow_empty &
+) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'basefunc_assert_permission__path'
+  character(*), intent(in) :: path
+  character(*), intent(in) :: action
+  character(*), intent(in) :: id
+  logical     , intent(in) :: allow_empty
+
   integer :: ios
   integer :: un
 
@@ -1358,30 +1504,14 @@ integer(4) function check_permission__path(&
   !------------------------------------------------------------
   !
   !------------------------------------------------------------
-  allow_empty_ = opt_check_permission__allow_empty
-  if( present(allow_empty) ) allow_empty_ = allow_empty
-
-  if( present(id) )then
-    cl = len_trim(id)
-    allocate(character(cl) :: id_)
-    id_ = trim(id)
-  else
-    allocate(character(16) :: id_)
-    id_ = id_undef
-  endif
-  !------------------------------------------------------------
-  !
-  !------------------------------------------------------------
   if( path == '' )then
-    if( .not. allow_empty_ )then
+    if( .not. allow_empty )then
       info = 1
       call errret(ERROR_CODE__CONDITION, &
         'path == "" while allow_empty == .false.'//&
-      '\n  id: '//str(id_))
+      '\n  id: '//str(id))
       return
     endif
-
-    call finalize()
     call logret(PRCNAM, MODNAM)
     return
   endif
@@ -1393,16 +1523,14 @@ integer(4) function check_permission__path(&
         info = 1
         call errret(ERROR_CODE__CONDITION, &
           '\nNo read permission for "'//str(path)//'"'//&
-        '\n  id: '//str(id_))
-        call finalize()
+        '\n  id: '//str(id))
         return
       endif
     else
       info = 1
       call errret(ERROR_CODE__CONDITION, &
         'File does not exist: "'//str(path)//'"'//&
-      '\n  id: '//str(id_))
-      call finalize()
+      '\n  id: '//str(id))
       return
     endif
   case( action_write )
@@ -1411,8 +1539,7 @@ integer(4) function check_permission__path(&
         info = 1
         call errret(ERROR_CODE__CONDITION, &
           'No write permission for "'//str(path)//'"'//&
-        '\n  id: '//str(id_))
-        call finalize()
+        '\n  id: '//str(id))
         return
       endif
     else
@@ -1423,8 +1550,7 @@ integer(4) function check_permission__path(&
         call errret(ERROR_CODE__IO, &
           'Failed to make a new file: "'//str(path)//'"'&
         '\nCheck if the directory exists and you have a write permission.'//&
-        '\n  id: '//str(id_))
-        call finalize()
+        '\n  id: '//str(id))
         return
       endif
       close(un, status='delete')
@@ -1435,47 +1561,34 @@ integer(4) function check_permission__path(&
         info = 1
         call errret(ERROR_CODE__CONDITION, &
           'No readwrite permission for "'//str(path)//'"'//&
-        '\n  id: '//str(id_))
-        call finalize()
+        '\n  id: '//str(id))
         return
       endif
     else
       info = 1
       call errret(ERROR_CODE__CONDITION, &
         'File does not exist: "'//str(path)//'"'//&
-      '\n  id: '//str(id_))
-      call finalize()
+      '\n  id: '//str(id))
       return
     endif
   case default
     info = 1
     call errret(ERROR_CODE__VALUE, 'action == '//str(action)//&
     '\n  path  : '//str(path)//&
-    '\n  id    : '//str(id_))
-    call finalize()
+    '\n  id    : '//str(id))
     return
   endselect
-
-  call finalize()
   !------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-!--------------------------------------------------------------
-contains
-!--------------------------------------------------------------
-subroutine finalize()
-  implicit none
-
-  deallocate(id_)
-end subroutine finalize
-!--------------------------------------------------------------
-end function check_permission__path
+end function basefunc_assert_permission__path
 !===============================================================
 !
 !===============================================================
-integer(4) function check_file_size(&
-    f, allow_empty, allow_not_multiple) result(info)
+subroutine assert_file_size(&
+  f, allow_empty, allow_not_multiple &
+)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'check_file_size'
+  character(CLEN_PROC), parameter :: PRCNAM = 'assert_file_size'
   type(file_), intent(in) :: f
   logical, intent(in), optional :: allow_empty
   logical, intent(in), optional :: allow_not_multiple
@@ -1483,9 +1596,40 @@ integer(4) function check_file_size(&
   logical :: allow_empty_
   logical :: allow_not_multiple_
 
-  integer :: d
-  integer(8) :: fs
-  integer(8) :: recl
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  ! Options
+  !-------------------------------------------------------------
+  allow_empty_ = .false.
+  if( present(allow_empty) ) allow_empty_ = allow_empty
+
+  allow_not_multiple_ = .false.
+  if( present(allow_not_multiple) ) allow_not_multiple_ = allow_not_multiple
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  if( basefunc_assert_file_size(&
+    f, allow_empty_, allow_not_multiple_ &
+  ) /= 0 )then
+    call errend()
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine assert_file_size
+!===============================================================
+!
+!===============================================================
+integer(4) function func_assert_file_size(&
+  f, allow_empty, allow_not_multiple &
+) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'func_assert_file_size'
+  type(file_), intent(in) :: f
+  logical, intent(in), optional :: allow_empty
+  logical, intent(in), optional :: allow_not_multiple
+
+  logical :: allow_empty_
+  logical :: allow_not_multiple_
 
   info = 0
   call logbgn(PRCNAM, MODNAM, '-p -x2')
@@ -1498,10 +1642,40 @@ integer(4) function check_file_size(&
   allow_not_multiple_ = .false.
   if( present(allow_not_multiple) ) allow_not_multiple_ = allow_not_multiple
   !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  info = basefunc_assert_file_size(&
+    f, allow_empty_, allow_not_multiple_ &
+  )
+  if( info /= 0 )then
+    call errend()
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end function func_assert_file_size
+!===============================================================
+!
+!===============================================================
+integer(4) function basefunc_assert_file_size(&
+  f, allow_empty, allow_not_multiple &
+) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'basefunc_assert_file_size'
+  type(file_), intent(in) :: f
+  logical, intent(in) :: allow_empty
+  logical, intent(in) :: allow_not_multiple
+
+  integer :: d
+  integer(8) :: fs
+  integer(8) :: recl
+
+  info = 0
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
   ! Exceptions
   !-------------------------------------------------------------
   if( f%path == '' )then
-    if( allow_empty_ )then
+    if( allow_empty )then
       call logret(); return
     else
       info = 1
@@ -1513,7 +1687,7 @@ integer(4) function check_file_size(&
   endif
 
   if( .not. file_exists(f%path) )then
-    if( allow_empty_ )then
+    if( allow_empty )then
       call logret(); return
     else
       info = 1
@@ -1587,7 +1761,7 @@ integer(4) function check_file_size(&
     endif
   endif
 
-  if( .not. allow_not_multiple_ )then
+  if( .not. allow_not_multiple )then
     if( mod(fs, recl) /= 0_8 )then
       d = dgt((/fs,recl/),dgt_opt_max)
 
@@ -1605,13 +1779,51 @@ integer(4) function check_file_size(&
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function check_file_size
+end function basefunc_assert_file_size
 !===============================================================
 !
 !===============================================================
-integer(4) function try_make_empty_file__file(f) result(info)
+subroutine try_make_empty_file__file(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'try_make_empty_file__file'
+  type(file_), intent(in) :: f
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  if( basefunc_try_make_empty_file__file(f) /= 0 )then
+    call errret(); return
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine try_make_empty_file__file
+!===============================================================
+!
+!===============================================================
+integer(4) function func_try_make_empty_file__file(f) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'func_try_make_empty_file__file'
+  type(file_), intent(in) :: f
+
+  info = 0
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  info = basefunc_try_make_empty_file__file(f)
+  if( info /= 0 )then
+    call errret(); return
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end function func_try_make_empty_file__file
+!===============================================================
+!
+!===============================================================
+integer(4) function basefunc_try_make_empty_file__file(f) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'basefunc_try_make_empty_file__file'
   type(file_), intent(in) :: f
 
   integer :: un
@@ -1649,13 +1861,51 @@ integer(4) function try_make_empty_file__file(f) result(info)
   close(un, status='delete')
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function try_make_empty_file__file
+end function basefunc_try_make_empty_file__file
 !===============================================================
 !
 !===============================================================
-integer(4) function try_make_empty_file__dir(dir) result(info)
+subroutine try_make_empty_file__dir(dir)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'try_make_empty_file__dir'
+  character(*), intent(in) :: dir
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  if( basefunc_try_make_empty_file__dir(dir) /= 0 )then
+    call errend()
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine try_make_empty_file__dir
+!===============================================================
+!
+!===============================================================
+integer(4) function func_try_make_empty_file__dir(dir) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'func_try_make_empty_file__dir'
+  character(*), intent(in) :: dir
+
+  info = 0
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  info = basefunc_try_make_empty_file__dir(dir)
+  if( info /= 0 )then
+    call errret(); return
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end function func_try_make_empty_file__dir
+!===============================================================
+!
+!===============================================================
+integer(4) function basefunc_try_make_empty_file__dir(dir) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'basefunc_try_make_empty_file__dir'
   character(*), intent(in) :: dir
 
   character(len_trim(dir)+32) :: f
@@ -1674,7 +1924,7 @@ integer(4) function try_make_empty_file__dir(dir) result(info)
   !
   !-------------------------------------------------------------
   do i = 1, IMAX
-    f = joined(dir,'spring.empty.'//str(i))
+    f = joinpath(dir, 'spring.empty.'//str(i))
     if( file_exists(f) ) cycle
 
     open(newunit=un, file=f, status='new', iostat=ios)
@@ -1728,21 +1978,20 @@ integer(4) function try_make_empty_file__dir(dir) result(info)
   enddo
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function try_make_empty_file__dir
+end function basefunc_try_make_empty_file__dir
 !===============================================================
 !
 !===============================================================
-integer(4) function set_opt_mkdir(output, hut) result(info)
+subroutine set_opt_mkdir(echo, hut)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'set_opt_mkdir'
-  logical     , intent(in), optional :: output
+  logical     , intent(in), optional :: echo
   character(*), intent(in), optional :: hut
 
-  info = 0
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
-  if( present(output) )then
-    opt_mkdir__output = output
+  if( present(echo) )then
+    opt_mkdir__echo = echo
   endif
 
   if( present(hut) )then
@@ -1751,48 +2000,128 @@ integer(4) function set_opt_mkdir(output, hut) result(info)
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function set_opt_mkdir
+end subroutine set_opt_mkdir
 !===============================================================
 !
 !===============================================================
-integer(4) function init_opt_mkdir(key) result(info)
+subroutine init_opt_mkdir(key)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'init_opt_mkdir'
   character(*), intent(in) :: key
 
-  info = 0
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   selectcase( key )
-  case( 'output' )
-    opt_mkdir__output = opt_default_mkdir__output
+  case( 'echo' )
+    opt_mkdir__echo = OPT_DEFAULT_MKDIR__ECHO
   case( 'hut' )
-    opt_mkdir__hut = opt_default_mkdir__hut
+    opt_mkdir__hut = OPT_DEFAULT_MKDIR__HUT
   case default
-    info = 1
-    call errret(ERROR_CODE__VALUE, 'key == '//str(key))
-    return
+    call errend(ERROR_CODE__VALUE, 'key == '//str(key))
   endselect
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function init_opt_mkdir
+end subroutine init_opt_mkdir
 !===============================================================
 !
 !===============================================================
-integer(4) function mkdir(dir, output, hut) result(info)
+function get_mkdir_hut() result(s)
+  implicit none
+  character(:), allocatable :: s
+
+  allocate(character(1) :: s)
+  if( opt_mkdir__clen_hut > 0 )then
+    s = opt_mkdir__hut(1:opt_mkdir__clen_hut)
+  else
+    s = ''
+  endif
+end function get_mkdir_hut
+!===============================================================
+!
+!===============================================================
+subroutine mkdir(dir, echo, hut)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'mkdir'
   character(*), intent(in)           :: dir
-  logical     , intent(in), optional :: output
+  logical     , intent(in), optional :: echo
   character(*), intent(in), optional :: hut
+
+  logical :: echo_
+  character(:), allocatable :: hut_
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  if( present(echo) )then
+    echo_ = echo
+  else
+    echo_ = opt_mkdir__echo
+  endif
+
+  allocate(character(1) :: hut_)
+  if( present(hut) )then
+    hut_ = hut
+  else
+    hut_ = get_mkdir_hut()
+  endif
+
+  if( basefunc_mkdir(dir, echo_, hut_) /= 0 )then
+    call errend()
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine mkdir
+!===============================================================
+!
+!===============================================================
+integer(4) function func_mkdir(dir, echo, hut) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'func_mkdir'
+  character(*), intent(in)           :: dir
+  logical     , intent(in), optional :: echo
+  character(*), intent(in), optional :: hut
+
+  logical :: echo_
+  character(:), allocatable :: hut_
+
+  info = 0
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  if( present(echo) )then
+    echo_ = echo
+  else
+    echo_ = opt_mkdir__echo
+  endif
+
+  allocate(character(1) :: hut_)
+  if( present(hut) )then
+    hut_ = hut
+  else
+    hut_ = get_mkdir_hut()
+  endif
+
+  info = basefunc_mkdir(dir, echo_, hut_)
+  if( info /= 0 )then
+    call errret()
+    return
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end function func_mkdir
+!===============================================================
+!
+!===============================================================
+integer(4) function basefunc_mkdir(dir, echo, hut) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'basefunc_mkdir'
+  character(*), intent(in) :: dir
+  logical     , intent(in) :: echo
+  character(*), intent(in) :: hut
 
   type hist_
     character(clen_path) :: dir
     integer :: order
   end type
 
-  logical :: output_
-  character(:), allocatable :: hut_
   character(len_trim(dir)+9) :: command
   integer, parameter :: nmax = 30
   integer, save      :: n = 0
@@ -1820,30 +2149,11 @@ integer(4) function mkdir(dir, output, hut) result(info)
     hist(:)%order = 0
   endif
   !------------------------------------------------------------
-  ! Options
-  !------------------------------------------------------------
-  if( present(output) )then
-    output_ = output
-  else
-    output_ = opt_mkdir__output
-  endif
-
-  allocate(character(1) :: hut_)
-  if( present(hut) )then
-    hut_ = hut
-  else
-    if( opt_mkdir__clen_hut > 0 )then
-      hut_ = opt_mkdir__hut(1:opt_mkdir__clen_hut)
-    else
-      hut_ = ''
-    endif
-  endif
-  !------------------------------------------------------------
   ! Check if already made
   !------------------------------------------------------------
   do i = 1, n
     if( hist(i)%dir == dir )then
-      call finalize(); call logret(); return
+      call logret(); return
     endif
   enddo
   !------------------------------------------------------------
@@ -1866,7 +2176,6 @@ integer(4) function mkdir(dir, output, hut) result(info)
     if( i_oldest == 0 )then
       info = 1
       call errret(ERROR_CODE__CONDITION, 'i_oldest == 0')
-      call finalize()
       return
     endif
 
@@ -1875,61 +2184,98 @@ integer(4) function mkdir(dir, output, hut) result(info)
   case default
     info = 1
     call errret(ERROR_CODE__CONDITION, 'n == '//str(n))
-    call finalize()
     return
   endselect
   !------------------------------------------------------------
   ! Make
   !------------------------------------------------------------
   command = 'mkdir -p '//str(dir)
-  if( output_ )then
-    call logmsg(hut_//str(command))
+  if( echo )then
+    call logmsg(hut//str(command))
   endif
 
   call execute_command_line(str(command))
   !------------------------------------------------------------
-  !
-  !------------------------------------------------------------
-  call finalize()
-  !------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-!---------------------------------------------------------------
-contains
-!---------------------------------------------------------------
-subroutine finalize()
-  implicit none
-
-  deallocate(hut_)
-end subroutine finalize
-!---------------------------------------------------------------
-end function mkdir
+end function basefunc_mkdir
 !===============================================================
 !
 !===============================================================
-integer(4) function remove(path, dir, output) result(info)
+subroutine remove(path, is_dir, echo)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'remove'
   character(*), intent(in)           :: path
-  logical     , intent(in), optional :: dir
-  logical     , intent(in), optional :: output
-  logical :: dir_
-  logical :: output_
+  logical     , intent(in), optional :: is_dir
+  logical     , intent(in), optional :: echo
+  logical :: is_dir_
+  logical :: echo_
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !------------------------------------------------------------
+  ! Options
+  !------------------------------------------------------------
+  is_dir_  = .false.
+  echo_ = .false.
+  if( present(is_dir) ) is_dir_    = is_dir
+  if( present(echo) ) echo_ = echo
+  !------------------------------------------------------------
+  !
+  !------------------------------------------------------------
+  if( basefunc_remove(path, is_dir_, echo_) /= 0 )then
+    call errend()
+  endif
+  !------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine remove
+!===============================================================
+!
+!===============================================================
+integer(4) function func_remove(path, is_dir, echo) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'func_remove'
+  character(*), intent(in)           :: path
+  logical     , intent(in), optional :: is_dir
+  logical     , intent(in), optional :: echo
+  logical :: is_dir_
+  logical :: echo_
 
   info = 0
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !------------------------------------------------------------
   ! Options
   !------------------------------------------------------------
-  dir_  = .false.
-  output_ = .false.
-  if( present(dir)    ) dir_    = dir
-  if( present(output) ) output_ = output
+  is_dir_ = .false.
+  echo_ = .false.
+  if( present(is_dir) ) is_dir_ = is_dir
+  if( present(echo) ) echo_ = echo
   !------------------------------------------------------------
   !
   !------------------------------------------------------------
+  info = basefunc_remove(path, is_dir_, echo_)
+  if( info /= 0 )then
+    call errret(); return
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end function func_remove
+!===============================================================
+!
+!===============================================================
+integer(4) function basefunc_remove(path, is_dir, echo) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'basefunc_remove'
+  character(*), intent(in) :: path
+  logical     , intent(in) :: is_dir
+  logical     , intent(in) :: echo
+
+  info = 0
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !------------------------------------------------------------
+  ! Options
+  !------------------------------------------------------------
   if( path /= '' )then
-    if( dir_ )then
-      if( output_ )then
+    if( is_dir )then
+      if( echo )then
         if( path(len_trim(path):len_trim(path)) == '/' )then
           call logmsg('Remove '//str(path))
         else
@@ -1938,7 +2284,7 @@ integer(4) function remove(path, dir, output) result(info)
       endif
       call execute_command_line('rm -rf '//str(path))
     else
-      if( output_ )then
+      if( echo )then
         call logmsg('Remove '//str(path))
       endif
       call execute_command_line('rm -f '//str(path))
@@ -1946,17 +2292,63 @@ integer(4) function remove(path, dir, output) result(info)
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function remove
+end function basefunc_remove
 !===============================================================
 !
 !===============================================================
-integer(4) function make_empty_file(path, remove) result(info)
+subroutine make_empty_file(path, remove)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'make_empty_file'
   character(*), intent(in) :: path
   logical     , intent(in) , optional :: remove
 
   logical :: remove_
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  if( present(remove) ) remove_ = remove
+
+  if( basefunc_make_empty_file(path, remove_) /= 0 )then
+    call errend()
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine make_empty_file
+!===============================================================
+!
+!===============================================================
+integer(4) function func_make_empty_file(path, remove) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'func_make_empty_file'
+  character(*), intent(in) :: path
+  logical     , intent(in) , optional :: remove
+
+  logical :: remove_
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  if( present(remove) ) remove_ = remove
+
+  info = basefunc_make_empty_file(path, remove_)
+  if( info /= 0 )then
+    call errret(); return
+  endif
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end function func_make_empty_file
+!===============================================================
+!
+!===============================================================
+integer(4) function basefunc_make_empty_file(path, remove) result(info)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'basefunc_make_empty_file'
+  character(*), intent(in) :: path
+  logical     , intent(in) :: remove
+
   integer :: un
   integer :: ios
 
@@ -1969,11 +2361,6 @@ integer(4) function make_empty_file(path, remove) result(info)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  remove_ = .false.
-  if( present(remove) ) remove_ = remove
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
   if( path == '' )then
     info = 1
     call errret(ERROR_CODE__ARGUMENT, 'path == ""')
@@ -1983,7 +2370,7 @@ integer(4) function make_empty_file(path, remove) result(info)
   open(newunit=un, file=path, status='replace', iostat=ios)
 
   if( ios == 0 )then
-    if( remove_ )then
+    if( remove )then
       do iTry = 1, NTRY
         close(un, status='delete', iostat=ios)
         if( ios == 0 ) exit
@@ -2024,7 +2411,7 @@ integer(4) function make_empty_file(path, remove) result(info)
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end function make_empty_file
+end function basefunc_make_empty_file
 !===============================================================
 !
 !===============================================================

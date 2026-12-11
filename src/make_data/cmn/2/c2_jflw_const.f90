@@ -12,7 +12,7 @@ module c2_jflw_const
   !-------------------------------------------------------------
   ! Public module variables
   !-------------------------------------------------------------
-  character(CLEN_PATH), parameter :: DIR_JFLW  = trim(DIR_DAT)//'/J-FlwDir'
+  character(CLEN_PATH), parameter :: DIR_JFLW  = trim(DIR_DATA)//'/J-FlwDir'
   character(CLEN_PATH), parameter :: DIR_ORG   = trim(DIR_JFLW)//'/original/v1.4/bin'
   character(CLEN_PATH), parameter :: DIR_PRD   = trim(DIR_JFLW)//'/products'
   character(CLEN_PATH), parameter :: DIR_TILED = trim(DIR_PRD)//'/tiled'
@@ -70,7 +70,7 @@ module c2_jflw_const
   integer, parameter :: DGT_LXY = 4  ! grid index in tile
   integer, parameter :: DGT_TXY = 2  ! tile index
   integer, parameter :: DGT_GXY = 6  ! global index of grids
-  integer, parameter :: DGT_BSNID_MAX = 7
+  integer, parameter :: DGT_BSNID = 7
   !-------------------------------------------------------------
   ! Private module variables
   !-------------------------------------------------------------

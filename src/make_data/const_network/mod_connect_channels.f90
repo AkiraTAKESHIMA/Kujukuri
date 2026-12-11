@@ -7,7 +7,11 @@ module mod_connect_channels
   use lib_math
   use lib_io
   use c1_util, only: &
-    slonlat, &
+    comma_json, &
+    jPt2jNode , &
+    jNode2jPt , &
+    dataPath  , &
+    slonlat   , &
     sBBox
   use c2_strnk_const, only: &
     CLEN_NODEID
@@ -264,7 +268,7 @@ subroutine connectChannels()
   dgt_id = dgt(id_max)
 
   f = get_f_tmp_networks_fmt()
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(1x,a,1x,i0)") 'dgt_irEnt', dgt_irEnt
   write(un,"(1x,a,1x,i0)") 'dgt_id', dgt_id
@@ -323,7 +327,7 @@ subroutine connectChannels()
 
     f = get_f_lst_tiled_id(nlni_tilename(itx,ity))
     if( iTile <= 2 .or. iTile >= count(is_tile_exist)-1 )then
-      call logmsg('Writing '//str(f))
+      call logmsg('Writing '//dataPath(f))
     elseif( iTile == 3 )then
       call logmsg('...')
     endif
@@ -364,39 +368,36 @@ subroutine postConnectChannels()
   use c1_const
   use c3_nlni_const
   use c2_nlni_const, only: &
-        nlni_set_resolution => set_resolution
+    nlni_set_resolution => set_resolution
   use c2_nlni_io, only: &
-        nlni_tilename => tilename
+    nlni_tilename => tilename
   use c3_jflw_const, &
-        jflw_set_resolution => jflw_set_resolution
+    jflw_set_resolution => jflw_set_resolution
   use c3_jflw_io, only: &
-        jflw_read_map_from_tile
+    jflw_read_map_from_tile
   use c3_jflw_grid, only: &
-        jflw_center_of_gx, &
-        jflw_center_of_gy, &
-        jflw_gxs_of_lon  , &
-        jflw_gxe_of_lon  , &
-        jflw_gys_of_lat  , &
-        jflw_gye_of_lat
+    jflw_center_of_gx, &
+    jflw_center_of_gy, &
+    jflw_gxs_of_lon  , &
+    jflw_gxe_of_lon  , &
+    jflw_gys_of_lat  , &
+    jflw_gye_of_lat
   use c2_strnk_const
   use c2_strnk_io, only: &
-        region_str2idx          , &
-        region_idx2str          , &
-        get_f_stream_shp        , &
-        get_f_rivernode_shp     , &
-        get_f_lst_tiled_idx     , &
-        get_f_lst_tiled_id      , &
-        get_f_lst_tmp_networks  , &
-        get_f_tmp_network_entity, &
-        get_f_tmp_network_channel
+    region_str2idx          , &
+    region_idx2str          , &
+    get_f_stream_shp        , &
+    get_f_rivernode_shp     , &
+    get_f_lst_tiled_idx     , &
+    get_f_lst_tiled_id      , &
+    get_f_lst_tmp_networks  , &
+    get_f_tmp_network_entity, &
+    get_f_tmp_network_channel
   use mod_util, only: &
-        jPt2jNode        , &
-        jNode2jPt        , &
-        search_2         , &
-        get_entity_length, &
-        calc_elv         , &
-        get_fmt_network  , &
-        comma_json
+    search_2         , &
+    get_entity_length, &
+    calc_elv         , &
+    get_fmt_network   
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'postConnectChannels'
 
@@ -499,7 +500,7 @@ subroutine postConnectChannels()
     
     f = get_f_lst_tiled_id(nlni_tilename(itx,ity))
     if( iTile <= 2 .or. iTile >= count(is_tile_exist)-1 )then
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
     elseif( iTile == 3 )then
       call logmsg('...')
     endif
@@ -1162,7 +1163,7 @@ endif
           ",2(1x,f12.7),2(1x,f11.7))"
 
   f = get_f_lst_tmp_networks()
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(1x,a,1x,i0)") 'networks', nNwk
   write(un,"(3x,a)") 'i id mEnt leng west east south north'
@@ -1184,7 +1185,7 @@ endif
 
     f = get_f_tmp_network_entity(str(nwk%id,-dgt_id))
     if( iNwk <= 2 .or. iNwk >= nNwk-1 )then
-      call logmsg('Writing '//str(f))
+      call logmsg('Writing '//dataPath(f))
     elseif( iNwk == 3 )then
       call logmsg('...')
     endif

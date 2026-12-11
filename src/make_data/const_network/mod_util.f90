@@ -14,8 +14,6 @@ module mod_util
   public :: get_dgt_id
   public :: get_fmt_network
 
-  public :: jNode2jPt
-  public :: jPt2jNode
   public :: get_entity_length
   public :: intersection_hline
   public :: intersection_vline
@@ -24,7 +22,6 @@ module mod_util
   public :: search_2
   public :: search_nearest_2
 
-  public :: comma_json
   public :: sMeshDomain
   !-------------------------------------------------------------
   ! Interfaces
@@ -118,32 +115,6 @@ end subroutine get_fmt_network
 !
 !
 !
-!===============================================================
-!
-!===============================================================
-integer function jNode2jPt(jNode, nPt) result(jPt)
-  implicit none
-  integer, intent(in) :: jNode, nPt
-
-  if( jNode == 1 )then
-    jPt = 1
-  else
-    jPt = nPt
-  endif
-end function jNode2jPt
-!===============================================================
-!
-!===============================================================
-integer function jPt2jNode(jPt) result(jNode)
-  implicit none
-  integer, intent(in) :: jPt
-
-  if( jPt == 1 )then
-    jNode = 1
-  else
-    jNode = 2
-  endif
-end function jPt2jNode
 !===============================================================
 !
 !===============================================================
@@ -463,21 +434,6 @@ end subroutine search_nearest_2__dble
 !
 !
 !
-!===============================================================
-!
-!===============================================================
-function comma_json(i, imax) result(res)
-  implicit none
-  integer, intent(in) :: i, imax
-  character(:), allocatable :: res
-
-  allocate(character(1) :: res)
-  if( i == imax )then
-    res = ''
-  else
-    res = ','
-  endif
-end function comma_json
 !===============================================================
 !
 !===============================================================

@@ -224,7 +224,7 @@ subroutine prep_basin(id, is_done)
 
   f = jflw_get_f_map_basin(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(fdr, f) )
+  call rbin(fdr, f)
 
   call logext()
   !-------------------------------------------------------------
@@ -246,13 +246,13 @@ subroutine output_basin(id)
 
   f = jflw_get_f_map_basin(resl, 'upa', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(upa(gxs:gxe,gys:gye), f, dtype=DTYPE_REAL, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(upa(gxs:gxe,gys:gye), f, dtype=DTYPE_REAL, replace=.true.)
 
   f = jflw_get_f_map_basin(resl, 'upg', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(upg(gxs:gxe,gys:gye), f, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(upg(gxs:gxe,gys:gye), f, replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -296,7 +296,7 @@ subroutine prep_network(id, is_done)
 
   f = strnk_get_f_network_mesh(resl, 'dir', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(fdr, f) )
+  call rbin(fdr, f)
 
   call logext()
   !-------------------------------------------------------------
@@ -318,13 +318,13 @@ subroutine output_network(id)
 
   f = strnk_get_f_network_mesh(resl, 'upa', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(upa(gxs:gxe,gys:gye), f, dtype=DTYPE_REAL, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(upa(gxs:gxe,gys:gye), f, dtype=DTYPE_REAL, replace=.true.)
 
   f = strnk_get_f_network_mesh(resl, 'upg', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(upg(gxs:gxe,gys:gye), f, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(upg(gxs:gxe,gys:gye), f, replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -915,8 +915,8 @@ subroutine output_tile(tilename)
 
   f = jflw_get_f_map_tile(resl, 'elv', tx, ty, dir2_elv_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(aelv(gxs_tile:gxe_tile,gys_tile:gye_tile), f, dtype=DTYPE_REAL) )
+  call mkdir(dirname(f))
+  call wbin(aelv(gxs_tile:gxe_tile,gys_tile:gye_tile), f, dtype=DTYPE_REAL)
 
   call logext()
   !-------------------------------------------------------------
@@ -954,11 +954,11 @@ subroutine prep_basin(id, is_done)
 
   f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
+  call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = jflw_get_f_map_basin(resl, 'upa', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(upa, f, dtype=DTYPE_REAL) )
+  call rbin(upa, f, dtype=DTYPE_REAL)
 
   mx_margin = 0
   my_margin = 0
@@ -979,8 +979,8 @@ subroutine output_basin(id)
 
   f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(aelv, f, dtype=DTYPE_REAL, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(aelv, f, dtype=DTYPE_REAL, replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -1018,11 +1018,11 @@ subroutine prep_network(id, is_done)
 
   f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
+  call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = strnk_get_f_network_mesh(resl, 'upa', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(upa, f, dtype=DTYPE_REAL) )
+  call rbin(upa, f, dtype=DTYPE_REAL)
 
   mx_margin = 0
   my_margin = 0
@@ -1043,8 +1043,8 @@ subroutine output_network(id)
 
   f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(aelv, f, dtype=DTYPE_REAL, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(aelv, f, dtype=DTYPE_REAL, replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -1116,7 +1116,7 @@ subroutine removeRiverChannelEffect__core(&
   real(8) :: weight, weight_sum
   integer :: n, i
 
-  logical :: debug = .false.
+  !logical :: debug = .false.
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
@@ -1171,8 +1171,8 @@ subroutine removeRiverChannelEffect__core(&
   enddo  ! igx
   enddo  ! igy
 
-!  call traperr( wbin(riv_ratio(gxs_inner:gxe_inner,gys_inner:gye_inner), &
-!    'tmp/riv_ratio.bin', replace=.true.) )
+!  call wbin(riv_ratio(gxs_inner:gxe_inner,gys_inner:gye_inner), &
+!    'tmp/riv_ratio.bin', replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -1588,11 +1588,11 @@ subroutine prep_basin(id, is_done)
 
   f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
+  call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = jflw_get_f_map_basin(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(fdr, f) )
+  call rbin(fdr, f)
 
   call logext()
   !-------------------------------------------------------------
@@ -1610,8 +1610,8 @@ subroutine output_basin(id)
   !-------------------------------------------------------------
   f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(elv, f, dtype=DTYPE_REAL, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(elv, f, dtype=DTYPE_REAL, replace=.true.)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end subroutine output_basin
@@ -1649,11 +1649,11 @@ subroutine prep_network(id, is_done)
 
   f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(elv, f, dtype=DTYPE_REAL) )
+  call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = strnk_get_f_network_mesh(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
   call logmsg('Reading '//str(f))
-  call traperr( rbin(fdr, f, dtype=DTYPE_INT1) )
+  call rbin(fdr, f, dtype=DTYPE_INT1)
 
   call logext()
   !-------------------------------------------------------------
@@ -1671,8 +1671,8 @@ subroutine output_network(id)
   !-------------------------------------------------------------
   f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f))
-  call traperr( mkdir(dirname(f)) )
-  call traperr( wbin(elv, f, dtype=DTYPE_REAL, replace=.true.) )
+  call mkdir(dirname(f))
+  call wbin(elv, f, dtype=DTYPE_REAL, replace=.true.)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end subroutine output_network
@@ -2230,13 +2230,13 @@ subroutine output_basin(id)
 
   f_elv = jflw_get_f_map_basin(resl_out, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f_elv))
-  call traperr( mkdir(dirname(f_elv)) )
-  call traperr( wbin(elv2, f_elv, replace=.true.) )
+  call mkdir(dirname(f_elv))
+  call wbin(elv2, f_elv, replace=.true.)
 
   f_fdr = jflw_get_f_map_basin(resl_out, 'dir', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f_fdr))
-  call traperr( mkdir(dirname(f_fdr)) )
-  call traperr( wbin(fdr2, f_fdr, replace=.true.) )
+  call mkdir(dirname(f_fdr))
+  call wbin(fdr2, f_fdr, replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -2299,13 +2299,13 @@ subroutine output_network(id)
 
   f_elv = strnk_get_f_network_mesh(resl_out, 'elv', id, dir1_elv_out, dir2_elv_out)
   call logmsg('Writing '//str(f_elv))
-  call traperr( mkdir(dirname(f_elv)) )
-  call traperr( wbin(elv2, f_elv, replace=.true.) )
+  call mkdir(dirname(f_elv))
+  call wbin(elv2, f_elv, replace=.true.)
 
   f_fdr = strnk_get_f_network_mesh(resl_out, 'dir', id, dir1_fdr_out, dir2_fdr_out)
   call logmsg('Writing '//str(f_fdr))
-  call traperr( mkdir(dirname(f_fdr)) )
-  call traperr( wbin(fdr2, f_fdr, replace=.true.) )
+  call mkdir(dirname(f_fdr))
+  call wbin(fdr2, f_fdr, replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
@@ -2449,9 +2449,9 @@ subroutine scaleUp__core(&
   call logmsg('Reading '//str(f_elv))
   call logmsg('Reading '//str(f_fdr))
   call logmsg('Reading '//str(f_upg))
-  call traperr( rbin(elv(xs:xe,ys:ye), f_elv, dtype=DTYPE_REAL) )
-  call traperr( rbin(fdr(xs:xe,ys:ye), f_fdr, dtype=DTYPE_INT1) )
-  call traperr( rbin(upg(xs:xe,ys:ye), f_upg) )
+  call rbin(elv(xs:xe,ys:ye), f_elv, dtype=DTYPE_REAL)
+  call rbin(fdr(xs:xe,ys:ye), f_fdr, dtype=DTYPE_INT1)
+  call rbin(upg(xs:xe,ys:ye), f_upg)
 
   !k = all_sources_reach_outlet(fdr, STDERR) 
   !if( k /= 0 )then

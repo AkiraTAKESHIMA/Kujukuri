@@ -12,9 +12,9 @@ module c2_nlni_const
   !-------------------------------------------------------------
   ! Public module variables
   !-------------------------------------------------------------
-  character(CLEN_PATH), parameter :: DIR_NLNI    = trim(DIR_DAT)//'/NLNI'
-  character(CLEN_PATH), parameter :: DIR_DL      = trim(DIR_NLNI)//'/dl'
-  character(CLEN_PATH), parameter :: DIR_PRD     = trim(DIR_NLNI)//'/dat'
+  character(CLEN_PATH), parameter :: DIR_NLNI = trim(DIR_DATA)//'/NLNI'
+  character(CLEN_PATH), parameter :: DIR_DL   = trim(DIR_NLNI)//'/dl'
+  character(CLEN_PATH), parameter :: DIR_PRD  = trim(DIR_NLNI)//'/dat'
 
   character(CLEN_KEY), parameter :: VARNAME_LANDUSE = 'landuse'
 

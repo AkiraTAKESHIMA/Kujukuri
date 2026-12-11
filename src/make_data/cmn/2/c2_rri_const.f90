@@ -4,7 +4,7 @@ module c2_rri_const
   implicit none
   public
 
-  character(CLEN_PATH), parameter :: DIR_RRI = trim(DIR_DAT)//'/RRI'
+  character(CLEN_PATH), parameter :: DIR_RRI = trim(DIR_DATA)//'/RRI'
   character(CLEN_PATH), parameter :: DIR_PRD = trim(DIR_RRI)//'/products'
 
   integer(4), parameter :: FDR__EAST       =   1

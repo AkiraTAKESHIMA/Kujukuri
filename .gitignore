@@ -71,4 +71,5 @@ Testing/
 data/
 runs/
 logs/
+tmp/
 .venv/

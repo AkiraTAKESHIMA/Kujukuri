@@ -26,9 +26,7 @@ program main
   integer :: bsnId_min, bsnId_max, bsnId
   character(CLEN_VAR) :: var
 
-  character(CLEN_PROC), parameter :: PRCNAM = 'program make_basin'
-
-  call logbgn(PRCNAM, '', '+tr')
+  call logbgn('make_basin', 'program', '+tr')
   !-------------------------------------------------------------
   ! Read arguments
   !-------------------------------------------------------------
@@ -177,5 +175,5 @@ program main
     call errend(ERROR_CODE__VALUE, 'task == '//str(task))
   endselect
   !-------------------------------------------------------------
-  call logret(PRCNAM, '')
+  call logret()
 end program main

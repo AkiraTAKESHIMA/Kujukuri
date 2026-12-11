@@ -3,6 +3,8 @@ program main
   use lib_base
   use lib_log
   use lib_io
+  use c3_joint_const, only: &
+    DGT_CATMID_MAX
   use mod_calc_watsys_corresp, only: &
     calcWatsysAreas           , &
     makeWsCodeRemappingTables , &
@@ -25,11 +27,10 @@ program main
   implicit none
   character(CLEN_KEY) :: task
 
+  character(DGT_CATMID_MAX) :: id
   character(CLEN_KEY) :: region
-  character(32) :: id
 
-  character(CLEN_PROC), parameter :: PRCNAM = 'program const_river'
-
+  call logbgn('const_network', 'program')
   !-------------------------------------------------------------
   ! Read arguments
   !-------------------------------------------------------------
@@ -113,4 +114,6 @@ program main
   case default
     call errend(ERROR_CODE__VALUE, 'task == '//str(task))
   endselect
+  !-------------------------------------------------------------
+  call logret()
 end program main

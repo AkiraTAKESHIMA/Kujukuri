@@ -10,9 +10,9 @@ module c2_strnk_const
   !-------------------------------------------------------------
   ! Public module variables
   !-------------------------------------------------------------
-  character(CLEN_PATH), parameter :: DIR_STRRANK = trim(DIR_DAT)//'/StrRank'
-  character(CLEN_PATH), parameter :: DIR_ORG     = trim(DIR_STRRANK)//'/original'
-  character(CLEN_PATH), parameter :: DIR_PRD     = trim(DIR_STRRANK)//'/products'
+  character(CLEN_PATH), parameter :: DIR_STRNK = trim(DIR_DATA)//'/StrRank'
+  character(CLEN_PATH), parameter :: DIR_ORG   = trim(DIR_STRNK)//'/original'
+  character(CLEN_PATH), parameter :: DIR_PRD   = trim(DIR_STRNK)//'/products'
 
   ! Original data
   integer, parameter :: NREGION = 5

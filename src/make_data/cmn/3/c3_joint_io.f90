@@ -51,8 +51,7 @@ character(CLEN_PATH) function get_f_map_tile(&
   character(*), intent(in) :: var
   integer     , intent(in), optional :: tx, ty
 
-  f = joined(DIR_JOINT, &
-        trim(resl)//'/'//trim(var)//'/'//tilename(tx,ty)//'.bin')
+  f = joinpath(DIR_JOINT, resl, var, tilename(tx,ty)//'.bin')
 end function get_f_map_tile
 !===============================================================
 !
@@ -71,7 +70,7 @@ character(CLEN_PATH) function get_topdir_rt_nlni2jflw_wsCode() result(res)
   use c3_jflw_const
   implicit none
 
-  res = joined(JFLW_DIR_TILED, 'rt_nlni-wsCode_to_jflw-bsnId')
+  res = joinpath(JFLW_DIR_TILED, 'rt_nlni-wsCode_to_jflw-bsnId')
 end function get_topdir_rt_nlni2jflw_wsCode
 !===============================================================
 !
@@ -86,7 +85,7 @@ character(CLEN_PATH) function get_dir_rt_nlni2jflw_wsCode(&
   integer, intent(in) :: tx, ty
   integer, intent(in) :: tx_nlni, ty_nlni
 
-  res = joined(get_topdir_rt_nlni2jflw_wsCode(), &
+  res = joinpath(get_topdir_rt_nlni2jflw_wsCode(), &
       nlni_tilename(tx_nlni,ty_nlni)//'_to_'//jflw_tilename(tx,ty))
 end function get_dir_rt_nlni2jflw_wsCode
 !===============================================================
@@ -95,7 +94,7 @@ end function get_dir_rt_nlni2jflw_wsCode
 character(CLEN_PATH) function get_dir_rt_nlni2jflw_wsCode_merged() result(res)
   implicit none
 
-  res = joined(get_topdir_rt_nlni2jflw_wsCode(), 'merged')
+  res = joinpath(get_topdir_rt_nlni2jflw_wsCode(), 'merged')
 end function get_dir_rt_nlni2jflw_wsCode_merged
 !===============================================================
 !
@@ -122,8 +121,7 @@ character(CLEN_PATH) function get_dir_rt_nlni2jflw(&
   integer, intent(in) :: tx_nlni, ty_nlni
   integer, intent(in) :: tx_jflw, ty_jflw
 
-  res = joined(JFLW_DIR_TILED, &
-          trim(resl_jflw)//'/rt_from_nlni-'//str(resl_nlni)//'/'//&
+  res = joinpath(JFLW_DIR_TILED, resl_jflw, 'rt_from_nlni-'//str(resl_nlni), &
           nlni_tilename(tx_nlni,ty_nlni)//'_to_'//jflw_tilename(tx_jflw,ty_jflw))
 end function get_dir_rt_nlni2jflw
 !===============================================================
@@ -144,8 +142,6 @@ character(CLEN_PATH) function get_dir_nwk(&
   character(*), intent(in) :: uid
 
   dir = trim(DIR_JOINT)//'/network/'//trim(resl)//'/'//trim(uid)
-
-  call traperr( mkdir(dir) )
 end function get_dir_nwk
 !===============================================================
 !
@@ -155,7 +151,7 @@ character(CLEN_PATH) function get_f_nwk_chn_dirstat(&
   implicit none
   character(*), intent(in) :: uid
 
-  f = joined(get_dir_nwk('cmn', uid), 'dirstat.txt')
+  f = joinpath(get_dir_nwk('cmn', uid), 'dirstat.txt')
 end function get_f_nwk_chn_dirstat
 !===============================================================
 !
@@ -166,7 +162,7 @@ character(CLEN_PATH) function get_f_nwk_info(&
   character(*), intent(in) :: resl
   character(*), intent(in) :: uid
 
-  f = joined(get_dir_nwk(resl, uid), 'info.txt')
+  f = joinpath(get_dir_nwk(resl, uid), 'info.txt')
 end function get_f_nwk_info
 !===============================================================
 !
@@ -178,7 +174,7 @@ character(CLEN_PATH) function get_f_nwk_map(&
   character(*), intent(in) :: uid
   character(*), intent(in) :: var
 
-  f = joined(get_dir_nwk(resl, uid), trim(var)//'.bin')
+  f = joinpath(get_dir_nwk(resl, uid), trim(var)//'.bin')
 end function get_f_nwk_map
 !===============================================================
 !
@@ -190,7 +186,7 @@ character(CLEN_PATH) function get_f_nwk_map_rri(&
   character(*), intent(in) :: uid
   character(*), intent(in) :: var
 
-  f = joined(get_dir_nwk(resl, uid), trim(var)//'.txt')
+  f = joinpath(get_dir_nwk(resl, uid), trim(var)//'.txt')
 end function get_f_nwk_map_rri
 !===============================================================
 !
@@ -200,7 +196,7 @@ character(CLEN_PATH) function get_f_chn_rri(&
   character(*), intent(in) :: resl
   character(*), intent(in) :: uid
 
-  f = joined(get_dir_nwk(resl, uid), 'chn_rri.txt')
+  f = joinpath(get_dir_nwk(resl, uid), 'chn_rri.txt')
 end function get_f_chn_rri
 !===============================================================
 !

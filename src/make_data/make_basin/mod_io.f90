@@ -35,6 +35,7 @@ subroutine read_map_tile_margin__int1(dat, miss, var, tx, ty, stat)
   use c2_jflw_io, only: &
         get_f_map_tile
   implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'read_map_tile_margin__int1'
   integer(1)  , intent(out) :: dat(0:,0:)
   integer(1)  , intent(in)  :: miss
   character(*), intent(in)  :: var
@@ -43,9 +44,6 @@ subroutine read_map_tile_margin__int1(dat, miss, var, tx, ty, stat)
 
   integer :: nx, ny
   character(CLEN_PATH) :: f
-  integer :: access
-
-  character(CLEN_PROC), parameter :: PRCNAM = 'read_map_tile_margin__int1'
 
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
@@ -57,13 +55,13 @@ subroutine read_map_tile_margin__int1(dat, miss, var, tx, ty, stat)
   ny = size(dat,2) - 2
 
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty)
-  if( access(f,' ') /= 0 )then
+  if( .not. file_exists(f) )then
     stat = 1
     dat(:,:) = miss
     call logret(PRCNAM, MODNAM)
     return
   endif
-  call traperr( rbin(dat(1:nx,1:ny), f) )
+  call rbin(dat(1:nx,1:ny), f)
 
   dat(0   ,:) = miss
   dat(nx+1,:) = miss
@@ -72,50 +70,50 @@ subroutine read_map_tile_margin__int1(dat, miss, var, tx, ty, stat)
 
   ! Northwest
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty-1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(0:0,0:0), f, sz=int((/nx,ny/),8), lb=int((/nx,ny/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(0:0,0:0), f, sz=int((/nx,ny/),8), lb=int((/nx,ny/),8))
   endif
 
   ! North
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty-1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(1:nx,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(1:nx,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8))
   endif
 
   ! Northeast
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty-1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(nx+1:nx+1,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(nx+1:nx+1,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8))
   endif
 
   ! Southwest
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty+1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(0:0,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(0:0,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8))
   endif
 
   ! South
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty+1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(1:nx,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(1:nx,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
 
   ! Southeast
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty+1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(nx+1:nx+1,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(nx+1:nx+1,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
 
   ! West
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(0:0,1:ny), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(0:0,1:ny), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8))
   endif
 
   ! East
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(nx+1:nx+1,1:ny), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(nx+1:nx+1,1:ny), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
@@ -135,7 +133,6 @@ subroutine read_map_tile_margin__int4(dat, miss, var, tx, ty, stat)
 
   integer :: nx, ny
   character(CLEN_PATH) :: f
-  integer :: access
 
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_tile_margin__int4'
 
@@ -149,13 +146,13 @@ subroutine read_map_tile_margin__int4(dat, miss, var, tx, ty, stat)
   ny = size(dat,2) - 2
 
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty)
-  if( access(f,' ') /= 0 )then
+  if( file_exists(f) )then
     stat = 1
     dat(:,:) = miss
     call logret(PRCNAM, MODNAM)
     return
   endif
-  call traperr( rbin(dat(1:nx,1:ny), f) )
+  call rbin(dat(1:nx,1:ny), f)
 
   dat(0   ,:) = miss
   dat(nx+1,:) = miss
@@ -164,50 +161,50 @@ subroutine read_map_tile_margin__int4(dat, miss, var, tx, ty, stat)
 
   ! Northwest
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty-1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(0:0,0:0), f, sz=int((/nx,ny/),8), lb=int((/nx,ny/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(0:0,0:0), f, sz=int((/nx,ny/),8), lb=int((/nx,ny/),8))
   endif
 
   ! North
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty-1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(1:nx,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(1:nx,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8))
   endif
 
   ! Northeast
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty-1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(nx+1:nx+1,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(nx+1:nx+1,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8))
   endif
 
   ! Southwest
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty+1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(0:0,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(0:0,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8))
   endif
 
   ! South
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty+1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(1:nx,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(1:nx,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
 
   ! Southeast
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty+1)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(nx+1:nx+1,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(nx+1:nx+1,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
 
   ! West
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(0:0,1:ny), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(0:0,1:ny), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8))
   endif
 
   ! East
   f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty)
-  if( access(f,' ') == 0 )then
-    call traperr( rbin(dat(nx+1:nx+1,1:ny), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8)) )
+  if( file_exists(f) )then
+    call rbin(dat(nx+1:nx+1,1:ny), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)

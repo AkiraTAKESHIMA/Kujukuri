@@ -6,6 +6,6 @@ module c2_kwb_const
   !-------------------------------------------------------------
   ! Public module variables
   !-------------------------------------------------------------
-  character(CLEN_PATH), parameter :: DIR_KWB     = trim(DIR_DAT)//'/kawabou'
+  character(CLEN_PATH), parameter :: DIR_KWB     = trim(DIR_DATA)//'/kawabou'
   character(CLEN_PATH), parameter :: DIR_OBSINFO = trim(DIR_KWB)//'/dl/info/obsinfo'
 end module c2_kwb_const

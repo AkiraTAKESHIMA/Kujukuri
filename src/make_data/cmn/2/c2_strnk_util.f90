@@ -68,14 +68,16 @@ subroutine clear_cmn_network(nwk)
   implicit none
   type(cmn_network_), intent(inout) :: nwk
 
-  nwk%id = ''
-  deallocate(nwk%id)
+  if( allocated(nwk%id) )then
+    nwk%id = ''
+    deallocate(nwk%id)
+  endif
 
   nwk%nCh = 0
   nwk%nWsys = 0
   nwk%nNode = 0
-  deallocate(nwk%wsys_)
-  deallocate(nwk%channel_)
+  if( associated(nwk%wsys_) ) deallocate(nwk%wsys_)
+  if( associated(nwk%channel_) ) deallocate(nwk%channel_)
   if( associated(nwk%node_) ) deallocate(nwk%node_)
 end subroutine clear_cmn_network
 !===============================================================

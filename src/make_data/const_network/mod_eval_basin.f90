@@ -7,6 +7,7 @@ module mod_eval_basin
   use lib_math
   use lib_io 
   use c1_const
+  use c1_util
   implicit none
   private
   !-------------------------------------------------------------
@@ -22,15 +23,6 @@ module mod_eval_basin
   ! Private module variables
   !-------------------------------------------------------------
   integer :: dgt_irEnt, dgt_uid
-  !-------------------------------------------------------------
-  ! Interfaces for intrisic functions
-  !-------------------------------------------------------------
-  interface
-    integer function access(f, mode)
-      character(*), intent(in) :: f
-      character(*), intent(in) :: mode
-    end function access
-  end interface
   !-------------------------------------------------------------
 contains
 !===============================================================
@@ -71,7 +63,7 @@ subroutine calcNetworkBasinIntersections()
   call logent('Calculating intersections')
 
   f = strnk_get_f_lst_tmp_networks()
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, nNwk
   read(un,*)
@@ -108,6 +100,7 @@ subroutine calc_channel_intersections(uid)
     south_of_gy, &
     north_of_gy
   use c2_jflw_io, only: &
+    strId         , &
     tilename      , &
     get_f_map_tile
   use c3_strnk_io, only: &
@@ -180,8 +173,6 @@ subroutine calc_channel_intersections(uid)
   integer :: un
   integer :: i_
   character :: c_
-
-  integer :: dgt_bsnId
 
 !logical :: debug
 !real(8) :: leng_edge, leng_edge_tru
@@ -287,7 +278,7 @@ subroutine calc_channel_intersections(uid)
       if( itx == txe ) xe_this = xe
 
       f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-      if( access(f,' ') /= 0 ) cycle
+      if( .not. file_exists(f) ) cycle
 
       gxs_this = gx_of_x(itx, xs_this)
       gxe_this = gx_of_x(itx, xe_this)
@@ -299,9 +290,10 @@ subroutine calc_channel_intersections(uid)
                   ' ['//str((/gxs_this,gxe_this/),DGT_GXY,':')//&
                   ', '//str((/gys_this,gye_this/),DGT_GXY,':')//']')
       
-      call traperr( rbin(&
-             bsnmap(gxs_this:gxe_this,gys_this:gye_this), &
-             f, lb=int((/xs_this,ys_this/),8), sz=int((/MX,MY/),8)) )
+      call rbin(&
+        bsnmap(gxs_this:gxe_this,gys_this:gye_this), &
+        f, lb=int((/xs_this,ys_this/),8), sz=int((/MX,MY/),8) &
+      )
     enddo  ! itx/
   enddo  ! ity/
 
@@ -592,9 +584,8 @@ subroutine calc_channel_intersections(uid)
   endif
 
   call logmsg('Basins '//str(dct_bsn%n))
-  dgt_bsnId = dgt(dct_bsn%id(:), DGT_OPT_MAX)
   do iBsn = dct_bsn%n, 0, -1
-    call logmsg('  Basin '//str(dct_bsn%id(iBsn),dgt_bsnId)//&
+    call logmsg('  Basin '//strId(dct_bsn%id(iBsn))//&
                 ' Fraction '//str(dct_bsn%frac(iBsn)*1d2,'f10.6')//' %')
   enddo
   call logmsg('  Total '//str(sum(dct_bsn%frac*1d2),'f10.6')//' %')
@@ -602,7 +593,7 @@ subroutine calc_channel_intersections(uid)
   ! Output results
   !-------------------------------------------------------------
   f = strnk_get_f_isct_basin(nwk%uid)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
 
   gxs = gxs_of_lon(nwk%west)
@@ -614,7 +605,7 @@ subroutine calc_channel_intersections(uid)
   do ity = tys, tye
   do itx = txs, txe
     f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-    if( access(f,' ') /= 0 ) cycle
+    if( .not. file_exists(f) ) cycle
     call add(mTile)
   enddo
   enddo
@@ -666,7 +657,7 @@ subroutine calc_channel_intersections(uid)
         if( itx == txe ) xe_this = xe
 
         f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-        if( access(f,' ') /= 0 ) cycle
+        if( .not. file_exists(f) ) cycle
 
         gxs_this = gx_of_x(itx, xs_this)
         gxe_this = gx_of_x(itx, xe_this)
@@ -844,7 +835,7 @@ subroutine evalNetworkBasinConsistencies()
   call logent('Making basin list')
 
   f = get_f_lst_tile(RESOLUTION_1SEC, 'id_area')
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, nBasin
   allocate(lst_bsn(nBasin))
@@ -863,7 +854,7 @@ subroutine evalNetworkBasinConsistencies()
   call logent('Reading channel networks')
 
   f = strnk_get_f_lst_tmp_networks()
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, nNwk_all
 
@@ -915,7 +906,7 @@ subroutine evalNetworkBasinConsistencies()
 
     f = strnk_get_f_isct_basin(nwk%uid)
     if( iNwk <= 2 .or. iNwk >= nNwk-1 )then
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
     elseif( iNwk == 3 )then
       call logmsg('...')
     endif
@@ -1167,7 +1158,7 @@ print*, nwk%uid, nwk%mBasin
 
     f = strnk_get_f_eval_basin(nwk%uid)
     if( inwk <= 2 .or. iNwk >= nNwk-1 )then
-      call logmsg('Writing '//str(f))
+      call logmsg('Writing '//dataPath(f))
     elseif( iNwk == 3 )then
       call logmsg('...')
     endif
@@ -1220,7 +1211,7 @@ print*, nwk%uid, nwk%mBasin
   call argsort(lst_nwk(:)%leng, arg)
 
   f = strnk_get_f_lst_eval_basin()
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   open(newunit=un, file=f, status='replace')
   write(un,"(1x,a)") 'uid leng status score'
   do iiNwk = nNwk, 1, -1

@@ -13,6 +13,13 @@ module c1_util
   ! Public procedures
   !-------------------------------------------------------------
   public :: dist_earth
+  public :: area_earth_rect
+
+  public :: jNode2jPt
+  public :: jPt2jNode
+
+  public :: dataPath
+  public :: comma_json
 
   public :: slonlat
   public :: sBBox
@@ -20,6 +27,13 @@ module c1_util
   ! Private module variables
   !-------------------------------------------------------------
   character(CLEN_PROC), parameter :: MODNAM = 'c1_util'
+  !-------------------------------------------------------------
+  ! Interfaces
+  !-------------------------------------------------------------
+  interface area_earth_rect
+    module procedure area_earth_rect__0d
+    module procedure area_earth_rect__1d
+  end interface
   !-------------------------------------------------------------
 contains
 !===============================================================
@@ -31,6 +45,106 @@ real(8) function dist_earth(lon1, lat1, lon2, lat2) result(d)
 
   d = dist_ellips_hubeny(lon1*d2r, lat1*d2r, lon2*d2r, lat2*d2r, EARTH_E) * EARTH_R
 end function dist_earth
+!===============================================================
+!
+!===============================================================
+function area_earth_rect__0d(lat1, lat2) result(a)
+  implicit none
+  real(8), intent(in) :: lat1, lat2  ![deg]
+  real(8) :: a
+
+  if( EARTH_E2 == 0.d0 )then
+    a = area_sphere_rect(lat1*d2r, lat2*d2r) * EARTH_R**2
+  else
+    a = area_ellips_rect(lat1*d2r, lat2*d2r, EARTH_E2) * EARTH_R**2
+  endif
+end function area_earth_rect__0d
+!===============================================================
+!
+!===============================================================
+function area_earth_rect__1d(lat1, lat2) result(a)
+  implicit none
+  real(8), intent(in) :: lat1(:), lat2(:)  ![deg]
+  real(8) :: a(size(lat1))
+
+  if( EARTH_E2 == 0.d0 )then
+    a = area_sphere_rect(lat1*d2r, lat2*d2r) * EARTH_R**2
+  else
+    a = area_ellips_rect(lat1*d2r, lat2*d2r, EARTH_E2) * EARTH_R**2
+  endif
+end function area_earth_rect__1d
+!===============================================================
+!
+!===============================================================
+!
+!
+!
+!
+!
+!===============================================================
+!
+!===============================================================
+integer function jNode2jPt(jNode, nPt) result(jPt)
+  implicit none
+  integer, intent(in) :: jNode, nPt
+
+  if( jNode == 1 )then
+    jPt = 1
+  else
+    jPt = nPt
+  endif
+end function jNode2jPt
+!===============================================================
+!
+!===============================================================
+integer function jPt2jNode(jPt) result(jNode)
+  implicit none
+  integer, intent(in) :: jPt
+
+  if( jPt == 1 )then
+    jNode = 1
+  else
+    jNode = 2
+  endif
+end function jPt2jNode
+!===============================================================
+!
+!===============================================================
+!
+!
+!
+!
+!
+!===============================================================
+!
+!===============================================================
+function dataPath(path) result(res)
+  implicit none
+  character(*), intent(in) :: path
+  character(:), allocatable :: res
+
+  allocate(character(1) :: res)
+  if( index(path, trim(DIR_DATA)//'/') == 1 )then
+    res = trim(path(len_trim(DIR_DATA)+2:))
+  else
+    res = trim(path)
+  endif
+end function dataPath
+!===============================================================
+!
+!===============================================================
+function comma_json(i, imax) result(res)
+  implicit none
+  integer, intent(in) :: i, imax
+  character(:), allocatable :: res
+
+  allocate(character(1) :: res)
+  if( i == imax )then
+    res = ''
+  else
+    res = ','
+  endif
+end function comma_json
 !===============================================================
 !
 !===============================================================

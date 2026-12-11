@@ -20,15 +20,6 @@ module mod_calc_watsys_corresp
   !-------------------------------------------------------------
   character(CLEN_PROC), parameter :: MODNAM = 'mod_calc_watsys_corresp'
   !-------------------------------------------------------------
-  ! Interfaces
-  !-------------------------------------------------------------
-  interface 
-    integer function access(path,mode)
-      character(*), intent(in) :: path
-      character(*), intent(in) :: mode
-    end function
-  end interface
-  !-------------------------------------------------------------
 contains
 !===============================================================
 !
@@ -77,13 +68,13 @@ subroutine calcWatsysAreas()
   do ity = TYMIN, TYMAX
   do itx = TXMIN, TXMAX
     f_wsCode = get_f_map_tile('wsCode', itx, ity)
-    if( access(f_wsCode,' ') /= 0 ) cycle
+    if( .not. file_exists(f_wsCode) ) cycle
     call logmsg(tilename(itx,ity))
 
     dir_out_this = get_dir_bsnara_tile(itx, ity)
 
-    f_conf = joined(dir_out_this,'conf')
-    f_log = joined(dir_out_this,'log')
+    f_conf = joinpath(dir_out_this, 'conf')
+    f_log = joinpath(dir_out_this, 'log')
     call write_conf()
 
     call execute_command_line(&
@@ -102,10 +93,10 @@ subroutine calcWatsysAreas()
   nij = 0
   do ity = TYMIN, TYMAX
   do itx = TXMIN, TXMAX
-    if( access(get_f_map_tile('wsCode', itx, ity),' ') /= 0 ) cycle
+    if( .not. file_exists(get_f_map_tile('wsCode', itx, ity)) ) cycle
 
     dir_out_this = get_dir_bsnara_tile(itx, ity)
-    f_grdara = joined(dir_out_this, 'area.bin')
+    f_grdara = joinpath(dir_out_this, 'area.bin')
     if( mod(filesize(f_grdara),8) /= 0 )then
       call errend(ERROR_CODE__CONDITION, &
         'File size is invalid.'//&
@@ -123,16 +114,16 @@ subroutine calcWatsysAreas()
   nij = 0
   do ity = TYMIN, TYMAX
   do itx = TXMIN, TXMAX
-    if( access(get_f_map_tile('wsCode', itx,ity),' ') /= 0 ) cycle
+    if( .not. file_exists(get_f_map_tile('wsCode', itx,ity)) ) cycle
 
     dir_out_this = get_dir_bsnara_tile(itx, ity)
-    f_grdara = joined(dir_out_this, 'area.bin')
-    f_grdidx = joined(dir_out_this, 'index.bin')
+    f_grdara = joinpath(dir_out_this, 'area.bin')
+    f_grdidx = joinpath(dir_out_this, 'index.bin')
     nij_this = int(filesize(f_grdara) / 8,4)
     if( nij_this == 0 ) cycle
 
-    call traperr( rbin(tmpgrdara(nij+1:nij+nij_this), f_grdara) )
-    call traperr( rbin(tmpgrdidx(nij+1:nij+nij_this), f_grdidx) )
+    call rbin(tmpgrdara(nij+1:nij+nij_this), f_grdara)
+    call rbin(tmpgrdidx(nij+1:nij+nij_this), f_grdidx)
     call add(nij,nij_this)
   enddo  ! itx/
   enddo  ! ity/
@@ -163,7 +154,7 @@ subroutine calcWatsysAreas()
 
   dgt_idx = dgt(grdidx(:nij), DGT_OPT_MAX)
 
-  f_lst_bsnara_all = joined(DIR_PRD, 'bsnara/all.txt')
+  f_lst_bsnara_all = joinpath(DIR_PRD, 'bsnara/all.txt')
   call logmsg('Writing '//str(f_lst_bsnara_all))
   open(newunit=un, file=f_lst_bsnara_all, status='replace')
   write(un,"(1x,a,1x,i0)") 'nBsn', nij
@@ -323,7 +314,7 @@ subroutine makeWsCodeRemappingTables()
   do ity = 1, NTY
   do itx = 1, NTX
     f_jflw = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-    if( access(f_jflw,' ') /= 0 ) cycle
+    if( .not. file_exists(f_jflw) ) cycle
 
     west = west_of_tx(itx)
     east = east_of_tx(itx)
@@ -338,12 +329,12 @@ subroutine makeWsCodeRemappingTables()
     do jty = tys_nlni, tye_nlni
     do jtx = txs_nlni, txe_nlni
       f_nlni = nlni_get_f_map_tile('wsCode', jtx, jty)
-      if( access(f_nlni,' ') /= 0 ) cycle
+      if( .not. file_exists(f_nlni) ) cycle
 
       dir_rt = get_dir_rt_nlni2jflw_wsCode(itx, ity, jtx, jty)
-      f_conf = joined(dir_rt, 'conf')
-      f_log = joined(dir_rt, 'log')
-      call traperr( mkdir(dir_rt) )
+      f_conf = joinpath(dir_rt, 'conf')
+      f_log = joinpath(dir_rt, 'log')
+      call mkdir(dir_rt)
       call write_conf_remap()
 
       call logmsg(trim(dir_rt))
@@ -478,15 +469,15 @@ subroutine mergeWsCodeRemappingTables()
   !
   !-------------------------------------------------------------
   dir_rt_merged = get_dir_rt_nlni2jflw_wsCode_merged()
-  call traperr( mkdir(dir_rt_merged) )
-  f_conf = joined(dir_rt_merged,'conf')
-  f_log = joined(dir_rt_merged,'log')
+  call mkdir(dir_rt_merged)
+  f_conf = joinpath(dir_rt_merged,'conf')
+  f_log = joinpath(dir_rt_merged,'log')
   call write_conf_merge_head()
 
   do ity = 1, NTY
   do itx = 1, NTX
-    f_jflw = joined(DIR_TILED, 'bsn/'//tilename(itx, ity)//'.bin')
-    if( access(f_jflw,' ') /= 0 ) cycle
+    f_jflw = joinpath(DIR_TILED, 'bsn', tilename(itx, ity)//'.bin')
+    if( .not. file_exists(f_jflw) ) cycle
 
     west = west_of_tx(itx)
     east = east_of_tx(itx)
@@ -501,7 +492,7 @@ subroutine mergeWsCodeRemappingTables()
     do jty = tys_nlni, tye_nlni
     do jtx = txs_nlni, txe_nlni
       f_nlni = nlni_get_f_map_tile('wsCode', jtx, jty)
-      if( access(f_nlni,' ') /= 0 ) cycle
+      if( .not. file_exists(f_nlni) ) cycle
 
       dir_rt = get_dir_rt_nlni2jflw_wsCode(itx, ity, jtx, jty)
       size_rt = int(filesize(str(dir_rt)//'/grid.bin'),4)
@@ -605,15 +596,16 @@ end subroutine mergeWsCodeRemappingTables
 subroutine calcWatsysCorresp()
   use c3_nlni_const
   use c2_jflw_const, &
-        set_resolution => set_resolution
+    set_resolution => set_resolution
   use c2_jflw_io, only: &
-        tilename      , &
-        get_f_map_tile, &
-        get_f_lst_tile, &
-        get_f_lst_all           
+    strId         , &
+    tilename      , &
+    get_f_map_tile, &
+    get_f_lst_tile, &
+    get_f_lst_all           
   use c3_joint_const
   use c3_joint_io, only: &
-        get_dir_rt_nlni2jflw_wsCode_merged
+    get_dir_rt_nlni2jflw_wsCode_merged
   implicit none
   integer :: size_rt
   integer :: nij_rt, ij, ijs, ije
@@ -656,7 +648,7 @@ subroutine calcWatsysCorresp()
   character(CLEN_PATH) :: f_lst_jaccard
   character(CLEN_PATH) :: f_bsnmap_jflw, f_Jcdmap, f_Jcdmap_lres
   integer :: un
-  integer :: dgt_bsnid, dgt_bsnid_nlni
+  integer :: dgt_bsnid_nlni
   character(1) :: c_
   integer :: i_
 
@@ -673,14 +665,14 @@ subroutine calcWatsysCorresp()
   call logent('Reading remapping table')
 
   dir_rt_merged = get_dir_rt_nlni2jflw_wsCode_merged()
-  path_rt_grid = joined(dir_rt_merged, 'grid.bin')
-  path_rt_area = joined(dir_rt_merged, 'area.bin')
+  path_rt_grid = joinpath(dir_rt_merged, 'grid.bin')
+  path_rt_area = joinpath(dir_rt_merged, 'area.bin')
   size_rt = int(filesize(path_rt_grid),4)
   nij_rt = size_rt / 8
   allocate(rt_sidx(nij_rt), rt_tidx(nij_rt), rt_area(nij_rt))
-  call traperr( rbin(rt_sidx, path_rt_grid, rec=1) )
-  call traperr( rbin(rt_tidx, path_rt_grid, rec=2) )
-  call traperr( rbin(rt_area, path_rt_area) )
+  call rbin(rt_sidx, path_rt_grid, rec=1)
+  call rbin(rt_tidx, path_rt_grid, rec=2)
+  call rbin(rt_area, path_rt_area)
 
   call logmsg('rt length: '//str(nij_rt))
   call logmsg('  sidx: '//str(rt_sidx(:3),', ')//&
@@ -696,7 +688,7 @@ subroutine calcWatsysCorresp()
   !-------------------------------------------------------------
   call logent('Reading basin data')
 
-  f_lst_bsnara_jflw = joined(DIR_TILED, 'id_area.txt')
+  f_lst_bsnara_jflw = joinpath(DIR_TILED, 'id_area.txt')
   call logmsg('Reading '//str(f_lst_bsnara_jflw))
   open(newunit=un, file=f_lst_bsnara_jflw, status='old')
   read(un,*) c_, nbsn
@@ -707,7 +699,7 @@ subroutine calcWatsysCorresp()
   enddo
   close(un)
 
-  f_lst_bsnara_nlni = joined(NLNI_DIR_PRD, 'bsnara/all.txt')
+  f_lst_bsnara_nlni = joinpath(NLNI_DIR_PRD, 'bsnara/all.txt')
   open(newunit=un, file=f_lst_bsnara_nlni, status='old')
   read(un,*) c_, nbsn_nlni
   allocate(bsnid_nlni(nbsn_nlni), bsnara_nlni(nbsn_nlni))
@@ -717,7 +709,6 @@ subroutine calcWatsysCorresp()
   enddo
   close(un)
 
-  dgt_bsnid = dgt(bsnid(nbsn))
   dgt_bsnid_nlni = dgt(bsnid_nlni(:), DGT_OPT_MAX)
   allocate(arg(nbsn_nlni))
   call argsort(bsnid_nlni, arg)
@@ -763,7 +754,7 @@ subroutine calcWatsysCorresp()
     ! meaning that it has no intersecting basin
     !-------------------------------------------------------------
     if( ijs == 0 )then
-      call logmsg(str(bsnid(ibsn),dgt_bsnid)//' '//str(bsnara(ibsn),'es9.2')//&
+      call logmsg(strId(bsnid(ibsn))//' '//str(bsnara(ibsn),'es9.2')//&
                 ' no intersection')
       Jcd%n = 0
       Jcd%area_ovrlap_tot = 0.d0
@@ -851,7 +842,7 @@ subroutine calcWatsysCorresp()
           Jcd%Jaccard(Jcd%argmax), Jcd%n, Jcd%area_ovrlap_tot
     do iibsn_Jcd = 1, Jcd%n
       ibsn_Jcd = arg(iibsn_Jcd)
-      call logmsg(str(bsnid(ibsn),dgt_bsnid)//' '//str(bsnara(ibsn),'es9.2')//&
+      call logmsg(strId(bsnid(ibsn))//' '//str(bsnara(ibsn),'es9.2')//&
                 ' '//str(Jcd%bsnid_nlni(ibsn_Jcd),dgt_bsnid_nlni)//&
                 ' '//str(Jcd%bsnara_nlni(ibsn_Jcd),'es9.2')//&
                 ' '//str(Jcd%area_ovrlap(ibsn_Jcd),'es9.2')//&
@@ -884,10 +875,10 @@ subroutine calcWatsysCorresp()
   do ity = 1, NTY
   do itx = 1, NTX
     f_bsnmap_jflw = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-    if( access(f_bsnmap_jflw,' ') /= 0 ) cycle
+    if( file_exists(f_bsnmap_jflw) ) cycle
     call logmsg(tilename(itx,ity))
 
-    call traperr( rbin(bsnmap, f_bsnmap_jflw) )
+    call rbin(bsnmap, f_bsnmap_jflw)
     do iy = 1, MY
     do ix = 1, MX
       if( bsnmap(ix,iy) == BSN_MISS )then
@@ -913,7 +904,7 @@ subroutine calcWatsysCorresp()
 
     f_Jcdmap = get_f_map_tile(RESOLUTION_1SEC, 'Jaccard', itx, ity)
     call logmsg('Writing '//str(f_Jcdmap))
-    call traperr( wbin(Jcdmap, f_Jcdmap) )
+    call wbin(Jcdmap, f_Jcdmap)
   enddo  ! itx/
   enddo  ! ity/
 
@@ -936,11 +927,11 @@ subroutine calcWatsysCorresp()
   do ity = 1, NTY
   do itx = 1, NTX
     f_bsnmap_jflw = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
-    if( access(f_bsnmap_jflw,' ') /= 0 ) cycle
+    if( file_exists(f_bsnmap_jflw) ) cycle
     call logmsg(tilename(itx,ity))
 
     f_Jcdmap = get_f_map_tile(RESOLUTION_1SEC, 'Jaccard', itx, ity)
-    call traperr( rbin(Jcdmap, f_Jcdmap) )
+    call rbin(Jcdmap, f_Jcdmap)
 
     cx0 = MX/RES_RATIO * (itx-1)
     cy0 = MY/RES_RATIO * (ity-1)
@@ -970,7 +961,7 @@ subroutine calcWatsysCorresp()
 
   f_Jcdmap_lres = get_f_map_tile(RESOLUTION_1SEC, 'Jaccard_lres')
   call logmsg('Writing '//str(f_Jcdmap_lres))
-  call traperr( wbin(Jcdmap_lres, f_Jcdmap_lres) )
+  call wbin(Jcdmap_lres, f_Jcdmap_lres)
 
   deallocate(Jcdmap, Jcdmap_lres)
 

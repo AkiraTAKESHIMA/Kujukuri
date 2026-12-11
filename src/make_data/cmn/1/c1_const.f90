@@ -4,7 +4,7 @@ module c1_const
 
   ! Directory
   character(CLEN_PATH), parameter :: DIR_TOP = '/data10/atakeshima/Kujukuri'
-  character(CLEN_PATH), parameter :: DIR_DAT = trim(DIR_TOP)//'/data'
+  character(CLEN_PATH), parameter :: DIR_DATA = trim(DIR_TOP)//'/data'
 
   ! SPRING
   character(CLEN_PATH), parameter :: DIR_SPRING_MAIN = trim(DIR_TOP)//'/src/SPRING/main/std'
@@ -43,6 +43,8 @@ module c1_const
 
   ! Distance
   real(8), parameter :: DIST_MISS = -9999.d0
+
+  real(8), parameter :: BASIN_AREA_THRESH_M2 = 100.d0  ![m2]
 
   ! Eearth's shape
   character(CLEN_VAR), parameter :: EARTH_GEOSYS = EARTH_GEOSYS__WGS84

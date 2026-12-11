@@ -31,13 +31,13 @@ contains
 !
 !===============================================================
 subroutine get_varopt(&
-  meshType, mode, task, &
+  domainType, mode, task, &
   dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
   dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_varopt'
-  character(*), intent(in) :: meshType
+  character(*), intent(in) :: domainType
   integer, intent(in) :: mode
   character(*), intent(in) :: task
   character(*), intent(out) :: dir1_elv_in, dir2_elv_in, &
@@ -60,16 +60,16 @@ subroutine get_varopt(&
   ! 23: StrRank  | rmtoporiv -> fitdir -> rmobsriv -> fildep
   !-------------------------------------------------------------
   if( mode == MODE_TOPOMODIFICATION__AUTO )then
-    selectcase( meshType )
-    case( MESHTYPE__TILE )
+    selectcase( domainType )
+    case( DOMAINTYPE__TILE )
       mode_ = 1
-    case( CATMTYPE__BASIN )
+    case( DOMAINTYPE__BASIN )
       mode_ = 11
-    case( CATMTYPE__NETWORK, &
-          CATMTYPE__NETWORKSET )
+    case( DOMAINTYPE__NETWORK, &
+          DOMAINTYPE__NETWORKSET )
       mode_ = 23
     case default
-      call errend(ERROR_CODE__VALUE, 'meshType == '//str(meshType))
+      call errend(ERROR_CODE__VALUE, 'domainType == '//str(domainType))
     endselect
   else
     mode_ = mode
@@ -120,9 +120,9 @@ subroutine get_varopt(&
   !-------------------------------------------------------------
   ! Case: J-FlwDir tile
   case( 1 )
-    if( meshType /= 'tile' )then
+    if( domainType /= DOMAINTYPE__TILE )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+        str(mode_)//' cannot be selected when domainType == '//str(domainType))
     endif
 
     selectcase( task )
@@ -147,9 +147,9 @@ subroutine get_varopt(&
   ! Case: J-FlwDir catchment
   ! - fildep
   case( 10 )
-    if( meshType /= CATMTYPE__BASIN )then
+    if( domainType /= DOMAINTYPE__BASIN )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+        str(mode_)//' cannot be selected when domainType == '//str(domainType))
     endif
 
     selectcase( task )
@@ -186,7 +186,7 @@ subroutine get_varopt(&
     case( 'removeRiverChannelEffect' )
       call errend(ERROR_CODE__VALUE, &
         'The process "'//str(task)//'" is not done in the modification mode '//&
-        str(mode_)//' for the mesh type "'//str(meshType)//'".')
+        str(mode_)//' for the domain type "'//str(domainType)//'".')
 
     ! IN: elv_RMTOPORIV, dir
     ! OUT: elv_FILDEP
@@ -222,9 +222,9 @@ subroutine get_varopt(&
   ! Case: J-FlwDir catchment
   ! - rmtoporiv -> fildep
   case( 11 )
-    if( meshType /= CATMTYPE__BASIN )then
+    if( domainType /= DOMAINTYPE__BASIN )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+        str(mode_)//' cannot be selected when domainType == '//str(domainType))
     endif
 
     selectcase( task )
@@ -262,7 +262,7 @@ subroutine get_varopt(&
     case( 'removeRiverChannelEffect' )
       call errend(ERROR_CODE__VALUE, &
         'The process "'//str(task)//'" is not done in the modification mode '//&
-        str(mode_)//' for the mesh type "'//str(meshType)//'".')
+        str(mode_)//' for the domain type "'//str(domainType)//'".')
 
     ! IN: elv_RMTOPORIV, dir
     ! OUT: elv_FILDEP
@@ -298,10 +298,10 @@ subroutine get_varopt(&
   ! Case 3: StrRank catchment
   ! - fitdir -> fildep
   case( 20 )
-    if( meshType /= CATMTYPE__NETWORK .and. &
-        meshType /= CATMTYPE__NETWORKSET )then
+    if( domainType /= DOMAINTYPE__NETWORK .and. &
+        domainType /= DOMAINTYPE__NETWORKSET )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+        str(mode_)//' cannot be selected when domainType == '//str(domainType))
     endif
 
     selectcase( task )
@@ -351,7 +351,7 @@ subroutine get_varopt(&
     case( 'removeRiverChannelEffect' )
       call errend(ERROR_CODE__VALUE, &
         'The process "'//str(task)//'" is not done in the modification mode '//&
-        str(mode_)//' for the mesh type "'//str(meshType)//'".')
+        str(mode_)//' for the domain type "'//str(domainType)//'".')
 
     ! IN: elv_RMOBSRIV, dir_FITDIR
     ! OUT: elv_FILDEP
@@ -387,10 +387,10 @@ subroutine get_varopt(&
   ! Case 3: StrRank catchment
   ! - fitdir -> rmobsriv -> fildep
   case( 21 )
-    if( meshType /= CATMTYPE__NETWORK .and. &
-        meshType /= CATMTYPE__NETWORKSET )then
+    if( domainType /= DOMAINTYPE__NETWORK .and. &
+        domainType /= DOMAINTYPE__NETWORKSET )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+        str(mode_)//' cannot be selected when domainType == '//str(domainType))
     endif
 
     selectcase( task )
@@ -484,10 +484,10 @@ subroutine get_varopt(&
   ! Case: StrRank catchment
   ! - rmtoporiv -> fitdir -> fildep
   case( 22 )
-    if( meshType /= CATMTYPE__NETWORK .and. &
-        meshType /= CATMTYPE__NETWORKSET )then
+    if( domainType /= DOMAINTYPE__NETWORK .and. &
+        domainType /= DOMAINTYPE__NETWORKSET )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+        str(mode_)//' cannot be selected when domainType == '//str(domainType))
     endif
 
     selectcase( task )
@@ -537,7 +537,7 @@ subroutine get_varopt(&
     case( 'removeRiverChannelEffect' )
       call errend(ERROR_CODE__VALUE, &
         'The process "'//str(task)//'" is not done in the modification mode '//&
-        str(mode_)//' for the mesh type "'//str(meshType)//'".')
+        str(mode_)//' for the domain type "'//str(domainType)//'".')
 
     ! IN: elv_RMOBSRIV, dir_FITDIR
     ! OUT: elv_FILDEP
@@ -573,10 +573,10 @@ subroutine get_varopt(&
   ! Case: StrRank catchment
   ! - rmtoporiv -> fitdir -> rmobsriv -> fildep
   case( 23 )
-    if( meshType /= CATMTYPE__NETWORK .and. &
-        meshType /= CATMTYPE__NETWORKSET )then
+    if( domainType /= DOMAINTYPE__NETWORK .and. &
+        domainType /= DOMAINTYPE__NETWORKSET )then
       call errend(ERROR_CODE__CONDITION, 'Modification mode '//&
-        str(mode_)//' cannot be selected when meshType == '//str(meshType))
+        str(mode_)//' cannot be selected when domainType == '//str(domainType))
     endif
 
     selectcase( task )
