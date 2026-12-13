@@ -53,7 +53,7 @@ subroutine calcUpperArea(&
     strnk_get_f_lst_networks_mesh, &
     strnk_get_f_network_mesh
   use c3_joint_const
-  use c3_joint_util, only: &
+  use c3_joint_data, only: &
     get_varopt
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'calcUpperArea'
@@ -148,7 +148,7 @@ subroutine calcUpperArea(&
 
     if( id == '' )then
       f = strnk_get_f_lst_networks_mesh(resl)
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nCatm
       do jCatm = 1, nCatm
@@ -223,7 +223,7 @@ subroutine prep_basin(id, is_done)
   call realloc(upg, (/gxs,gys/), (/gxe,gye/), clear=.true.)
 
   f = jflw_get_f_map_basin(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(fdr, f)
 
   call logext()
@@ -245,12 +245,12 @@ subroutine output_basin(id)
   call logent('Saving data')
 
   f = jflw_get_f_map_basin(resl, 'upa', id, dir1_fdr_out, dir2_fdr_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(upa(gxs:gxe,gys:gye), f, dtype=DTYPE_REAL, replace=.true.)
 
   f = jflw_get_f_map_basin(resl, 'upg', id, dir1_fdr_out, dir2_fdr_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(upg(gxs:gxe,gys:gye), f, replace=.true.)
 
@@ -295,7 +295,7 @@ subroutine prep_network(id, is_done)
   call realloc(upg, (/gxs,gys/), (/gxe,gye/), clear=.true.)
 
   f = strnk_get_f_network_mesh(resl, 'dir', id, dir1_fdr_out, dir2_fdr_out)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(fdr, f)
 
   call logext()
@@ -317,12 +317,12 @@ subroutine output_network(id)
   call logent('Saving data')
 
   f = strnk_get_f_network_mesh(resl, 'upa', id, dir1_fdr_out, dir2_fdr_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(upa(gxs:gxe,gys:gye), f, dtype=DTYPE_REAL, replace=.true.)
 
   f = strnk_get_f_network_mesh(resl, 'upg', id, dir1_fdr_out, dir2_fdr_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(upg(gxs:gxe,gys:gye), f, replace=.true.)
 
@@ -581,7 +581,7 @@ subroutine removeRiverChannelEffect(&
     strnk_read_network_mesh_domain, &
     strnk_get_f_lst_networks_mesh, &
     strnk_get_f_network_mesh
-  use c3_joint_util, only: &
+  use c3_joint_data, only: &
     get_varopt
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'removeRiverChannelEffect'
@@ -715,7 +715,7 @@ subroutine removeRiverChannelEffect(&
 
     if( id == '' )then
       f = strnk_get_f_lst_networks_mesh(resl)
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nCatm
       read(un,*)
@@ -914,7 +914,7 @@ subroutine output_tile(tilename)
   call logent('Saving data')
 
   f = jflw_get_f_map_tile(resl, 'elv', tx, ty, dir2_elv_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(aelv(gxs_tile:gxe_tile,gys_tile:gye_tile), f, dtype=DTYPE_REAL)
 
@@ -953,11 +953,11 @@ subroutine prep_basin(id, is_done)
   call realloc(aelv, (/gxs,gys/), (/gxe,gye/))
 
   f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = jflw_get_f_map_basin(resl, 'upa', id, dir1_fdr_in, dir2_fdr_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(upa, f, dtype=DTYPE_REAL)
 
   mx_margin = 0
@@ -978,7 +978,7 @@ subroutine output_basin(id)
   call logent('Saving data')
 
   f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(aelv, f, dtype=DTYPE_REAL, replace=.true.)
 
@@ -1017,11 +1017,11 @@ subroutine prep_network(id, is_done)
   call realloc(aelv, (/gxs,gys/), (/gxe,gye/))
 
   f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = strnk_get_f_network_mesh(resl, 'upa', id, dir1_fdr_in, dir2_fdr_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(upa, f, dtype=DTYPE_REAL)
 
   mx_margin = 0
@@ -1042,7 +1042,7 @@ subroutine output_network(id)
   call logent('Saving data')
 
   f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(aelv, f, dtype=DTYPE_REAL, replace=.true.)
 
@@ -1435,7 +1435,7 @@ subroutine fillDepressions(&
     strnk_get_f_lst_networks_mesh, &
     strnk_get_f_network_mesh
   use c3_joint_const
-  use c3_joint_util, only: &
+  use c3_joint_data, only: &
     get_varopt
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'fillDepressions'
@@ -1511,7 +1511,7 @@ subroutine fillDepressions(&
 
     if( id == '' )then
       f = strnk_get_f_lst_networks_mesh(resl)
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nNwk
       read(un,*)
@@ -1587,11 +1587,11 @@ subroutine prep_basin(id, is_done)
   call realloc(aelv, (/gxs,gys/), (/gxe,gye/), clear=.true.)
 
   f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = jflw_get_f_map_basin(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(fdr, f)
 
   call logext()
@@ -1609,7 +1609,7 @@ subroutine output_basin(id)
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   f = jflw_get_f_map_basin(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(elv, f, dtype=DTYPE_REAL, replace=.true.)
   !-------------------------------------------------------------
@@ -1648,11 +1648,11 @@ subroutine prep_network(id, is_done)
   call realloc(aelv, (/gxs,gys/), (/gxe,gye/), clear=.true.)
 
   f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_in, dir2_elv_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = strnk_get_f_network_mesh(resl, 'dir', id, dir1_fdr_in, dir2_fdr_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(fdr, f, dtype=DTYPE_INT1)
 
   call logext()
@@ -1670,7 +1670,7 @@ subroutine output_network(id)
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
   f = strnk_get_f_network_mesh(resl, 'elv', id, dir1_elv_out, dir2_elv_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(elv, f, dtype=DTYPE_REAL, replace=.true.)
   !-------------------------------------------------------------
@@ -2056,7 +2056,7 @@ subroutine scaleUp(&
     strnk_write_network_mesh_domain, &
     strnk_get_f_lst_networks_mesh  , &
     strnk_get_f_network_mesh
-  use c3_joint_util, only: &
+  use c3_joint_data, only: &
     get_varopt
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'scaleUp'
@@ -2143,7 +2143,7 @@ subroutine scaleUp(&
 
     if( id == '' )then
       f = strnk_get_f_lst_networks_mesh(resl_in)
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nCatm
       read(un,*)
@@ -2229,12 +2229,12 @@ subroutine output_basin(id)
   )
 
   f_elv = jflw_get_f_map_basin(resl_out, 'elv', id, dir1_elv_out, dir2_elv_out)
-  call logmsg('Writing '//str(f_elv))
+  call logmsg('Writing '//dataPath(f_elv))
   call mkdir(dirname(f_elv))
   call wbin(elv2, f_elv, replace=.true.)
 
   f_fdr = jflw_get_f_map_basin(resl_out, 'dir', id, dir1_fdr_out, dir2_fdr_out)
-  call logmsg('Writing '//str(f_fdr))
+  call logmsg('Writing '//dataPath(f_fdr))
   call mkdir(dirname(f_fdr))
   call wbin(fdr2, f_fdr, replace=.true.)
 
@@ -2298,12 +2298,12 @@ subroutine output_network(id)
   )
 
   f_elv = strnk_get_f_network_mesh(resl_out, 'elv', id, dir1_elv_out, dir2_elv_out)
-  call logmsg('Writing '//str(f_elv))
+  call logmsg('Writing '//dataPath(f_elv))
   call mkdir(dirname(f_elv))
   call wbin(elv2, f_elv, replace=.true.)
 
   f_fdr = strnk_get_f_network_mesh(resl_out, 'dir', id, dir1_fdr_out, dir2_fdr_out)
-  call logmsg('Writing '//str(f_fdr))
+  call logmsg('Writing '//dataPath(f_fdr))
   call mkdir(dirname(f_fdr))
   call wbin(fdr2, f_fdr, replace=.true.)
 
@@ -2446,9 +2446,9 @@ subroutine scaleUp__core(&
   elv(:,:) = ELV_MISS
   fdr(:,:) = FDR__MISS
   upg(:,:) = UPG_MISS
-  call logmsg('Reading '//str(f_elv))
-  call logmsg('Reading '//str(f_fdr))
-  call logmsg('Reading '//str(f_upg))
+  call logmsg('Reading '//dataPath(f_elv))
+  call logmsg('Reading '//dataPath(f_fdr))
+  call logmsg('Reading '//dataPath(f_upg))
   call rbin(elv(xs:xe,ys:ye), f_elv, dtype=DTYPE_REAL)
   call rbin(fdr(xs:xe,ys:ye), f_fdr, dtype=DTYPE_INT1)
   call rbin(upg(xs:xe,ys:ye), f_upg)

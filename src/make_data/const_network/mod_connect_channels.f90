@@ -2008,7 +2008,7 @@ subroutine connectChannels_core(&
 
   f_lst_tiled_idx = get_f_lst_tiled_idx(nlni_tilename(tx,ty))
   if( access(f_lst_tiled_idx,' ') /= 0 )then
-    call logmsg('File not found: '//str(f_lst_tiled_idx))
+    call logmsg('File not found: '//dataPath(f_lst_tiled_idx))
     call logret(PRCNAM, MODNAM)
     return
   endif

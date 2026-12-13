@@ -29,6 +29,11 @@ module c3_joint_io
   !public :: get_f_nwk_map
   !public :: get_f_nwk_map_rri
   !public :: get_f_chn_rri
+
+  ! Model data
+  public :: get_f_model_network_centerline
+  public :: get_f_model_network_meshisct
+  public :: get_f_model_crosssection
   !-------------------------------------------------------------
   ! Interfaces
   !-------------------------------------------------------------
@@ -198,6 +203,64 @@ character(CLEN_PATH) function get_f_chn_rri(&
 
   f = joinpath(get_dir_nwk(resl, uid), 'chn_rri.txt')
 end function get_f_chn_rri
+!===============================================================
+!
+!===============================================================
+!
+!
+!
+!
+!
+!===============================================================
+!
+!===============================================================
+character(CLEN_PATH) function get_f_model_network_centerline(&
+  modelNetworkName, id &
+) result(f)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_network_centerline'
+  character(*), intent(in) :: modelNetworkName
+  character(*), intent(in) :: id
+
+  f = joinpath(DIR_JOINT, 'model_network_centerline', &
+    modelNetworkName, str(id)//'.txt')
+end function get_f_model_network_centerline
+!===============================================================
+!
+!===============================================================
+character(CLEN_PATH) function get_f_model_crosssection(&
+  modelNetworkName, crossSectionName, var, id &
+) result(f)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_crosssection'
+  character(*), intent(in) :: modelNetworkName
+  character(*), intent(in) :: crossSectionName
+  character(*), intent(in) :: var
+  character(*), intent(in) :: id
+
+  f = joinpath(DIR_JOINT, 'model_network_crssct', &
+    modelNetworkName, crossSectionName, var, str(id)//'.bin')
+end function get_f_model_crosssection
+!===============================================================
+!
+!===============================================================
+character(CLEN_PATH) function get_f_model_network_meshisct(&
+  modelNetworkName, crossSectionName, &
+  meshType, resl, id, ext &
+) result(f)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_network_meshisct'
+  character(*), intent(in) :: modelNetworkName
+  character(*), intent(in) :: crossSectionName
+  character(*), intent(in) :: meshType
+  character(*), intent(in) :: resl
+  character(*), intent(in) :: id
+  character(*), intent(in) :: ext
+
+  f = joinpath(DIR_JOINT, 'model_network_meshisct', &
+    modelNetworkName, crossSectionName, &
+    meshType, resl, ext, str(id)//'.'//str(ext))
+end function get_f_model_network_meshisct
 !===============================================================
 !
 !===============================================================

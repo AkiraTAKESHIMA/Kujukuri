@@ -74,7 +74,7 @@ subroutine fitFlwDirToRiverNetwork(&
   use c3_strnk_io, only: &
     strnk_get_f_lst_networks_channel
   use c3_jflw_const
-  use c3_joint_util, only: &
+  use c3_joint_data, only: &
     get_varopt
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'fitFlwDirToRiverNetwork'
@@ -114,7 +114,7 @@ subroutine fitFlwDirToRiverNetwork(&
 
     if( id == '' )then
       f = strnk_get_f_lst_networks_channel()
-      call logmsg('Reading '//str(f))
+      call logmsg('Reading '//dataPath(f))
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nBasin
       read(un,*)
@@ -310,7 +310,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
   ! Intersections
   f = get_f_network_meshisct(MESHTYPE__JFLW, resl, id)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
 
   open(newunit=un, file=f, form='unformatted', access='sequential', status='old')
   read(un)  ! nCh
@@ -350,15 +350,15 @@ subroutine fitFlwDirToRiverNetwork__network(&
   allocate(rel(nwk%gxs:nwk%gxe,nwk%gys:nwk%gye))
 
   f = get_f_network_mesh(resl, 'dir', id, dir=dir1_fdr_in, opt_var=dir2_fdr_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(fdr, f)
 
   f = get_f_network_mesh(resl, 'elv', id, dir=dir1_elv_in, opt_var=dir2_elv_in)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(elv, f, dtype=DTYPE_REAL)
 
   f = get_f_network_mesh(resl, 'rel', id)
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   call rbin(rel, f)
 
   call logext()
@@ -1071,16 +1071,16 @@ subroutine fitFlwDirToRiverNetwork__network(&
   call logent('Saving data')
 
   f = get_f_network_mesh(resl, 'dir', id, dir=dir1_fdr_out, opt_var=dir2_fdr_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(fdr, f, replace=.true.)
 
   f = get_f_network_mesh(resl, 'elv', id, dir=dir1_elv_out, opt_var=dir2_elv_out)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(elv, f, dtype=DTYPE_REAL, replace=.true.)
 
-  call logmsg('Saved '//str(f_report))
+  call logmsg('Saved '//dataPath(f_report))
   close(un_report)
 
   call logext()

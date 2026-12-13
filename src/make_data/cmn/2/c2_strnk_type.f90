@@ -15,7 +15,7 @@ module c2_strnk_type
   type cmn_meshisct_
     integer :: n
     integer, pointer :: gx(:), gy(:)
-    real(8), pointer :: leng(:)
+    real(8), pointer :: val(:)
     integer :: gxs, gxe, gys, gye
   end type
 

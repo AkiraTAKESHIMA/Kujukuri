@@ -6,6 +6,7 @@ module mod_calc_watsys_corresp
   use lib_array
   use lib_math
   use c1_const
+  use c1_util
   implicit none
   private
   !-------------------------------------------------------------
@@ -100,7 +101,7 @@ subroutine calcWatsysAreas()
     if( mod(filesize(f_grdara),8) /= 0 )then
       call errend(ERROR_CODE__CONDITION, &
         'File size is invalid.'//&
-      '\n  path: '//str(f_grdara)//&
+      '\n  path: '//dataPath(f_grdara)//&
       '\n  size: '//str(filesize(f_grdara)))
     endif
     nij_this = int(filesize(f_grdara) / 8,4)
@@ -155,7 +156,7 @@ subroutine calcWatsysAreas()
   dgt_idx = dgt(grdidx(:nij), DGT_OPT_MAX)
 
   f_lst_bsnara_all = joinpath(DIR_PRD, 'bsnara/all.txt')
-  call logmsg('Writing '//str(f_lst_bsnara_all))
+  call logmsg('Writing '//dataPath(f_lst_bsnara_all))
   open(newunit=un, file=f_lst_bsnara_all, status='replace')
   write(un,"(1x,a,1x,i0)") 'nBsn', nij
   write(un,"(1x,a)") 'id area(m2)'
@@ -189,7 +190,7 @@ subroutine write_conf()
   call wl('  south: '//str(south_of_ty(ity),'f11.7'))
   call wl('  north: '//str(north_of_ty(ity),'f11.7'))
   call wl('  is_south_to_north: false')
-  call wl('  fin_rstidx: "'//str(f_wsCode)//'"')
+  call wl('  fin_rstidx: "'//dataPath(f_wsCode)//'"')
   call wl('  idx_miss: '//str(WSCODE_MISS_I))
   call wl('')
   call wl('  out_form: auto')
@@ -367,7 +368,7 @@ subroutine write_conf_remap()
   call wl('  east: '//str(nlni_east_of_tx(jtx),'f12.7'))
   call wl('  south: '//str(nlni_south_of_ty(jty),'f12.7'))
   call wl('  north: '//str(nlni_north_of_ty(jty),'f12.7'))
-  call wl('  fin_rstidx: "'//str(f_nlni)//'"')
+  call wl('  fin_rstidx: "'//dataPath(f_nlni)//'"')
   call wl('  idx_miss: '//str(NLNI_WSCODE_MISS_I))
   call wl('  is_south_to_north: true')
   call wl('[end]')
@@ -379,7 +380,7 @@ subroutine write_conf_remap()
   call wl('  east: '//str(east,'f12.7'))
   call wl('  south: '//str(south,'f12.7'))
   call wl('  north: '//str(north,'f12.7'))
-  call wl('  fin_rstidx: "'//str(f_jflw)//'"')
+  call wl('  fin_rstidx: "'//dataPath(f_jflw)//'"')
   call wl('  idx_miss: '//str(BSN_MISS))
   call wl('  is_south_to_north: false')
   call wl('[end]')
@@ -524,8 +525,8 @@ subroutine mergeWsCodeRemappingTables()
   call write_conf_merge_tail()
 
   call logmsg('Executing SPRING program.')
-  call logmsg('  Conf: '//str(f_conf))
-  call logmsg('  Log : '//str(f_log))
+  call logmsg('  Conf: '//dataPath(f_conf))
+  call logmsg('  Log : '//dataPath(f_log))
   call execute_command_line(&
          trim(PROG_SPRING_MERGE)//&
          ' '//trim(f_conf)//' > '//trim(f_log))
@@ -689,7 +690,7 @@ subroutine calcWatsysCorresp()
   call logent('Reading basin data')
 
   f_lst_bsnara_jflw = joinpath(DIR_TILED, 'id_area.txt')
-  call logmsg('Reading '//str(f_lst_bsnara_jflw))
+  call logmsg('Reading '//dataPath(f_lst_bsnara_jflw))
   open(newunit=un, file=f_lst_bsnara_jflw, status='old')
   read(un,*) c_, nbsn
   allocate(bsnid(nbsn), bsnara(nbsn))
@@ -730,7 +731,7 @@ subroutine calcWatsysCorresp()
   call logent('Computing Jaccard indices of basins')
 
   f_lst_jaccard = get_f_lst_all(RESOLUTION_1SEC, 'Jaccard')
-  call logmsg('Writing '//str(f_lst_jaccard))
+  call logmsg('Writing '//dataPath(f_lst_jaccard))
   open(newunit=un, file=f_lst_jaccard, status='replace')
   write(un,"(1x,a,1x,i0,1x,a,1x,es9.2,1x,a,1x,f6.3)") &
         'nbsn', nbsn_max, 'bsnara_thresh(m2)', BSNARA_THRESH, &
@@ -854,7 +855,7 @@ subroutine calcWatsysCorresp()
   enddo  ! ibsn/
 
   close(un)
-  call logmsg('Saved '//str(f_lst_jaccard))
+  call logmsg('Saved '//dataPath(f_lst_jaccard))
 
   nullify(Jcd)
   deallocate(Jaccard, arg)
@@ -903,7 +904,7 @@ subroutine calcWatsysCorresp()
     enddo  ! iy/
 
     f_Jcdmap = get_f_map_tile(RESOLUTION_1SEC, 'Jaccard', itx, ity)
-    call logmsg('Writing '//str(f_Jcdmap))
+    call logmsg('Writing '//dataPath(f_Jcdmap))
     call wbin(Jcdmap, f_Jcdmap)
   enddo  ! itx/
   enddo  ! ity/
@@ -960,7 +961,7 @@ subroutine calcWatsysCorresp()
   call logmsg('Shape: ('//str(shape(Jcdmap_lres),',')//')')
 
   f_Jcdmap_lres = get_f_map_tile(RESOLUTION_1SEC, 'Jaccard_lres')
-  call logmsg('Writing '//str(f_Jcdmap_lres))
+  call logmsg('Writing '//dataPath(f_Jcdmap_lres))
   call wbin(Jcdmap_lres, f_Jcdmap_lres)
 
   deallocate(Jcdmap, Jcdmap_lres)

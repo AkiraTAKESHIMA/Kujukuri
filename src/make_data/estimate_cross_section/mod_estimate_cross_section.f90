@@ -9,12 +9,13 @@ module mod_estimate_cross_section
   use c1_const
   use c1_type
   use c1_util, only: &
-        slonlat, &
-        sBBox
+    dataPath, &
+    slonlat, &
+    sBBox
   use c2_nlni_const, only: &
-        DGT_WSCODE
+    DGT_WSCODE
   use c2_strnk_const, only: &
-        DGT_NWKUID
+    DGT_NWKUID
   implicit none
   private
   !-------------------------------------------------------------
@@ -552,7 +553,7 @@ recursive subroutine determineChannelScale(uid)
   ! Output
   !-------------------------------------------------------------
   f = get_f_network_channelscale(nwk%uid)
-  call logmsg('Writing '//str(f))
+  call logmsg('Writing '//dataPath(f))
   call traperr( wbin(nwk%channel(:)%upa, f, rec=1, replace=.true.) )
   call traperr( wbin(nwk%channel(:)%scale, f, rec=2) )
   !-------------------------------------------------------------
@@ -715,7 +716,7 @@ subroutine estimate_by_upa_downleng(&
   allocate(levee(nCh))
 
   f_scale = get_f_network_channelscale(uid)
-  call logmsg('Reading '//str(f_scale))
+  call logmsg('Reading '//dataPath(f_scale))
   call traperr( rbin(scale, f_scale, rec=2) )
   scale = scale * 1d-6  ! [m2] -> [km2]
 
@@ -732,10 +733,10 @@ subroutine estimate_by_upa_downleng(&
   call print_stats(depth, 'depth')
   call print_stats(levee, 'levee')
 
-  call logmsg('Writing '//str(f_width))
-  call logmsg('Writing '//str(f_hight))
-  call logmsg('Writing '//str(f_depth))
-  call logmsg('Writing '//str(f_levee))
+  call logmsg('Writing '//dataPath(f_width))
+  call logmsg('Writing '//dataPath(f_hight))
+  call logmsg('Writing '//dataPath(f_depth))
+  call logmsg('Writing '//dataPath(f_levee))
   call traperr( wbin(width, f_width, replace=.true.) )
   call traperr( wbin(hight, f_hight, replace=.true.) )
   call traperr( wbin(depth, f_depth, replace=.true.) )
@@ -760,7 +761,7 @@ logical function if_return(f) result(res)
   res = .false.
   if( access(f, ' ') == 0 )then
     res = .true.
-    call logmsg('File already exists: '//str(f))
+    call logmsg('File already exists: '//dataPath(f))
     call logret(PRCNAM, MODNAM)
   endif
 end function if_return

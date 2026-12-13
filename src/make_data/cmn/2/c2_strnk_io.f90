@@ -31,14 +31,17 @@ module c2_strnk_io
   public :: get_f_stream_dbf
   public :: get_f_rivernode_shp
   public :: get_f_rivernode_dbf
+
   public :: get_f_lst_tiled_idx
   public :: get_f_lst_tiled_id
+
   public :: get_f_lst_tmp_networks
   public :: get_f_lst_tmp_networks_separation
   public :: get_f_tmp_networks_fmt
   public :: get_f_tmp_network_entity
   public :: get_f_tmp_network_channel
   public :: get_f_tmp_network_separation
+
   public :: get_f_lst_networks_channel
   public :: get_f_lst_networks_mesh
   public :: get_f_network_channel
@@ -46,8 +49,7 @@ module c2_strnk_io
   public :: get_f_network_mesh
   public :: get_f_network_channelscale
   public :: get_f_network_crosssection
-  public :: get_f_model_network
-  public :: get_f_model_crosssection
+
   public :: get_f_entdown
   public :: get_f_isct_basin
   public :: get_f_eval_basin
@@ -550,7 +552,7 @@ subroutine write_network_meshisct(meshType, resl, nwk)
     write(un) ci%n
     write(un) ci%gx
     write(un) ci%gy
-    write(un) ci%leng
+    write(un) ci%val
   enddo  ! jCh
 
   close(un)
@@ -611,10 +613,10 @@ subroutine read_network_meshisct(meshType, resl, nwk, info)
     read(un) ci%n
     allocate(ci%gx(ci%n))
     allocate(ci%gy(ci%n))
-    allocate(ci%leng(ci%n))
+    allocate(ci%val(ci%n))
     read(un) ci%gx
     read(un) ci%gy
-    read(un) ci%leng
+    read(un) ci%val
   enddo  ! jCh
 
   close(un)
@@ -945,32 +947,11 @@ end function get_f_network_crosssection
 !===============================================================
 !
 !===============================================================
-character(CLEN_PATH) function get_f_model_network(&
-    name, id &
-) result(f)
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_network'
-  character(*), intent(in) :: name
-  character(*), intent(in) :: id
-
-  f = joinpath(DIR_PRD, 'model_network', name, str(id)//'.txt')
-end function get_f_model_network
-!===============================================================
 !
-!===============================================================
-character(CLEN_PATH) function get_f_model_crosssection(&
-    name_network, name_crosssection, var, id &
-) result(f)
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_crosssection'
-  character(*), intent(in) :: name_network
-  character(*), intent(in) :: name_crosssection
-  character(*), intent(in) :: var
-  character(*), intent(in) :: id
-
-  f = joinpath(DIR_PRD, 'model_crosssection', &
-    name_network, name_crosssection, var, str(id)//'.bin')
-end function get_f_model_crosssection
+!
+!
+!
+!
 !===============================================================
 !
 !===============================================================

@@ -17,8 +17,8 @@ program main
   character(CLEN_KEY) :: resl
   character(CLEN_KEY) :: meshType
   real(8) :: leng
-  character(CLEN_PATH) :: name_network
-  character(CLEN_PATH) :: name_crssct
+  character(CLEN_PATH) :: modelNetworkName
+  character(CLEN_PATH) :: crossSectionName
 
   call logbgn('make_model_data', 'program')
   !-------------------------------------------------------------
@@ -42,41 +42,48 @@ program main
     call addarg('-id', '', '', .false., 'Network id')
     call parsearg()
 
-    name_network = arg_char('productName')
+    modelNetworkName = arg_char('productName')
     leng = arg_dble('leng')
     id = arg_char('-id')
 
-    call makeModelNetworkData(name_network, leng, id)
+    call makeModelNetworkData(modelNetworkName, leng, id)
 
-  ! Main Step 2. Calc intersections of model network and mesh
+  ! Main Step 2. Make cross section data of model network
+  !-------------------------------------------------------------
+  case( 'makeModelCrossSectionData' )
+    call addarg('modelNetworkName', 's', 'Model network name')
+    call addarg('crossSectionName', 's', 'Name of the river cross section')
+    call addarg('-id', '', '', .false., 'Network id')
+    call parsearg()
+
+    modelNetworkName = arg_char('modelNetworkName')
+    crossSectionName = arg_char('crossSectionName')
+    id = arg_char('-id')
+
+    call makeModelCrossSectionData(&
+      modelNetworkName, crossSectionName, id &
+    )
+
+  ! Main Step 2. Calc. intersections of model network and mesh
   !-------------------------------------------------------------
   case( 'calcMeshIntersections' )
     call addarg('modelNetworkName', 's', 'Model network name')
+    call addarg('crossSectionName', 's', 'Name of the river cross section')
     !call addarg('meshType', 's', 'Mesh type {'//str(MESHTYPE__JFLW)//'}')
     call addarg('resl', 's', 'Mesh resolution')
     call addarg('-id', '', '', .false., 'Network id')
     call parsearg()
 
-    name_network = arg_char('modelNetworkName')
+    modelNetworkName = arg_char('modelNetworkName')
+    crossSectionName = arg_char('crossSectionName')
     !meshType = arg_char('meshType')
     meshType = MESHTYPE__JFLW
     resl = arg_char('resl')
     id = arg_char('-id')
 
-    call calcMeshIntersections(name_network, meshType, resl, id)
-  !
-  !-------------------------------------------------------------
-  case( 'makeModelCrossSectionData' )
-    call addarg('name_network', 's', 'Product name of the model network data')
-    call addarg('name_crosssection', 's', 'Product name of the cross section data')
-    call addarg('-id', '', '', .false., 'Network id')
-    call parsearg()
-
-    name_network = arg_char('name_network')
-    name_crssct = arg_char('name_crosssection')
-    id = arg_char('-id')
-
-    call makeModelCrossSectionData(name_network, name_crssct, id)
+    call calcMeshIntersections(&
+      modelNetworkName, crossSectionName, meshType, resl, id &
+    )
 
   ! 
   !-------------------------------------------------------------
