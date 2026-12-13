@@ -47,13 +47,24 @@ module mod_make_model_data
     real(8) :: downleng
   end type
 
+  type bank_
+    real(8) :: lon1, lat1, lon2, lat2
+    type(meshisct_) :: meshisct
+  end type
+
+  type segment_
+    real(8) :: plon(4), plat(4)  ! surface, anti-clockwise
+    type(bank_) :: bank(2)  ! 1:left, 2:right
+    type(meshisct_) :: meshisct
+  end type
+
   type section_
     integer :: nPart
     integer, pointer :: jPt(:)
     real(8), pointer :: pos0(:), pos1(:)
-    type(edge_) :: edge(2)
     integer :: n
-    real(8), pointer :: lon(:), lat(:)
+    real(8), pointer :: lon(:), lat(:)  !(n)
+    type(edge_) :: edge(2)
     real(8) :: leng
   end type
 
@@ -62,6 +73,7 @@ module mod_make_model_data
     type(node_), pointer :: node(:)  !(2)
     integer :: nSec
     type(section_), pointer :: section(:)  !(nSec)
+    type(segment_), pointer :: segment(:)  !(n-1)
     type(meshisct_) :: meshisct
     real(8), pointer :: eleng(:)  !(n)
   end type
@@ -84,401 +96,10 @@ module mod_make_model_data
   real(8), parameter :: LENG_CUT_MIN = 1.d2  ! [m]
   real(8), parameter :: THRESH_RATIO_CUT = 0.5d0
   real(8), parameter :: RATIO_EFFECTIVE_LENG = 0.5d0
+
+  logical :: debug = .false.
   !-------------------------------------------------------------
 contains
-!===============================================================
-!
-!===============================================================
-subroutine convBin2RRI(&
-  catmType, resl, id, var, overwrite &
-)
-  use c3_joint_const
-  use c3_jflw_const, &
-    jflw_set_resolution => set_resolution
-  use c3_jflw_util, only: &
-    jflw_get_id_range
-  use c3_jflw_io, only: &
-    jflw_strid                      , &
-    jflw_read_basin_domain_from_each, &
-    jflw_get_f_map_basin
-  use c3_rri_const
-  use c3_rri_io, only: &
-    rri_get_f_data
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'convBin2RRI'
-  character(*), intent(in) :: catmType
-  character(*), intent(in) :: resl
-  character(*), intent(in) :: id
-  character(*), intent(in) :: var
-  logical, intent(in) :: overwrite
-
-  character(len_trim(var)) :: var_main, var_opt
-  integer(1), pointer :: dati1(:,:)
-  integer(4), pointer :: dati4(:,:)
-  real(4)   , pointer :: datr4(:,:)
-  integer(1) :: missi1
-  integer(4) :: missi4
-  real(4)    :: missr4
-  integer :: nx, ny, gxs, gxe, gys, gye
-  real(8) :: west, east, south, north
-  logical :: is_done
-  character(32) :: id_
-  integer :: id_int, idmin_int, idmax_int
-  character(CLEN_PATH) :: f, fout
-  character(CLEN_KEY) :: dtype
-
-  call logbgn(PRCNAM, MODNAM)
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  if( index(var,'_') == 0 )then
-    var_main = var
-    var_opt = ''
-  else
-    var_main = var(:index(var,'_')-1)
-    var_opt = var(index(var,'_')+1:)
-  endif
-
-  selectcase( var_main )
-  case( 'elv' )
-    dtype = DTYPE_REAL
-    missr4 = JFLW_ELV_MISS
-  case( 'dir' )
-    dtype = DTYPE_INT1
-    missi1 = JFLW_FDR__MISS
-  case( 'upg' )
-    dtype = DTYPE_INT4
-    missi4 = JFLW_UPG_MISS
-  case( 'upa' )
-    dtype = DTYPE_REAL
-    missr4 = JFLW_UPA_MISS
-  case default
-    call errend(ERROR_CODE__VALUE, 'var_main == '//str(var_main)//&
-      '(var == '//str(var)//')')
-  endselect
-
-  call jflw_set_resolution(resl)
-
-  nullify(dati1, dati4, datr4)
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  selectcase( catmType )
-  !-------------------------------------------------------------
-  ! Case: J-FlwDir Basin
-  case( CATMTYPE__BASIN )
-    if( id == '' )then
-      call errend(ERROR_CODE__VALUE, 'Id is missing.')
-      
-    elseif( index(id, '-') /= 0 )then
-      call jflw_get_id_range(id, idmin_int, idmax_int)
-      do id_int = idmin_int, idmax_int
-        id_ = jflw_strid(id_int)
-        call prep_basin(id_, is_done)
-        if( is_done ) cycle
-        call core()
-      enddo
-
-    else
-      call prep_basin(id, is_done)
-      if( .not. is_done )then
-        call core()
-      endif
-    endif
-
-  !-------------------------------------------------------------
-  ! Case: ERROR
-  case default
-
-  endselect
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  call realloc(dati1, 0)
-  call realloc(dati4, 0)
-  call realloc(datr4, 0)
-  !-------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-!---------------------------------------------------------------
-contains
-!---------------------------------------------------------------
-!
-!---------------------------------------------------------------
-subroutine prep_basin(id, is_done)
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'prep_basin'
-  character(*), intent(in) :: id
-  logical, intent(out) :: is_done
-
-  call logbgn(PRCNAM, MODNAM, '-p -x2')
-  !-------------------------------------------------------------
-  fout = rri_get_f_data(catmType, resl, var, id)
-
-  is_done = .not. overwrite .and. file_exists(fout)
-  if( is_done )then
-    call logmsg('Output file already exists: '//str(fout))
-    call logret(PRCNAM, MODNAM)
-    return
-  endif
-  !-------------------------------------------------------------
-  call jflw_read_basin_domain_from_each(&
-    resl, id, &
-    nx, ny, gxs, gxe, gys, gye, &
-    west, east, south, north, &
-    echo=.true. &
-  )
-
-  f = jflw_get_f_map_basin(resl, id, var)
-  call logmsg('Reading '//dataPath(f))
-
-  selectcase( dtype )
-  case( DTYPE_INT1 )
-    call realloc(dati1, (/gxs,gys/), (/gxe,gye/))
-    call rbin(dati1, f)
-  case( DTYPE_INT4 )
-    call realloc(dati4, (/gxs,gys/), (/gxe,gye/))
-    call rbin(dati4, f)
-  case( DTYPE_REAL )
-    call realloc(datr4, (/gxs,gys/), (/gxe,gye/))
-    call rbin(datr4, f)
-  case default
-    call errend(ERROR_CODE__VALUE, 'dtype == '//str(dtype))
-  endselect
-  !-------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-end subroutine prep_basin
-!---------------------------------------------------------------
-!
-!---------------------------------------------------------------
-subroutine core()
-  implicit none
-
-  selectcase( dtype )
-  !-------------------------------------------------------------
-  ! Case: int1 (fdr)
-  case( DTYPE_INT1 )
-    call convBin2RRI__core__fdr(&
-      fout, overwrite, &
-      nx, ny, west, south, JFLW_GRIDSIZE_LON, &
-      dati1, missi1 &
-    )
-  !-------------------------------------------------------------
-  ! Case: int4 (upg)
-  case( DTYPE_INT4 )
-    call convBin2RRI__core__int4(&
-      var, fout, overwrite, &
-      nx, ny, west, south, JFLW_GRIDSIZE_LON, &
-      dati4, missi4 &
-    )
-  !-------------------------------------------------------------
-  ! Case: real (elv, upa)
-  case( DTYPE_REAL )
-    call convBin2RRI__core__real(&
-      var, fout, overwrite, &
-      nx, ny, west, south, JFLW_GRIDSIZE_LON, &
-      datr4, missr4 &
-    )
-  !-------------------------------------------------------------
-  ! Case: ERROR
-  case default
-    call errend(ERROR_CODE__VALUE, 'dtype == '//str(dtype))
-  endselect
-end subroutine core
-!---------------------------------------------------------------
-!
-!---------------------------------------------------------------
-end subroutine convBin2RRI
-!===============================================================
-!
-!===============================================================
-subroutine convBin2RRI__core__fdr(&
-  f, overwrite, &
-  nx, ny, west, south, cellsize, &
-  dat, miss &
-)
-  use c3_joint_grid, only: &
-    conv_fdr_jflw2rri
-  use c3_rri_const
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'convBin2RRI__core__fdr'
-  character(*), intent(in) :: f
-  logical     , intent(in) :: overwrite
-  integer     , intent(in) :: nx, ny
-  real(8)     , intent(in) :: west, south
-  real(8)     , intent(in) :: cellsize
-  integer(1)  , intent(in) :: dat(:,:)
-  integer(1)  , intent(in) :: miss
-
-  integer(4) :: dat_rri(size(dat,1),size(dat,2))
-  integer :: iy
-  character(32) :: wfmt_val, wfmt
-  integer :: un
-
-  call logbgn(PRCNAM, MODNAM)
-  !-------------------------------------------------------------
-  if( .not. overwrite .and. file_exists(f) )then
-    call logmsg('Exists: '//dataPath(f))
-    call logret(PRCNAM, MODNAM)
-    return
-  endif
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  wfmt_val = RRI_FMT__FDR
-  wfmt = '('//str(nx)//'(1x,'//str(wfmt_val)//'))'
-
-  call conv_fdr_jflw2rri(dat, dat_rri)
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  wfmt = '('//str(nx)//'(1x,'//str(RRI_FMT__FDR)//'))'
-
-  call logmsg('Writing '//dataPath(f))
-  open(newunit=un, file=f, status='replace')
-
-  write(un,"(a)") 'ncols '//str(nx)
-  write(un,"(a)") 'nrows '//str(ny)
-  write(un,"(a)") 'xllcorner '//str(west,RRI_FMT__LONLAT)
-  write(un,"(a)") 'yllcorner '//str(south,RRI_FMT__LONLAT)
-  write(un,"(a)") 'cellsize '//str(cellsize,RRI_FMT__CELLSIZE)
-  write(un,"(a,1x,"//str(wfmt_val)//")") 'miss', miss
-  do iy = 1, ny
-    write(un,wfmt) dat(:,iy)
-  enddo
-
-  close(un)
-  !-------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-end subroutine convBin2RRI__core__fdr
-!===============================================================
-!
-!===============================================================
-subroutine convBin2RRI__core__int4(&
-  var, f, overwrite, &
-  nx, ny, west, south, cellsize, &
-  dat, miss &
-)
-  use c3_rri_const
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'convBin2RRI__core__int4'
-  character(*), intent(in) :: var
-  character(*), intent(in) :: f
-  logical     , intent(in) :: overwrite
-  integer     , intent(in) :: nx, ny
-  real(8)     , intent(in) :: west, south
-  real(8)     , intent(in) :: cellsize
-  integer(4)  , intent(in) :: dat(:,:)
-  integer(4)  , intent(in) :: miss
-
-  integer :: iy
-  character(32) :: wfmt_val, wfmt
-  integer :: un
-
-  call logbgn(PRCNAM, MODNAM)
-  !-------------------------------------------------------------
-  if( .not. overwrite .and. file_exists(f) )then
-    call logmsg('Exists: '//dataPath(f))
-    call logret(PRCNAM, MODNAM)
-    return
-  endif
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  selectcase( var )
-  case( 'upg' )
-    wfmt_val = RRI_FMT__UPG
-  case default
-    call errend(ERROR_CODE__VALUE, 'var == '//str(var))
-  endselect
-
-  wfmt = '('//str(nx)//'(1x,'//str(wfmt_val)//'))'
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  call logmsg('Writing '//dataPath(f))
-  open(newunit=un, file=f, status='replace')
-
-  write(un,"(a)") 'ncols '//str(nx)
-  write(un,"(a)") 'nrows '//str(ny)
-  write(un,"(a)") 'xllcorner '//str(west,RRI_FMT__LONLAT)
-  write(un,"(a)") 'yllcorner '//str(south,RRI_FMT__LONLAT)
-  write(un,"(a)") 'cellsize '//str(cellsize,RRI_FMT__CELLSIZE)
-  write(un,"(a,1x,"//str(wfmt_val)//")") 'miss', miss
-  do iy = 1, ny
-    write(un,wfmt) dat(:,iy)
-  enddo
-
-  close(un)
-  !-------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-end subroutine convBin2RRI__core__int4
-!===============================================================
-!
-!===============================================================
-subroutine convBin2RRI__core__real(&
-  var, f, overwrite, &
-  nx, ny, west, south, cellsize, &
-  dat, miss &
-)
-  use c3_rri_const
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'convBin2RRI__core__real'
-  character(*), intent(in) :: var
-  character(*), intent(in) :: f
-  logical     , intent(in) :: overwrite
-  integer     , intent(in) :: nx, ny
-  real(8)     , intent(in) :: west, south
-  real(8)     , intent(in) :: cellsize
-  real(4)     , intent(in) :: dat(:,:)
-  real(4)     , intent(in) :: miss
-
-  integer :: iy
-  character(32) :: wfmt_val, wfmt
-  integer :: un
-
-  call logbgn(PRCNAM, MODNAM)
-  !-------------------------------------------------------------
-  if( .not. overwrite .and. file_exists(f) )then
-    call logmsg('Exists: '//dataPath(f))
-    call logret(PRCNAM, MODNAM)
-    return
-  endif
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  selectcase( var )
-  case( 'elv' )
-    wfmt_val = RRI_FMT__ELV
-  case( 'upa' )
-    wfmt_val = RRI_FMT__UPA
-  case default
-    call errend(ERROR_CODE__VALUE, 'var == '//str(var))
-  endselect
-
-  wfmt = '('//str(nx)//'(1x,'//str(wfmt_val)//'))'
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  call logmsg('Writing '//dataPath(f))
-  open(newunit=un, file=f, status='replace')
-
-  write(un,"(a)") 'ncols '//str(nx)
-  write(un,"(a)") 'nrows '//str(ny)
-  write(un,"(a)") 'xllcorner '//str(west,RRI_FMT__LONLAT)
-  write(un,"(a)") 'yllcorner '//str(south,RRI_FMT__LONLAT)
-  write(un,"(a)") 'cellsize '//str(cellsize,RRI_FMT__CELLSIZE)
-  write(un,"(a,1x,"//str(wfmt_val)//")") 'miss', miss
-  do iy = 1, ny
-    write(un,wfmt) dat(:,iy)
-  enddo
-
-  close(un)
-  !-------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-end subroutine convBin2RRI__core__real
-!===============================================================
-!
-!===============================================================
 !
 !
 !
@@ -548,10 +169,11 @@ subroutine makeModelNetworkData__core(&
   use c2_strnk_io, only: &
     read_network         , &
     read_network_meshisct, &
-    get_f_network_channel, &
-    get_f_model_network  
+    get_f_network_channel
   use c2_strnk_util, only: &
     clear_cmn_network
+  use c3_joint_io, only: &
+    get_f_model_network_centerline
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'makeModelNetworkData__core'
   character(*), intent(in) :: productName
@@ -584,7 +206,7 @@ subroutine makeModelNetworkData__core(&
   real(8), parameter :: LENG_NEXT_LLIM = 1d-8
   real(8), parameter :: THRESH_DIST_BTW_POINTS = 1.d-3
 
-logical :: debug_this
+  !logical :: debug_this
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
@@ -860,7 +482,7 @@ logical :: debug_this
   !-------------------------------------------------------------
   ! Output
   !-------------------------------------------------------------
-  f = get_f_model_network(productName, nwk%id)
+  f = get_f_model_network_centerline(productName, nwk%id)
   call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   open(newunit=un, file=f, status='replace')
@@ -903,7 +525,7 @@ end subroutine makeModelNetworkData__core
 !
 !===============================================================
 subroutine calcMeshIntersections(&
-  modelNetworkName, meshType, resl, id &
+  modelNetworkName, crossSectionName, meshType, resl, id &
 )
   use c3_joint_const, only: &
     MESHTYPE__JFLW
@@ -914,6 +536,7 @@ subroutine calcMeshIntersections(&
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'calcMeshIntersections'
   character(*), intent(in) :: modelNetworkName
+  character(*), intent(in) :: crossSectionName
   character(*), intent(in) :: meshType
   character(*), intent(in) :: resl
   character(*), intent(in) :: id
@@ -962,7 +585,7 @@ subroutine core(id)
 
   call logmsg('Network '//str(id))
   call calcMeshIntersections__core(&
-    modelNetworkName, meshType, resl, id &
+    modelNetworkName, crossSectionName, meshType, resl, id &
   )
 end subroutine core
 !---------------------------------------------------------------
@@ -971,11 +594,12 @@ end subroutine calcMeshIntersections
 !
 !===============================================================
 subroutine calcMeshIntersections__core(&
-  modelNetworkName, meshType, resl, id &
+  modelNetworkName, crossSectionName, meshType, resl, id &
 )
+  use c1_grid, only: &
+    apprx_isct_with_parallel
   use c2_strnk_const
   use c2_strnk_io, only: &
-    get_f_model_network  , &
     read_network_mesh_domain
   use c2_jflw_const
   use c2_jflw_grid, only: &
@@ -987,36 +611,48 @@ subroutine calcMeshIntersections__core(&
     east_of_gx, &
     south_of_gy, &
     north_of_gy
+  use c3_joint_geometry, only: &
+    calc_segment_mesh_intersection
+  use c3_joint_io, only: &
+    get_f_model_network_centerline, &
+    get_f_model_network_meshisct
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'calcMeshIntersections__core'
   character(*), intent(in) :: modelNetworkName
+  character(*), intent(in) :: crossSectionName
   character(*), intent(in) :: meshType
   character(*), intent(in) :: resl
   character(*), intent(in) :: id
 
   type(network_) :: nwk
   type(channel_), pointer :: ch
+  type(segment_), pointer :: seg
+  type(bank_), pointer :: bank
+  type(meshisct_), pointer :: bmi, smi
   real(8) :: width
-  real(8), pointer :: lst_area(:)
-  integer, pointer :: lst_gx(:), lst_gy(:)
-  real(8), allocatable :: celara(:)
-  integer :: nCell, iCell
+  real(8), allocatable :: cellat(:), celara(:)
+  integer :: iCell
+  real(8), pointer :: frac(:)
   real(8), allocatable :: iarmap(:,:)
   real(8), allocatable :: ifrmap(:,:)
-  real(8), allocatable :: plon(:), plat(:)
   real(8) :: alon, alat
   real(8) :: rdlon, rdlat, dlon, dlat
   integer :: nx, ny, gxs, gxe, gys, gye, igx, igy
   real(8) :: west, east, south, north
   real(8) :: parea
   integer :: jCh
-  integer :: jPt
+  integer :: jSeg
+  integer :: iBank
+  integer :: info
+  character(5) :: c
 
   character(CLEN_PATH) :: f
   integer :: un
   character(1) :: c_
 
   logical :: debug_this
+  integer :: jCh_debug = 0
+  integer :: jSeg_debug = 0
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
@@ -1034,7 +670,7 @@ subroutine calcMeshIntersections__core(&
     echo=.true. &
   )
 
-  f = get_f_model_network(modelNetworkName, nwk%id)
+  f = get_f_model_network_centerline(modelNetworkName, nwk%id)
   call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
 
@@ -1060,75 +696,35 @@ subroutine calcMeshIntersections__core(&
     ch%node(1)%lat = ch%lat(1)
     ch%node(2)%lon = ch%lon(ch%n)
     ch%node(2)%lat = ch%lat(ch%n)
+
+    allocate(ch%segment(ch%n-1))
   enddo  ! jCh
 
   close(un)
 
   call logext()
   !-------------------------------------------------------------
-  ! Calc. intersection area
+  ! Calc. coords. of segments
   !-------------------------------------------------------------
-  call logent('Calculating intersection area')
-
-  ! Calc. grid area
-  !-------------------------------------------------------------
-  allocate(celara(gys:gye))
-  allocate(plat(gys:gye+1))
-
-  do igy = gys, gye
-    plat(igy) = north_of_gy(igy)
-  enddo
-  plat(gye+1) = south_of_gy(gye)
-
-  celara(:) = area_earth_rect(plat(:gye), plat(gys+1:)) * GRIDSIZE_LON*d2r
-  call logmsg('cell area: '//str((/minval(celara),maxval(celara)/),'',' - '))
-
-  deallocate(plat)
-
-  ! Calc. section width
-  !-------------------------------------------------------------
-  ! TMP
-  width = 5.d0
-
-  ! Calc. intersection area
-  !-------------------------------------------------------------
-  allocate(plon(4), plat(4))
-
-  allocate(iarmap(gxs:gxe,gys:gye))
-  allocate(ifrmap(gxs:gxe,gys:gye))
-  iarmap(:,:) = 0.d0
-
-  allocate(lst_area(100))
-  allocate(lst_gx(100))
-  allocate(lst_gy(100))
-
-  open(newunit=un, file='tmp/sections.txt', status='replace')
-  write(un,"(a)") 'channels '//str(nwk%nCh)
+  call logent('Calculating coords. of segments')
 
   do jCh = 1, nwk%nCh
     ch => nwk%channel(jCh)
 
-    !call logmsg('ch#'//str(jCh))
-    write(un,"(a)") 'ch#'//str(jCh)//' n '//str(ch%n-1)
+    ! TMP
+    width = 5.d0
 
-    do jPt = 1, ch%n-1
-      alon = ch%lon(jPt+1) - ch%lon(jPt)
-      alat = ch%lat(jPt+1) - ch%lat(jPt)
+    do jSeg = 1, ch%n-1
+      !if( dist_earth(ch%lon(jSeg), ch%lat(jSeg), ch%lon(jSeg+1), ch%lat(jSeg+1)) < 0.1 )then
+      !  call logmsg('ch#'//str(jCh)//' sec#'//str(jSeg)//'/'//str(ch%n)//&
+      !    ' '//slonlat(ch%lon(jSeg),ch%lat(jSeg))//' - '//slonlat(ch%lon(jSeg+1),ch%lat(jSeg+1)))
+      !endif
 
-      debug_this = jCh == 14 .and. jPt == 4
-
-      if( dist_earth(ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1)) < 0.1 )then
-        call logmsg('ch#'//str(jCh)//' sec#'//str(jPt)//'/'//str(ch%n)//&
-          ' '//slonlat(ch%lon(jPt),ch%lat(jPt))//' - '//slonlat(ch%lon(jPt+1),ch%lat(jPt+1)))
-      endif
-
-      if( debug_this )then
-        call logmsg('p#'//str(jPt,dgt(ch%n))//&
-          ' '//slonlat(ch%lon(jPt),ch%lat(jPt))//' - '//slonlat(ch%lon(jPt+1),ch%lat(jPt+1)))
-      endif
+      alon = ch%lon(jSeg+1) - ch%lon(jSeg)
+      alat = ch%lat(jSeg+1) - ch%lat(jSeg)
 
       call calc_coords_ortho(&
-        width/EARTH_R, (ch%lon(jPt)+ch%lon(jPt+1))*0.5d0*d2r, &
+        width/EARTH_R, (ch%lon(jSeg)+ch%lon(jSeg+1))*0.5d0*d2r, &
         alon*d2r, alat*d2r, &
         rdlon, rdlat &
       )
@@ -1142,41 +738,86 @@ subroutine calcMeshIntersections__core(&
 
       if( dlon == 0.d0 )then
         if( alon > 0.d0 )then
-          call get_section_edges(+1, -1, -1, +1)
+          call set_segment_coords(+1, -1, -1, +1)
         else
-          call get_section_edges(-1, +1, +1, -1)
+          call set_segment_coords(-1, +1, +1, -1)
         endif
       elseif( dlat == 0.d0 )then
         if( alat > 0.d0 )then
-          call get_section_edges(-1, +1, +1, -1)
+          call set_segment_coords(-1, +1, +1, -1)
         else
-          call get_section_edges(+1, -1, -1, +1)
+          call set_segment_coords(+1, -1, -1, +1)
         endif
       elseif( dlon > 0.d0 .eqv. dlat > 0.d0 )then
         if( alon > 0.d0 )then
-          call get_section_edges(+1, -1, -1, +1)
+          call set_segment_coords(+1, -1, -1, +1)
         else
-          call get_section_edges(-1, +1, +1, -1)
+          call set_segment_coords(-1, +1, +1, -1)
         endif
       else
         if( alon > 0.d0 )then
-          call get_section_edges(-1, +1, +1, -1)
+          call set_segment_coords(-1, +1, +1, -1)
         else
-          call get_section_edges(+1, -1, -1, +1)
+          call set_segment_coords(+1, -1, -1, +1)
         endif
       endif
 
-      call calc_intersection_one_section(&
-        plon, plat, &
+    enddo  ! jSeg
+  enddo  ! jCh
+
+  call logext()
+  !-------------------------------------------------------------
+  ! Calc. intersection area of surface and meshes
+  !-------------------------------------------------------------
+  call logent('Calculating intersections of surface and meshes')
+
+  ! Calc. grid area
+  !-------------------------------------------------------------
+  allocate(celara(gys:gye))
+  allocate(cellat(gys:gye+1))
+
+  do igy = gys, gye
+    cellat(igy) = north_of_gy(igy)
+  enddo
+  cellat(gye+1) = south_of_gy(gye)
+
+  celara(:) = area_earth_rect(cellat(:gye), cellat(gys+1:)) * GRIDSIZE_LON*d2r
+  call logmsg('cell area: '//str((/minval(celara),maxval(celara)/),'',' - '))
+
+  deallocate(cellat)
+
+  ! Calc. intersection area
+  !-------------------------------------------------------------
+  allocate(iarmap(gxs:gxe,gys:gye))
+  allocate(ifrmap(gxs:gxe,gys:gye))
+  iarmap(:,:) = 0.d0
+
+  do jCh = 1, nwk%nCh
+    ch => nwk%channel(jCh)
+    !call logmsg('ch#'//str(jCh))
+
+    do jSeg = 1, ch%n-1
+      debug_this = debug .and. jCh == jCh_debug .and. jSeg == jSeg_debug
+
+      seg => ch%segment(jSeg)
+      smi => seg%meshisct
+
+      if( debug_this )then
+        call logmsg('p#'//str(jSeg,dgt(ch%n))//&
+          ' '//slonlat(ch%lon(jSeg),ch%lat(jSeg))//' - '//slonlat(ch%lon(jSeg+1),ch%lat(jSeg+1)))
+      endif
+
+      call calc_segment_mesh_intersection_area(&
+        seg%plon, seg%plat, &
         parea, &
-        nCell, lst_gx, lst_gy, lst_area, &
+        smi%n, smi%gx, smi%gy, smi%val, &
         debug_this &
       )
 
       if( debug_this )then
-        call logmsg('iarea min: '//str(minval(lst_area(:nCell)))//&
-         ' max: '//str(maxval(lst_area(:nCell)))//' sum: '//str(sum(lst_area(:nCell)))//&
-          ' rerr: '//str((sum(lst_area(:nCell))-parea)/parea))
+        call logmsg('iarea min: '//str(minval(smi%val))//&
+         ' max: '//str(maxval(smi%val))//' sum: '//str(sum(smi%val))//&
+          ' rerr: '//str((sum(smi%val)-parea)/parea))
       endif
       !if( minval(lst_area(:nCell)) < -0.d0 )then
       !  call logmsg('iarea min: '//str(minval(lst_area(:nCell)))//&
@@ -1188,25 +829,18 @@ subroutine calcMeshIntersections__core(&
       !  enddo
       !endif
 
-      write(un,"(a)") '  plon '//str(plon,'f20.15')
-      write(un,"(a)") '  plat '//str(plat,'f20.15')
-
-      do iCell = 1, nCell
-        if( lst_gx(iCell) < gxs .or. lst_gx(iCell) > gxe .or. &
-            lst_gy(iCell) < gys .or. lst_gy(iCell) > gye )then
+      do iCell = 1, smi%n
+        if( smi%gx(iCell) < gxs .or. smi%gx(iCell) > gxe .or. &
+            smi%gy(iCell) < gys .or. smi%gy(iCell) > gye )then
           call errend(ERROR_CODE__CONDITION, &
-            'lst_gx or lst_gy is out of range.')
+            'smi%gx or smi%gy is out of range.')
         endif
-        call add(iarmap(lst_gx(iCell),lst_gy(iCell)), lst_area(iCell))
+        call add(iarmap(smi%gx(iCell),smi%gy(iCell)), smi%val(iCell))
       enddo  ! iCell
-    enddo  ! jPt
+    enddo  ! jSeg
   enddo  ! jCh
 
   close(un)
-
-  call realloc(lst_area, 0)
-  call realloc(lst_gx, 0)
-  call realloc(lst_gy, 0)
 
   do igy = gys, gye
   do igx = gxs, gxe
@@ -1223,29 +857,201 @@ subroutine calcMeshIntersections__core(&
 
   call logext()
   !-------------------------------------------------------------
+  ! Calc. bank-mesh intersections
+  !-------------------------------------------------------------
+  call logent('Calculating bank-mesh intersections')
+
+  do jCh = 1, nwk%nCh
+    ch => nwk%channel(jCh)
+
+    do jSeg = 1, ch%n-1
+      seg => ch%segment(jSeg)
+
+      do iBank = 1, 2  ! 1: left, 2: right
+        bank => seg%bank(iBank)
+        bmi => bank%meshisct
+
+        call calc_segment_mesh_intersection(&
+          bank%lon1, bank%lat1, bank%lon2, bank%lat2, &
+          bmi%n, bmi%gx, bmi%gy, bmi%val, &
+          debug_this, info &
+        )
+        
+        if( info /= 0 )then
+          call errend(msg='jCh: '//str(jCh)//' jSeg: '//str(jSeg)//' iBank: '//str(iBank))
+        endif
+      enddo  ! iBank
+    enddo  ! jSeg
+  enddo  ! jCh
+
+  call logext()
+  !-------------------------------------------------------------
+  ! Output
+  !-------------------------------------------------------------
+  call logent('Outputting')
+
+  nullify(frac)
+
+  ! Text
+  !-------------------------------------------------------------
+  f = get_f_model_network_meshisct(&
+    modelNetworkName, crossSectionName, &
+    meshTYpe, resl, id, 'txt' &
+  )
+  call logmsg('Writing '//dataPath(f))
+  call mkdir(dirname(f))
+  open(newunit=un, file=f, status='replace')
+  write(un,"(a)") 'channels '//str(nwk%nCh)
+
+  do jCh = 1, nwk%nCh
+    ch => nwk%channel(jCh)
+    write(un,"(a)") 'channel#'//str(jCh)//' segments '//str(ch%n)
+    do jSeg = 1, ch%n-1
+      seg => ch%segment(jSeg)
+      smi => seg%meshisct
+
+      call realloc(frac, max(size(frac), smi%n), clear=.true.)
+      do iCell = 1, smi%n
+        frac(iCell) = smi%val(iCell) / celara(smi%gy(iCell))
+      enddo
+
+      write(un,"(2x,a)") 'plon '//str(seg%plon,'f20.15')
+      write(un,"(2x,a)") 'plat '//str(seg%plat,'f20.15')
+      write(un,"(2x,a)") 'cells '//str(smi%n)
+      write(un,"(4x,a)") 'gx '//str(smi%gx,' ')
+      write(un,"(4x,a)") 'gy '//str(smi%gy,' ')
+      write(un,"(4x,a)") 'area '//str(smi%val,'es10.3',' ')
+      write(un,"(4x,a)") 'frac '//str(frac(:smi%n),'es10.3',' ')
+
+      do iBank = 1, 2
+        bank => seg%bank(iBank)
+        bmi => bank%meshisct
+        if( iBank == 1 )then
+          c = 'left'
+        else
+          c = 'right'
+        endif
+
+        write(un,"(2x,a)") 'bank_'//str(c)//' cells '//str(bmi%n)
+        write(un,"(4x,a)") 'gx '//str(bmi%gx,' ')
+        write(un,"(4x,a)") 'gy '//str(bmi%gy,' ')
+        write(un,"(4x,a)") 'leng '//str(bmi%val,'es10.3',' ')
+      enddo  ! iBank
+    enddo  ! jSeg
+  enddo  ! jCh
+
+  close(un)
+
+  ! Json
+  !-------------------------------------------------------------
+  f = get_f_model_network_meshisct(&
+    modelNetworkName, crossSectionName, &
+    meshTYpe, resl, id, 'json' &
+  )
+  call logmsg('Writing '//dataPath(f))
+  call mkdir(dirname(f))
+  open(newunit=un, file=f, status='replace')
+  write(un,"(a)") '['
+
+  do jCh = 1, nwk%nCh
+    ch => nwk%channel(jCh)
+    write(un,"(2x,a)") '{'
+    write(un,"(4x,a)") '"index": '//str(jCh)//','
+    write(un,"(4x,a)") '"segments": ['
+    do jSeg = 1, ch%n-1
+      seg => ch%segment(jSeg)
+      smi => seg%meshisct
+
+      call realloc(frac, max(size(frac), smi%n), clear=.true.)
+      do iCell = 1, smi%n
+        frac(iCell) = smi%val(iCell) / celara(smi%gy(iCell))
+      enddo
+
+      write(un,"(6x,a)") '{'
+      write(un,"(8x,a)") '"lons": ['//str(seg%plon,'f20.15',', ')//'],'
+      write(un,"(8x,a)") '"lats": ['//str(seg%plat,'f20.15',', ')//'],'
+      write(un,"(8x,a)") '"gx": ['//str(smi%gx,', ')//'],'
+      write(un,"(8x,a)") '"gy": ['//str(smi%gy,', ')//'],'
+      write(un,"(8x,a)") '"area": ['//str(smi%val,'es10.3',', ')//'],'
+      write(un,"(8x,a)") '"frac": ['//str(frac(:smi%n),'es10.3',', ')//'],'
+
+      write(un,"(8x,a)") '"banks": ['
+      do iBank = 1, 2
+        bank => seg%bank(iBank)
+        bmi => bank%meshisct
+        if( iBank == 1 )then
+          c = 'left'
+        else
+          c = 'right'
+        endif
+
+        write(un,"(10x,a)") '{'
+        write(un,"(12x,a)") '"gx": ['//str(bmi%gx,', ')//'],'
+        write(un,"(12x,a)") '"gy": ['//str(bmi%gy,', ')//'],'
+        write(un,"(12x,a)") '"leng": ['//str(bmi%val,'es10.3',', ')//']'
+        write(un,"(10x,a)") '}'//comma_json(iBank,2)
+      enddo  ! iBank
+      write(un,"(8x,a)") ']'
+
+      write(un,"(6x,a)") '}'//comma_json(jSeg,ch%n-1)
+    enddo  ! jSeg
+    write(un,"(4x,a)") ']'
+    write(un,"(2x,a)") '}'//comma_json(jCh,nwk%nCh)
+  enddo  ! jCh
+
+  write(un,"(a)") ']'
+  close(un)
+
+
+  call realloc(frac, 0)
+
+  call logext()
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  deallocate(celara)
+  deallocate(nwk%channel)
+  !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 !---------------------------------------------------------------
 contains
 !---------------------------------------------------------------
-subroutine get_section_edges(s1, s2, s3, s4)
+subroutine set_segment_coords(s1, s2, s3, s4)
   implicit none
   integer, intent(in) :: s1, s2, s3, s4
 
-  plon(1) = ch%lon(jPt) + dlon * s1
-  plat(1) = ch%lat(jPt) + dlat * s1
-  plon(2) = ch%lon(jPt) + dlon * s2
-  plat(2) = ch%lat(jPt) + dlat * s2
-  plon(3) = ch%lon(jPt+1) + dlon * s3
-  plat(3) = ch%lat(jPt+1) + dlat * s3
-  plon(4) = ch%lon(jPt+1) + dlon * s4
-  plat(4) = ch%lat(jPt+1) + dlat * s4
-end subroutine get_section_edges
+  type(segment_), pointer :: seg
+
+  seg => ch%segment(jSeg)
+
+  ! Surface, anti-clockwise
+  seg%plon(1) = ch%lon(jSeg) + dlon * s1
+  seg%plat(1) = ch%lat(jSeg) + dlat * s1
+  seg%plon(2) = ch%lon(jSeg) + dlon * s2
+  seg%plat(2) = ch%lat(jSeg) + dlat * s2
+  seg%plon(3) = ch%lon(jSeg+1) + dlon * s3
+  seg%plat(3) = ch%lat(jSeg+1) + dlat * s3
+  seg%plon(4) = ch%lon(jSeg+1) + dlon * s4
+  seg%plat(4) = ch%lat(jSeg+1) + dlat * s4
+
+  ! Left bank, up to down
+  seg%bank(1)%lon1 = seg%plon(1)
+  seg%bank(1)%lat1 = seg%plat(1)
+  seg%bank(1)%lon2 = seg%plon(4)
+  seg%bank(1)%lat2 = seg%plat(4)
+
+  ! Right bank, up to down
+  seg%bank(2)%lon1 = seg%plon(2)
+  seg%bank(2)%lat1 = seg%plat(2)
+  seg%bank(2)%lon2 = seg%plon(3)
+  seg%bank(2)%lat2 = seg%plat(3)
+end subroutine set_segment_coords
 !---------------------------------------------------------------
 end subroutine calcMeshIntersections__core
 !===============================================================
 !
 !===============================================================
-subroutine calc_intersection_one_section(&
+subroutine calc_segment_mesh_intersection_area(&
   lon, lat, &
   tarea, &
   k, lst_gx, lst_gy, lst_area, &
@@ -1262,7 +1068,7 @@ subroutine calc_intersection_one_section(&
     south_of_gy, &
     north_of_gy
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'calc_intersection_one_section'
+  character(CLEN_PROC), parameter :: PRCNAM = 'calc_segment_mesh_intersection_area'
   real(8), intent(in) :: lon(:), lat(:)  ! [deg]
   real(8), intent(out) :: tarea
   integer, intent(out) :: k
@@ -1389,7 +1195,11 @@ subroutine calc_intersection_one_section(&
       lst_area(k) = area * EARTH_R**2
     enddo  ! igx
   enddo  ! igy
-end subroutine calc_intersection_one_section
+
+  call realloc(lst_gx, k, clear=.false.)
+  call realloc(lst_gy, k, clear=.false.)
+  call realloc(lst_area, k, clear=.false.)
+end subroutine calc_segment_mesh_intersection_area
 !===============================================================
 !
 !===============================================================
@@ -1442,8 +1252,9 @@ subroutine makeModelCrossSectionData(&
   use c2_strnk_io, only: &
     read_network_size         , &
     get_f_network_channel     , &
-    get_f_network_crosssection, &
-    get_f_model_network       , &
+    get_f_network_crosssection
+  use c3_joint_io, only: &
+    get_f_model_network_centerline, &
     get_f_model_crosssection
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'makeModelCrossSectionData'
@@ -1500,7 +1311,7 @@ subroutine makeModelCrossSectionData(&
   !-------------------------------------------------------------
   call logent('Making river cross section data of model channels')
 
-  f = get_f_model_network(name_network, id_in)
+  f = get_f_model_network_centerline(name_network, id_in)
   open(newunit=un, file=f, status='old')
   read(un,*) c_, mCh
 
@@ -1702,12 +1513,410 @@ subroutine copy_meshisct_cmn2local(cmnnwk, nwk)
     isct%n = cmnisct%n
     allocate(isct%gx(isct%n))
     allocate(isct%gy(isct%n))
-    allocate(isct%leng(isct%n))
+    allocate(isct%val(isct%n))
     isct%gx(:) = cmnisct%gx(:)
     isct%gy(:) = cmnisct%gy(:)
-    isct%leng(:) = cmnisct%leng(:)
+    isct%val(:) = cmnisct%val(:)
   enddo  ! jCh
 end subroutine copy_meshisct_cmn2local
+!===============================================================
+!
+!===============================================================
+!
+!
+!
+!
+!
+!===============================================================
+!
+!===============================================================
+subroutine convBin2RRI(&
+  catmType, resl, id, var, overwrite &
+)
+  use c3_joint_const
+  use c3_jflw_const, &
+    jflw_set_resolution => set_resolution
+  use c3_jflw_util, only: &
+    jflw_get_id_range
+  use c3_jflw_io, only: &
+    jflw_strid                      , &
+    jflw_read_basin_domain_from_each, &
+    jflw_get_f_map_basin
+  use c3_rri_const
+  use c3_rri_io, only: &
+    rri_get_f_data
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'convBin2RRI'
+  character(*), intent(in) :: catmType
+  character(*), intent(in) :: resl
+  character(*), intent(in) :: id
+  character(*), intent(in) :: var
+  logical, intent(in) :: overwrite
+
+  character(len_trim(var)) :: var_main, var_opt
+  integer(1), pointer :: dati1(:,:)
+  integer(4), pointer :: dati4(:,:)
+  real(4)   , pointer :: datr4(:,:)
+  integer(1) :: missi1
+  integer(4) :: missi4
+  real(4)    :: missr4
+  integer :: nx, ny, gxs, gxe, gys, gye
+  real(8) :: west, east, south, north
+  logical :: is_done
+  character(32) :: id_
+  integer :: id_int, idmin_int, idmax_int
+  character(CLEN_PATH) :: f, fout
+  character(CLEN_KEY) :: dtype
+
+  call logbgn(PRCNAM, MODNAM)
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  if( index(var,'_') == 0 )then
+    var_main = var
+    var_opt = ''
+  else
+    var_main = var(:index(var,'_')-1)
+    var_opt = var(index(var,'_')+1:)
+  endif
+
+  selectcase( var_main )
+  case( 'elv' )
+    dtype = DTYPE_REAL
+    missr4 = JFLW_ELV_MISS
+  case( 'dir' )
+    dtype = DTYPE_INT1
+    missi1 = JFLW_FDR__MISS
+  case( 'upg' )
+    dtype = DTYPE_INT4
+    missi4 = JFLW_UPG_MISS
+  case( 'upa' )
+    dtype = DTYPE_REAL
+    missr4 = JFLW_UPA_MISS
+  case default
+    call errend(ERROR_CODE__VALUE, 'var_main == '//str(var_main)//&
+      '(var == '//str(var)//')')
+  endselect
+
+  call jflw_set_resolution(resl)
+
+  nullify(dati1, dati4, datr4)
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  selectcase( catmType )
+  !-------------------------------------------------------------
+  ! Case: J-FlwDir Basin
+  case( CATMTYPE__BASIN )
+    if( id == '' )then
+      call errend(ERROR_CODE__VALUE, 'Id is missing.')
+      
+    elseif( index(id, '-') /= 0 )then
+      call jflw_get_id_range(id, idmin_int, idmax_int)
+      do id_int = idmin_int, idmax_int
+        id_ = jflw_strid(id_int)
+        call prep_basin(id_, is_done)
+        if( is_done ) cycle
+        call core()
+      enddo
+
+    else
+      call prep_basin(id, is_done)
+      if( .not. is_done )then
+        call core()
+      endif
+    endif
+
+  !-------------------------------------------------------------
+  ! Case: ERROR
+  case default
+
+  endselect
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  call realloc(dati1, 0)
+  call realloc(dati4, 0)
+  call realloc(datr4, 0)
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+!
+!---------------------------------------------------------------
+subroutine prep_basin(id, is_done)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'prep_basin'
+  character(*), intent(in) :: id
+  logical, intent(out) :: is_done
+
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !-------------------------------------------------------------
+  fout = rri_get_f_data(catmType, resl, var, id)
+
+  is_done = .not. overwrite .and. file_exists(fout)
+  if( is_done )then
+    call logmsg('Output file already exists: '//str(fout))
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+  !-------------------------------------------------------------
+  call jflw_read_basin_domain_from_each(&
+    resl, id, &
+    nx, ny, gxs, gxe, gys, gye, &
+    west, east, south, north, &
+    echo=.true. &
+  )
+
+  f = jflw_get_f_map_basin(resl, id, var)
+  call logmsg('Reading '//dataPath(f))
+
+  selectcase( dtype )
+  case( DTYPE_INT1 )
+    call realloc(dati1, (/gxs,gys/), (/gxe,gye/))
+    call rbin(dati1, f)
+  case( DTYPE_INT4 )
+    call realloc(dati4, (/gxs,gys/), (/gxe,gye/))
+    call rbin(dati4, f)
+  case( DTYPE_REAL )
+    call realloc(datr4, (/gxs,gys/), (/gxe,gye/))
+    call rbin(datr4, f)
+  case default
+    call errend(ERROR_CODE__VALUE, 'dtype == '//str(dtype))
+  endselect
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine prep_basin
+!---------------------------------------------------------------
+!
+!---------------------------------------------------------------
+subroutine core()
+  implicit none
+
+  selectcase( dtype )
+  !-------------------------------------------------------------
+  ! Case: int1 (fdr)
+  case( DTYPE_INT1 )
+    call convBin2RRI__core__fdr(&
+      fout, overwrite, &
+      nx, ny, west, south, JFLW_GRIDSIZE_LON, &
+      dati1, missi1 &
+    )
+  !-------------------------------------------------------------
+  ! Case: int4 (upg)
+  case( DTYPE_INT4 )
+    call convBin2RRI__core__int4(&
+      var, fout, overwrite, &
+      nx, ny, west, south, JFLW_GRIDSIZE_LON, &
+      dati4, missi4 &
+    )
+  !-------------------------------------------------------------
+  ! Case: real (elv, upa)
+  case( DTYPE_REAL )
+    call convBin2RRI__core__real(&
+      var, fout, overwrite, &
+      nx, ny, west, south, JFLW_GRIDSIZE_LON, &
+      datr4, missr4 &
+    )
+  !-------------------------------------------------------------
+  ! Case: ERROR
+  case default
+    call errend(ERROR_CODE__VALUE, 'dtype == '//str(dtype))
+  endselect
+end subroutine core
+!---------------------------------------------------------------
+!
+!---------------------------------------------------------------
+end subroutine convBin2RRI
+!===============================================================
+!
+!===============================================================
+subroutine convBin2RRI__core__fdr(&
+  f, overwrite, &
+  nx, ny, west, south, cellsize, &
+  dat, miss &
+)
+  use c3_joint_data, only: &
+    conv_fdr_jflw2rri
+  use c3_rri_const
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'convBin2RRI__core__fdr'
+  character(*), intent(in) :: f
+  logical     , intent(in) :: overwrite
+  integer     , intent(in) :: nx, ny
+  real(8)     , intent(in) :: west, south
+  real(8)     , intent(in) :: cellsize
+  integer(1)  , intent(in) :: dat(:,:)
+  integer(1)  , intent(in) :: miss
+
+  integer(4) :: dat_rri(size(dat,1),size(dat,2))
+  integer :: iy
+  character(32) :: wfmt_val, wfmt
+  integer :: un
+
+  call logbgn(PRCNAM, MODNAM)
+  !-------------------------------------------------------------
+  if( .not. overwrite .and. file_exists(f) )then
+    call logmsg('Exists: '//dataPath(f))
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  wfmt_val = RRI_FMT__FDR
+  wfmt = '('//str(nx)//'(1x,'//str(wfmt_val)//'))'
+
+  call conv_fdr_jflw2rri(dat, dat_rri)
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  wfmt = '('//str(nx)//'(1x,'//str(RRI_FMT__FDR)//'))'
+
+  call logmsg('Writing '//dataPath(f))
+  open(newunit=un, file=f, status='replace')
+
+  write(un,"(a)") 'ncols '//str(nx)
+  write(un,"(a)") 'nrows '//str(ny)
+  write(un,"(a)") 'xllcorner '//str(west,RRI_FMT__LONLAT)
+  write(un,"(a)") 'yllcorner '//str(south,RRI_FMT__LONLAT)
+  write(un,"(a)") 'cellsize '//str(cellsize,RRI_FMT__CELLSIZE)
+  write(un,"(a,1x,"//str(wfmt_val)//")") 'miss', miss
+  do iy = 1, ny
+    write(un,wfmt) dat(:,iy)
+  enddo
+
+  close(un)
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine convBin2RRI__core__fdr
+!===============================================================
+!
+!===============================================================
+subroutine convBin2RRI__core__int4(&
+  var, f, overwrite, &
+  nx, ny, west, south, cellsize, &
+  dat, miss &
+)
+  use c3_rri_const
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'convBin2RRI__core__int4'
+  character(*), intent(in) :: var
+  character(*), intent(in) :: f
+  logical     , intent(in) :: overwrite
+  integer     , intent(in) :: nx, ny
+  real(8)     , intent(in) :: west, south
+  real(8)     , intent(in) :: cellsize
+  integer(4)  , intent(in) :: dat(:,:)
+  integer(4)  , intent(in) :: miss
+
+  integer :: iy
+  character(32) :: wfmt_val, wfmt
+  integer :: un
+
+  call logbgn(PRCNAM, MODNAM)
+  !-------------------------------------------------------------
+  if( .not. overwrite .and. file_exists(f) )then
+    call logmsg('Exists: '//dataPath(f))
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  selectcase( var )
+  case( 'upg' )
+    wfmt_val = RRI_FMT__UPG
+  case default
+    call errend(ERROR_CODE__VALUE, 'var == '//str(var))
+  endselect
+
+  wfmt = '('//str(nx)//'(1x,'//str(wfmt_val)//'))'
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  call logmsg('Writing '//dataPath(f))
+  open(newunit=un, file=f, status='replace')
+
+  write(un,"(a)") 'ncols '//str(nx)
+  write(un,"(a)") 'nrows '//str(ny)
+  write(un,"(a)") 'xllcorner '//str(west,RRI_FMT__LONLAT)
+  write(un,"(a)") 'yllcorner '//str(south,RRI_FMT__LONLAT)
+  write(un,"(a)") 'cellsize '//str(cellsize,RRI_FMT__CELLSIZE)
+  write(un,"(a,1x,"//str(wfmt_val)//")") 'miss', miss
+  do iy = 1, ny
+    write(un,wfmt) dat(:,iy)
+  enddo
+
+  close(un)
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine convBin2RRI__core__int4
+!===============================================================
+!
+!===============================================================
+subroutine convBin2RRI__core__real(&
+  var, f, overwrite, &
+  nx, ny, west, south, cellsize, &
+  dat, miss &
+)
+  use c3_rri_const
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'convBin2RRI__core__real'
+  character(*), intent(in) :: var
+  character(*), intent(in) :: f
+  logical     , intent(in) :: overwrite
+  integer     , intent(in) :: nx, ny
+  real(8)     , intent(in) :: west, south
+  real(8)     , intent(in) :: cellsize
+  real(4)     , intent(in) :: dat(:,:)
+  real(4)     , intent(in) :: miss
+
+  integer :: iy
+  character(32) :: wfmt_val, wfmt
+  integer :: un
+
+  call logbgn(PRCNAM, MODNAM)
+  !-------------------------------------------------------------
+  if( .not. overwrite .and. file_exists(f) )then
+    call logmsg('Exists: '//dataPath(f))
+    call logret(PRCNAM, MODNAM)
+    return
+  endif
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  selectcase( var )
+  case( 'elv' )
+    wfmt_val = RRI_FMT__ELV
+  case( 'upa' )
+    wfmt_val = RRI_FMT__UPA
+  case default
+    call errend(ERROR_CODE__VALUE, 'var == '//str(var))
+  endselect
+
+  wfmt = '('//str(nx)//'(1x,'//str(wfmt_val)//'))'
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  call logmsg('Writing '//dataPath(f))
+  open(newunit=un, file=f, status='replace')
+
+  write(un,"(a)") 'ncols '//str(nx)
+  write(un,"(a)") 'nrows '//str(ny)
+  write(un,"(a)") 'xllcorner '//str(west,RRI_FMT__LONLAT)
+  write(un,"(a)") 'yllcorner '//str(south,RRI_FMT__LONLAT)
+  write(un,"(a)") 'cellsize '//str(cellsize,RRI_FMT__CELLSIZE)
+  write(un,"(a,1x,"//str(wfmt_val)//")") 'miss', miss
+  do iy = 1, ny
+    write(un,wfmt) dat(:,iy)
+  enddo
+
+  close(un)
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
+end subroutine convBin2RRI__core__real
 !===============================================================
 !
 !===============================================================

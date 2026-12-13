@@ -129,6 +129,8 @@ subroutine calcMeshIntersections__core(resl, id)
   use c2_strnk_util, only: &
     clear_cmn_network
   use c3_joint_const
+  use c3_joint_geometry, only: &
+    calc_segment_mesh_intersection
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'calcMeshIntersections__core'
   character(*), intent(in) :: resl
@@ -138,15 +140,11 @@ subroutine calcMeshIntersections__core(resl, id)
   type(network_) :: nwk
   type(channel_), pointer :: ch
   type(meshisct_), pointer :: ci
+  type(meshisct_) :: mi
   integer :: jCh
   integer :: jPt
   integer :: xs, xe, ys, ye
-  integer :: ix, iy
-  integer :: xwest, xeast, ysouth, ynorth
-  real(8) :: clon1, clat1, clon2, clat2
-  real(8) :: dlon1, dlat1, dlon2, dlat2
   integer :: nMesh_tmp
-  real(8) :: leng
   real(8) :: leng_nwk, leng_isct
 
   integer :: info
@@ -193,8 +191,7 @@ subroutine calcMeshIntersections__core(resl, id)
     endif
     allocate(ci%gx(nMesh_tmp))
     allocate(ci%gy(nMesh_tmp))
-    allocate(ci%leng(nMesh_tmp))
-
+    allocate(ci%val(nMesh_tmp))
     ci%n = 0
 
     if( debug_this )then
@@ -202,87 +199,51 @@ subroutine calcMeshIntersections__core(resl, id)
       call logmsg('  x '//str((/xs,xe/),' - ')//' y '//str((/ys,ye/),' - '))
     endif
 
-    do jPt = 1, ch%n-1
+    mi%n = 0
+    nullify(mi%gx, mi%gy, mi%val)
 
+    do jPt = 1, ch%n-1
       if( debug_this )then
         call logmsg('pt#'//str(jPt)//' '//&
           slonlat(ch%lon(jPt),ch%lat(jPt))//' - '//slonlat(ch%lon(jPt+1),ch%lat(jPt+1)))
       endif
 
-      ! north to south
-      if( ch%lat(jPt) > ch%lat(jPt+1) )then
-        ynorth = gys_of_lat(ch%lat(jPt))
-        ysouth = gye_of_lat(ch%lat(jPt+1))
-
-        if( debug_this )then
-          call logmsg('y n2s '//str((/ynorth,ysouth/),DGT_GXY))
-        endif
-
-        if( ynorth > ysouth )then
-          if( ch%lat(jPt) /= ch%lat(jPt+1) )then
-            call errend(ERROR_CODE__CONDITION, 'ysouth < ynorth. ch#'//str(jCh))
-          endif
-          ynorth = ysouth
-        endif
-
-        do iy = ynorth, ysouth
-          if( iy == ynorth )then
-            clat1 = ch%lat(jPt)
-            clon1 = ch%lon(jPt)
-          else
-            clat1 = clat2
-            clon1 = clon2
-          endif
-          if( iy == ysouth )then
-            clat2 = ch%lat(jPt+1)
-            clon2 = ch%lon(jPt+1)
-          else
-            clat2 = south_of_gy(iy)
-            clon2 = apprx_isct_with_parallel(&
-              ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1), clat2)
-          endif
-
-          call loop_for_x()
-        enddo  ! iy/
-
-      ! south to north
-      else
-        ysouth = gye_of_lat(ch%lat(jPt))
-        ynorth = gys_of_lat(ch%lat(jPt+1))
-
-        if( debug_this )then
-          call logmsg('y s2n '//str((/ysouth,ynorth/),DGT_GXY))
-        endif
-
-        if( ysouth < ynorth )then
-          if( ch%lat(jPt) /= ch%lat(jPt+1) )then
-            call errend(ERROR_CODE__CONDITION, 'ysouth < ynorth. ch#'//str(jCh))
-          endif
-          ynorth = ysouth
-        endif      
-
-
-        do iy = ysouth, ynorth, -1
-          if( iy == ysouth )then
-            clat1 = ch%lat(jPt)
-            clon1 = ch%lon(jPt)
-          else
-            clat1 = clat2
-            clon1 = clon2
-          endif
-          if( iy == ynorth )then
-            clat2 = ch%lat(jPt+1)
-            clon2 = ch%lon(jPt+1)
-          else
-            clat2 = north_of_gy(iy)
-            clon2 = apprx_isct_with_parallel(&
-              ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1), clat2)
-          endif
-
-          call loop_for_x()
-        enddo  ! iy/
+      call calc_segment_mesh_intersection(&
+        ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1), &
+        mi%n, mi%gx, mi%gy, mi%val, &
+        debug_this, info &
+      )
+      if( info /= 0 )then
+        call errend(msg='jCh: '//str(jCh)//' jPt: '//str(jPt))
       endif
 
+      if( mi%n == 0 ) cycle
+
+      if( ci%n > 0 )then
+        if( ci%gx(ci%n) == mi%gx(mi%n) .and. ci%gy(ci%n) == mi%gy(mi%n) )then
+          call add(ci%val(ci%n), mi%val(1))
+          mi%gx(:mi%n-1) = mi%gx(2:mi%n)
+          mi%gy(:mi%n-1) = mi%gy(2:mi%n)
+          mi%val(:mi%n-1) = mi%val(2:mi%n)
+          call add(mi%n, -1)
+          if( mi%n == 0 ) cycle
+        endif
+      endif
+
+      if( size(ci%gx) < ci%n+mi%n )then
+        call realloc(ci%gx, (ci%n+mi%n)*2, clear=.false.)
+        call realloc(ci%gy, (ci%n+mi%n)*2, clear=.false.)
+        call realloc(ci%val, (ci%n+mi%n)*2, clear=.false.)
+      endif
+      ci%gx(ci%n+1:ci%n+mi%n) = mi%gx(:mi%n)
+      ci%gy(ci%n+1:ci%n+mi%n) = mi%gy(:mi%n)
+      ci%val(ci%n+1:ci%n+mi%n) = mi%val(:mi%n)
+      call add(ci%n, mi%n)
+
+      mi%n = 0
+      call realloc(mi%gx, 0)
+      call realloc(mi%gy, 0)
+      call realloc(mi%val, 0)
     enddo  ! jPt/
 
     if( ci%n == 0 )then
@@ -294,9 +255,9 @@ subroutine calcMeshIntersections__core(resl, id)
     endif
     call realloc(ci%gx, ci%n, clear=.false.)
     call realloc(ci%gy, ci%n, clear=.false.)
-    call realloc(ci%leng, ci%n, clear=.false.)
+    call realloc(ci%val, ci%n, clear=.false.)
 
-    call add(leng_isct, sum(ci%leng))
+    call add(leng_isct, sum(ci%val))
 
     do jPt = 1, ch%n-1
       call add(leng_nwk, dist_earth(&
@@ -324,106 +285,6 @@ subroutine calcMeshIntersections__core(resl, id)
   nwk%nCh = 0
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-!---------------------------------------------------------------
-contains
-!---------------------------------------------------------------
-!
-!---------------------------------------------------------------
-subroutine loop_for_x()
-  implicit none
-
-  ! west to east
-  if( ch%lon(jPt) < ch%lon(jPt+1) )then
-    xwest = gxs_of_lon(clon1)
-    xeast = gxe_of_lon(clon2)
-    if( debug_this )then
-      call logmsg('y '//str(iy,DGT_GXY)//' x w2e '//str((/xwest,xeast/),DGT_GXY))
-    endif
-
-    do ix = xwest, xeast
-      if( ix == xwest )then
-        dlon1 = clon1
-        dlat1 = clat1
-      else
-        dlon1 = dlon2
-        dlat1 = dlat2
-      endif
-      if( ix == xeast )then
-        dlon2 = clon2
-        dlat2 = clat2
-      else
-        dlon2 = east_of_gx(ix)
-        dlat2 = apprx_isct_with_meridian(&
-          ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1), dlon2)
-      endif
-
-      call update()
-    enddo  ! ix/
-
-  ! east to west
-  else
-    xwest = gxs_of_lon(clon2)
-    xeast = gxe_of_lon(clon1)
-    if( debug_this )then
-      call logmsg('y '//str(iy,DGT_GXY)//' x e2w '//str((/xeast,xwest/),DGT_GXY))
-    endif
-
-    do ix = xeast, xwest, -1
-      if( ix == xeast )then
-        dlon1 = clon1
-        dlat1 = clat1
-      else
-        dlon1 = dlon2
-        dlat1 = dlat2
-      endif
-      if( ix == xwest )then
-        dlon2 = clon2
-        dlat2 = clat2
-      else
-        dlon2 = west_of_gx(ix)
-        dlat2 = apprx_isct_with_meridian(&
-          ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1), dlon2)
-      endif
-
-      call update()
-    enddo  ! ix/
-  endif
-end subroutine loop_for_x
-!---------------------------------------------------------------
-!
-!---------------------------------------------------------------
-subroutine update()
-  implicit none
-
-  leng = dist_earth(dlon1, dlat1, dlon2, dlat2)
-
-  if( ci%n > 0 )then
-    if( ci%gx(ci%n) == ix .and. ci%gy(ci%n) == iy )then
-      call add(ci%leng(ci%n), leng)
-      return
-    endif
-
-    if( abs(ci%gx(ci%n) - ix) > 1 .or. &
-        abs(ci%gy(ci%n) - iy) > 1 )then
-      call errend(ERROR_CODE__CONDITION, &
-        'Discontinuity was found in the intersection. ch#'//str(jCh)//&
-      '\n  meshisct#'//str(ci%n)//' ('//str((/ci%gx(ci%n),ci%gy(ci%n)/),DGT_GXY,',')//')'//&
-      '\n  meshisct#'//str(ci%n+1)//' ('//str((/ix,iy/),DGT_GXY,',')//')')
-    endif
-  endif
-
-  if( size(ci%gx) == ci%n )then
-    call realloc(ci%gx, ci%n*2, clear=.false.)
-    call realloc(ci%gy, ci%n*2, clear=.false.)
-    call realloc(ci%leng, ci%n*2, clear=.false.)
-  endif
-
-  call add(ci%n)
-  ci%gx(ci%n) = ix
-  ci%gy(ci%n) = iy
-  ci%leng(ci%n) = leng
-end subroutine update
-!---------------------------------------------------------------
 end subroutine calcMeshIntersections__core
 !===============================================================
 !
@@ -966,13 +827,13 @@ subroutine aggregate_network_meshisect(nwk)
   call logmsg('Total # of cells: '//str(ni%n))
   allocate(ni%gx(ni%n))
   allocate(ni%gy(ni%n))
-  allocate(ni%leng(ni%n))
+  allocate(ni%val(ni%n))
   ni%n = 0
   do jCh = 1, nwk%nCh
     ci => nwk%channel(jCh)%meshisct
     ni%gx(ni%n+1:ni%n+ci%n) = ci%gx(:)
     ni%gy(ni%n+1:ni%n+ci%n) = ci%gy(:)
-    ni%leng(ni%n+1:ni%n+ci%n) = ci%leng(:)
+    ni%val(ni%n+1:ni%n+ci%n) = ci%val(:)
     call add(ni%n, ci%n)
   enddo  ! jCh
 
@@ -980,7 +841,7 @@ subroutine aggregate_network_meshisect(nwk)
   call argsort(ni%gx, arg)
   call sort(ni%gx, arg)
   call sort(ni%gy, arg)
-  call sort(ni%leng, arg)
+  call sort(ni%val, arg)
 
   imax = ni%n
   ni%n = 0
@@ -998,7 +859,7 @@ subroutine aggregate_network_meshisect(nwk)
     endif
     call argsort(ni%gy(is:ie), arg(is:ie))
     call sort(ni%gy(is:ie), arg(is:ie))
-    call sort(ni%leng(is:ie), arg(is:ie))
+    call sort(ni%val(is:ie), arg(is:ie))
 
     iie = is - 1
     do while( iie < ie )
@@ -1015,14 +876,14 @@ subroutine aggregate_network_meshisect(nwk)
       call add(ni%n)
       ni%gx(ni%n) = ni%gx(iis)
       ni%gy(ni%n) = ni%gy(iis)
-      ni%leng(ni%n) = sum(ni%leng(iis:iie))
+      ni%val(ni%n) = sum(ni%val(iis:iie))
     enddo  ! iis,iie
   enddo  ! is,ie
 
   call logmsg('Summarized # of cells: '//str(ni%n))
   call realloc(ni%gx, ni%n, clear=.false.)
   call realloc(ni%gy, ni%n, clear=.false.)
-  call realloc(ni%leng, ni%n, clear=.false.)
+  call realloc(ni%val, ni%n, clear=.false.)
 
   ni%gxs = minval(ni%gx)
   ni%gxe = maxval(ni%gx)
@@ -1167,7 +1028,7 @@ subroutine trimCatm(&
     jflw_get_f_lst_tile
   use c3_strnk_io, only: &
     strnk_get_f_lst_networks_mesh
-  use c3_joint_util, only: &
+  use c3_joint_data, only: &
     get_varopt
   implicit none
   character(CLEN_PATH), parameter :: PRCNAM = 'trimCatm'
@@ -1307,10 +1168,9 @@ subroutine trimCatm__core(&
     rri_get_f_data, &
     rri_read_map  , &
     rri_write_map
-  use c3_joint_grid, only: &
-    joint_conv_fdr_jflw2rri => conv_fdr_jflw2rri
-  use c3_joint_util, only: &
-    joint_get_miss => get_miss
+  use c3_joint_data, only: &
+    get_miss, &
+    conv_fdr_jflw2rri
   implicit none
   character(CLEN_PATH), parameter :: PRCNAM = 'trimCatm__core'
   character(*), intent(in) :: catmType
@@ -1460,7 +1320,7 @@ subroutine trimCatm__core(&
       case( VARNAME__FDR, VARNAME__LANDUSE )
         dtype = DTYPE_INT1
 
-        call joint_get_miss(inputDataName, varName, i1miss)
+        call get_miss(inputDataName, varName, i1miss)
 
         if( .not. allocated(i1map) ) allocate(i1map(gxs:gxe,gys:gye))
 
@@ -1476,7 +1336,7 @@ subroutine trimCatm__core(&
       case( VARNAME__UPG )
         dtype = DTYPE_INT4
 
-        call joint_get_miss(inputDataName, varName, i4miss)
+        call get_miss(inputDataName, varName, i4miss)
 
         if( .not. allocated(i4map) ) allocate(i4map(gxs:gxe,gys:gye))
 
@@ -1492,7 +1352,7 @@ subroutine trimCatm__core(&
       case( VARNAME__ELV, VARNAME__UPA, VARNAME__WTH )
         dtype = DTYPE_REAL
 
-        call joint_get_miss(inputDataName, varName, r4miss)
+        call get_miss(inputDataName, varName, r4miss)
 
         if( .not. allocated(r4map) ) allocate(r4map(gxs:gxe,gys:gye))
 
@@ -1518,7 +1378,7 @@ subroutine trimCatm__core(&
       !---------------------------------------------------------
       ! Case: Default (plain binary)
       case( OUTFMT__DEFAULT )
-        call logmsg('Writing '//str(f_var))
+        call logmsg('Writing '//dataPath(f_var))
 
         selectcase( dtype )
         case( DTYPE_INT1 )
@@ -1535,7 +1395,7 @@ subroutine trimCatm__core(&
       case( OUTFMT__RRI )
         if( varName == VARNAME__FDR )then
           if( .not. allocated(i4map) ) allocate(i4map(gxs:gxe,gys:gye))
-          call joint_conv_fdr_jflw2rri(i1map, i4map)
+          call conv_fdr_jflw2rri(i1map, i4map)
           i4miss = int(i1miss,4)
           dtype = DTYPE_INT4
         endif
@@ -1738,10 +1598,10 @@ subroutine copy_meshisct_cmn2local(cmnnwk, nwk)
     isct%n = cmnisct%n
     allocate(isct%gx(isct%n))
     allocate(isct%gy(isct%n))
-    allocate(isct%leng(isct%n))
+    allocate(isct%val(isct%n))
     isct%gx(:) = cmnisct%gx(:)
     isct%gy(:) = cmnisct%gy(:)
-    isct%leng(:) = cmnisct%leng(:)
+    isct%val(:) = cmnisct%val(:)
   enddo  ! jCh
 end subroutine copy_meshisct_cmn2local
 !===============================================================
@@ -1774,10 +1634,10 @@ subroutine copy_meshisct_local2cmn(nwk, cmnnwk)
     cmnisct%n = isct%n
     allocate(cmnisct%gx(cmnisct%n))
     allocate(cmnisct%gy(cmnisct%n))
-    allocate(cmnisct%leng(cmnisct%n))
+    allocate(cmnisct%val(cmnisct%n))
     cmnisct%gx(:) = isct%gx(:)
     cmnisct%gy(:) = isct%gy(:)
-    cmnisct%leng(:) = isct%leng(:)
+    cmnisct%val(:) = isct%val(:)
   enddo  ! jCh
 end subroutine copy_meshisct_local2cmn
 !===============================================================

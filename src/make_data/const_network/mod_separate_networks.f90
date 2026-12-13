@@ -133,7 +133,7 @@ subroutine separateNetworks(tmpid_in)
   call logent('Separating temporal networks')
 
   f_lst = get_f_lst_tmp_networks()
-  call logmsg('Reading '//str(f_lst))
+  call logmsg('Reading '//dataPath(f_lst))
   open(newunit=un_lst, file=f_lst, status='old')
 
   read(un_lst,*) c_, nNwk_tmp
@@ -155,7 +155,7 @@ subroutine separateNetworks(tmpid_in)
   call logent('Reading separation info.')
 
   f_lst = get_f_lst_tmp_networks()
-  call logmsg('Reading '//str(f_lst))
+  call logmsg('Reading '//dataPath(f_lst))
   open(newunit=un_lst, file=f_lst, status='old')
 
   rewind(un_lst)

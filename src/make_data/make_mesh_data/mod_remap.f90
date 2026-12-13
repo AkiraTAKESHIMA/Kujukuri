@@ -127,16 +127,16 @@ subroutine make_rt_from_jflw(resl, resl_src, overwrite)
     endif
 
     f_conf = joinpath(dir, 'conf')
-    call logmsg('Writing '//str(f_conf))
+    call logmsg('Writing '//dataPath(f_conf))
     open(newunit=un, file=f_conf, status='replace')
     call write_conf()
     close(un)
 
     f_log = joinpath(dir, 'log')
-    call logmsg('Log: '//str(f_log))
+    call logmsg('Log: '//dataPath(f_log))
     call execute_command_line(&
-        'srun '//PROG_SPRING_REMAP//' '//str(f_conf)//&
-        ' >'//str(f_log)//' 2>&1')
+        'srun '//PROG_SPRING_REMAP//' '//dataPath(f_conf)//&
+        ' >'//dataPath(f_log)//' 2>&1')
   enddo  ! itx/
   enddo  ! ity/
   !-------------------------------------------------------------
@@ -322,10 +322,10 @@ subroutine make_rt_from_nlni(&
       close(un)
 
       f_log = joinpath(dir, 'log')
-      call logmsg('Log: '//str(f_log))
+      call logmsg('Log: '//dataPath(f_log))
       call execute_command_line(&
-          'srun '//PROG_SPRING_REMAP//' '//str(f_conf)//&
-          ' >'//str(f_log)//' 2>&1')
+          'srun '//PROG_SPRING_REMAP//' '//dataPath(f_conf)//&
+          ' >'//dataPath(f_log)//' 2>&1')
     enddo  ! itx2/
     enddo  ! ity2/
 
@@ -658,7 +658,7 @@ subroutine remap_nlni(&
     !-----------------------------------------------------------
     !
     !-----------------------------------------------------------
-    call logmsg('Writing '//str(f_tgt))
+    call logmsg('Writing '//dataPath(f_tgt))
     call wbin(tgtmapi1, f_tgt, replace=.true.)
     !-----------------------------------------------------------
     call logext()
@@ -748,7 +748,7 @@ subroutine remap_jflw(resl, resl_src, var, overwrite)
 
     f_out = get_f_map_tile(resl, var, itx, ity)
     if( .not. overwrite .and. file_exists(f_out) )then
-      call logmsg('File already exists: '//str(f_out))
+      call logmsg('File already exists: '//dataPath(f_out))
       cycle
     endif
 
@@ -786,7 +786,7 @@ subroutine remap_jflw(resl, resl_src, var, overwrite)
       tgt1d = miss
     endwhere
 
-    call logmsg('Writing '//str(f_out))
+    call logmsg('Writing '//dataPath(f_out))
     call wbin(tgt1d, f_out, dtype=dtype, replace=.true.)
 
     deallocate(sidx)

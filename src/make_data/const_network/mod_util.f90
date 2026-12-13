@@ -5,6 +5,7 @@ module mod_util
   use lib_io
   use lib_array
   use lib_math
+  use c1_util
   implicit none
   private
   !-------------------------------------------------------------
@@ -99,7 +100,7 @@ subroutine get_fmt_network(dgt_irEnt, dgt_id)
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   f = get_f_tmp_networks_fmt()
-  call logmsg('Reading '//str(f))
+  call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, dgt_irEnt
   read(un,*) c_, dgt_id
@@ -298,7 +299,8 @@ end function calc_elv
 !
 !===============================================================
 integer function search_2__int4(&
-      x, y, arrx, arry, is, ie) result(info)
+  x, y, arrx, arry, is, ie &
+) result(info)
   implicit none
   integer(4), intent(in) :: x, y
   integer(4), intent(in) :: arrx(:), arry(:)
@@ -333,7 +335,8 @@ end function search_2__int4
 !
 !===============================================================
 integer function search_2__dble(&
-      x, y, arrx, arry, is, ie) result(info)
+  x, y, arrx, arry, is, ie &
+) result(info)
   implicit none
   real(8), intent(in) :: x, y
   real(8), intent(in) :: arrx(:), arry(:)
@@ -368,7 +371,8 @@ end function search_2__dble
 ! arrx and arry has been sorted by (1) x and (2) y
 !===============================================================
 subroutine search_nearest_2__int4(&
-    x, y, arrx, arry, is, ie, stat)
+  x, y, arrx, arry, is, ie, stat &
+)
   implicit none
   integer(4), intent(in) :: x, y
   integer(4), intent(in) :: arrx(:), arry(:)
@@ -399,7 +403,8 @@ end subroutine search_nearest_2__int4
 !
 !===============================================================
 subroutine search_nearest_2__dble(&
-    x, y, arrx, arry, is, ie, stat)
+  x, y, arrx, arry, is, ie, stat &
+)
   implicit none
   real(8), intent(in) :: x, y
   real(8), intent(in) :: arrx(:), arry(:)
