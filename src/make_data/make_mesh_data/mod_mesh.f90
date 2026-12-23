@@ -65,9 +65,11 @@ subroutine calcMeshIntersections(resl, id)
 
   character(DGT_NWKID) :: id_
   integer :: nNwk, iNwk
-  character :: c_
+  integer :: info
+
   character(CLEN_PATH) :: f
   integer :: un
+  character :: c_
 
   call logbgn(PRCNAM, MODNAM)
   !-------------------------------------------------------------
@@ -84,11 +86,12 @@ subroutine calcMeshIntersections(resl, id)
     read(un,*) c_, nNwk
     read(un,*)
     do iNwk = 1, nNwk
-      read(un,*) c_, id_
+      read(un,*) c_, id_, info
       call core(id_)
     enddo
     close(un)
   else
+    info = 0
     call core(id)
   endif
   !-------------------------------------------------------------
@@ -457,6 +460,11 @@ subroutine makeHiresNetworkMask__core(&
   call logmsg('Network '//str(nwk_self%id))
   if( nwk_self%info /= 0 )then
     call logmsg('info /= 0. return')
+    gxs = 0
+    gxe = 0
+    gys = 0
+    gye = 0
+
     call logret(PRCNAM, MODNAM)
     return
   endif
@@ -1046,6 +1054,7 @@ subroutine trimCatm(&
   integer :: id_int, idmin_int, idmax_int
   integer :: nCatm, jCatm
   real(8) :: area
+  integer :: info
 
   character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
                           dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
@@ -1109,8 +1118,12 @@ subroutine trimCatm(&
       read(un,*) c_, nCatm
       read(un,*)
       do jCatm = 1, nCatm
-        read(un,*) c_, id_
+        read(un,*) c_, id_, info
         call logmsg('Network '//str(id_))
+        if( info /= 0 )then
+          call logmsg('  This network is not valid. Skipped.')
+          cycle
+        endif
         call core(id_)
       enddo  ! jCatm
       close(un)
