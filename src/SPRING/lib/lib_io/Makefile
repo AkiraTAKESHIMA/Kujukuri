@@ -20,6 +20,7 @@ OBJ_F = \
   lib_io_util.o\
   lib_io_file.o\
   lib_io_plainbinary.o\
+  lib_io_json.o\
   lib_io.o
 
 OBJ_C = \

@@ -31,7 +31,7 @@ module c3_joint_io
   !public :: get_f_chn_rri
 
   ! Model data
-  public :: get_f_model_network_centerline
+  public :: get_f_model_network
   public :: get_f_model_network_meshisct
   public :: get_f_model_crosssection
   !-------------------------------------------------------------
@@ -214,22 +214,26 @@ end function get_f_chn_rri
 !===============================================================
 !
 !===============================================================
-character(CLEN_PATH) function get_f_model_network_centerline(&
-  modelNetworkName, id &
+character(CLEN_PATH) function get_f_model_network(&
+  modelNetworkName, id, ext &
 ) result(f)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_network_centerline'
+  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_network'
   character(*), intent(in) :: modelNetworkName
   character(*), intent(in) :: id
+  character(*), intent(in) :: ext
 
-  f = joinpath(DIR_JOINT, 'model_network_centerline', &
-    modelNetworkName, str(id)//'.txt')
-end function get_f_model_network_centerline
+  f = joinpath(DIR_JOINT, 'model_network', &
+    modelNetworkName, &
+    ext, str(id)//'.'//str(ext) &
+  )
+end function get_f_model_network
 !===============================================================
 !
 !===============================================================
 character(CLEN_PATH) function get_f_model_crosssection(&
-  modelNetworkName, crossSectionName, var, id &
+  modelNetworkName, crossSectionName, &
+  var, id, ext &
 ) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_crosssection'
@@ -237,9 +241,12 @@ character(CLEN_PATH) function get_f_model_crosssection(&
   character(*), intent(in) :: crossSectionName
   character(*), intent(in) :: var
   character(*), intent(in) :: id
+  character(*), intent(in) :: ext
 
   f = joinpath(DIR_JOINT, 'model_network_crssct', &
-    modelNetworkName, crossSectionName, var, str(id)//'.bin')
+    modelNetworkName, crossSectionName, &
+    var, ext, str(id)//'.'//str(ext) &
+  )
 end function get_f_model_crosssection
 !===============================================================
 !
@@ -259,7 +266,8 @@ character(CLEN_PATH) function get_f_model_network_meshisct(&
 
   f = joinpath(DIR_JOINT, 'model_network_meshisct', &
     modelNetworkName, crossSectionName, &
-    meshType, resl, ext, str(id)//'.'//str(ext))
+    meshType, resl, ext, str(id)//'.'//str(ext) &
+  )
 end function get_f_model_network_meshisct
 !===============================================================
 !

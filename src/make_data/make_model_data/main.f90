@@ -3,19 +3,20 @@ program main
   use lib_base
   use lib_log
   use lib_io
+  use c1_const
   use c3_joint_const, only: &
     DGT_CATMID_MAX, &
     MESHTYPE__JFLW
-  use mod_make_model_data, only: &
+  use mod_model_data, only: &
     makeModelNetworkData, &
-    calcMeshIntersections, &
+    makeRiverSurface, &
     makeModelCrossSectionData
   implicit none
   character(CLEN_KEY) :: task
 
   character(DGT_CATMID_MAX) :: id
-  character(CLEN_KEY) :: resl
   character(CLEN_KEY) :: meshType
+  character(CLEN_KEY) :: resl
   real(8) :: leng
   character(CLEN_PATH) :: modelNetworkName
   character(CLEN_PATH) :: crossSectionName
@@ -64,25 +65,26 @@ program main
       modelNetworkName, crossSectionName, id &
     )
 
-  ! Main Step 2. Calc. intersections of model network and mesh
+  ! Main Step 2. Make river surface data
   !-------------------------------------------------------------
-  case( 'calcMeshIntersections' )
+  case( 'makeRiverSurface' )
+    !call addarg('meshType', 's', 'Mesh type [J-FlwDir]')
+    !call addarg('resl', 's', 'Mesh resolution')
     call addarg('modelNetworkName', 's', 'Model network name')
     call addarg('crossSectionName', 's', 'Name of the river cross section')
-    !call addarg('meshType', 's', 'Mesh type {'//str(MESHTYPE__JFLW)//'}')
-    call addarg('resl', 's', 'Mesh resolution')
     call addarg('-id', '', '', .false., 'Network id')
     call parsearg()
 
+    !meshType = arg_char('meshType')
+    !resl = arg_char('resl')
+    meshType = MESHTYPE__JFLW
+    resl = RESOLUTION__1SEC
     modelNetworkName = arg_char('modelNetworkName')
     crossSectionName = arg_char('crossSectionName')
-    !meshType = arg_char('meshType')
-    meshType = MESHTYPE__JFLW
-    resl = arg_char('resl')
     id = arg_char('-id')
 
-    call calcMeshIntersections(&
-      modelNetworkName, crossSectionName, meshType, resl, id &
+    call makeRiverSurface(&
+      meshType, resl, modelNetworkName, crossSectionName, id &
     )
 
   ! 

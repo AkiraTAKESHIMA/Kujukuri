@@ -65,9 +65,11 @@ subroutine calcMeshIntersections(resl, id)
 
   character(DGT_NWKID) :: id_
   integer :: nNwk, iNwk
-  character :: c_
+  integer :: info
+
   character(CLEN_PATH) :: f
   integer :: un
+  character :: c_
 
   call logbgn(PRCNAM, MODNAM)
   !-------------------------------------------------------------
@@ -84,11 +86,12 @@ subroutine calcMeshIntersections(resl, id)
     read(un,*) c_, nNwk
     read(un,*)
     do iNwk = 1, nNwk
-      read(un,*) c_, id_
+      read(un,*) c_, id_, info
       call core(id_)
     enddo
     close(un)
   else
+    info = 0
     call core(id)
   endif
   !-------------------------------------------------------------
@@ -342,12 +345,12 @@ subroutine makeHiresNetworkMask(id)
   !-------------------------------------------------------------
   ! Setup J-FlwDir mesh
   !-------------------------------------------------------------
-  call set_resolution(RESOLUTION_1SEC)
+  call set_resolution(RESOLUTION__1SEC)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   if( id == '' )then
-    f = get_f_lst_networks_mesh(RESOLUTION_1SEC)
+    f = get_f_lst_networks_mesh(RESOLUTION__1SEC)
     call logmsg('Writing '//dataPath(f))
     open(newunit=un, file=f, status='replace')
     write(un,"(a)") 'networks '//str(n)
@@ -457,6 +460,11 @@ subroutine makeHiresNetworkMask__core(&
   call logmsg('Network '//str(nwk_self%id))
   if( nwk_self%info /= 0 )then
     call logmsg('info /= 0. return')
+    gxs = 0
+    gxe = 0
+    gys = 0
+    gye = 0
+
     call logret(PRCNAM, MODNAM)
     return
   endif
@@ -468,7 +476,7 @@ subroutine makeHiresNetworkMask__core(&
   allocate(character(1) :: cmnnwk%id)
   cmnnwk%id = nwk_self%id
 
-  call read_network_meshisct(MESHTYPE__JFLW, RESOLUTION_1SEC, cmnnwk, info)
+  call read_network_meshisct(MESHTYPE__JFLW, RESOLUTION__1SEC, cmnnwk, info)
   if( info /= 0 )then
     call logret(PRCNAM, MODNAM)
     return
@@ -513,7 +521,7 @@ subroutine makeHiresNetworkMask__core(&
 
   allocate(fdrmap(gxs_outer:gxe_outer,gys_outer:gye_outer))
   call read_map_from_tile(&
-    RESOLUTION_1SEC, 'dir', DTYPE_INT1, FDR__MISS, &
+    RESOLUTION__1SEC, 'dir', DTYPE_INT1, FDR__MISS, &
     gxs_outer, gys_outer, &
     fdrmap &
   )
@@ -592,7 +600,7 @@ subroutine makeHiresNetworkMask__core(&
           size(fdrmap,2) /= gye_outer - gys_outer + 1 )then
         call realloc(fdrmap, (/gxs_outer,gys_outer/), (/gxe_outer,gye_outer/), clear=.true.)
         call read_map_from_tile(&
-          RESOLUTION_1SEC, 'dir', DTYPE_INT1, FDR__MISS, &
+          RESOLUTION__1SEC, 'dir', DTYPE_INT1, FDR__MISS, &
           gxs_outer, gys_outer, &
           fdrmap &
         )
@@ -780,12 +788,12 @@ subroutine makeHiresNetworkMask__core(&
   call logmsg('BBox '//sBBox(west_of_gx(gxs),east_of_gx(gxe),south_of_gy(gye),north_of_gy(gys)))
 
   call write_network_mesh_domain(&
-    RESOLUTION_1SEC, nwk_self%id, &
+    RESOLUTION__1SEC, nwk_self%id, &
     gxe-gxs+1, gye-gys+1, gxs, gxe, gys, gye, &
     west_of_gx(gxs), east_of_gx(gxe), south_of_gy(gye), north_of_gy(gys) &
   )
 
-  f = get_f_network_mesh(RESOLUTION_1SEC, 'rel', nwk_self%id)
+  f = get_f_network_mesh(RESOLUTION__1SEC, 'rel', nwk_self%id)
   call logmsg('Writing '//dataPath(f))
   call wbin(nwkmap(gxs:gxe,gys:gye), f, replace=.true.)
 
@@ -1046,6 +1054,7 @@ subroutine trimCatm(&
   integer :: id_int, idmin_int, idmax_int
   integer :: nCatm, jCatm
   real(8) :: area
+  integer :: info
 
   character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
                           dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
@@ -1107,9 +1116,14 @@ subroutine trimCatm(&
       call logmsg('Reading '//dataPath(f))
       open(newunit=un, file=f, status='old')
       read(un,*) c_, nCatm
+      read(un,*)
       do jCatm = 1, nCatm
-        read(un,*) c_, id_
+        read(un,*) c_, id_, info
         call logmsg('Network '//str(id_))
+        if( info /= 0 )then
+          call logmsg('  This network is not valid. Skipped.')
+          cycle
+        endif
         call core(id_)
       enddo  ! jCatm
       close(un)

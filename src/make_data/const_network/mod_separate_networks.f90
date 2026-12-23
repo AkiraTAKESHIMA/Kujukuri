@@ -9,7 +9,6 @@ module mod_separate_networks
   use c1_const
   use c1_util, only: &
     dist_earth, &
-    comma_json, &
     jPt2jNode , &
     jNode2jPt , &
     dataPath  , &
@@ -126,7 +125,7 @@ subroutine separateNetworks(tmpid_in)
   !-------------------------------------------------------------
   ! Setup J-FlwDir mesh
   !-------------------------------------------------------------
-  call jflw_set_resolution(RESOLUTION_1SEC)
+  call jflw_set_resolution(RESOLUTION__1SEC)
   !-------------------------------------------------------------
   ! Separate tmp networks
   !-------------------------------------------------------------
@@ -1340,7 +1339,7 @@ subroutine makeSeparatedNetworkData(id)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call set_resolution(RESOLUTION_1SEC)
+  call set_resolution(RESOLUTION__1SEC)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
@@ -1893,7 +1892,7 @@ subroutine make_separated_network_data(&
     gye = gye_of_lat(nwk%south)
     allocate(landuse(gxs:gxe,gys:gye))
     call read_map_from_tile(&
-      RESOLUTION_1SEC, 'landuse', DTYPE_INT1, LANDUSE_MISS, gxs, gys, &
+      RESOLUTION__1SEC, 'landuse', DTYPE_INT1, LANDUSE_MISS, gxs, gys, &
       landuse &
     )
 
@@ -1997,7 +1996,7 @@ subroutine make_separated_network_data(&
     write(un,"(6x,a)")  '"length": '//str(ch%leng,'es15.8')//','
     write(un,"(6x,a)")  '"node_index": ['//str(ch%node(:)%iNode,',')//'],'
     write(un,"(6x,a)")  '"index_in_tmpnwk": '//str(nwk%jCh(iiCh))
-    write(un,"(4x,a)")  '}'//comma_json(iiCh,nwk%nCh)
+    write(un,"(4x,a)")  '}'//jsonComma(iiCh,nwk%nCh)
   enddo  ! jCh/
   write(un,"(2x,a)") '],'
   write(un,"(2x,a)") '"node": ['
@@ -2011,7 +2010,7 @@ subroutine make_separated_network_data(&
     write(un,"(6x,a)")   '"distToMouth": '//str(nwknode%downleng,'es15.8')//','
     write(un,"(6x,a)")   '"index_channel_down": '//str(nwknode%jCh_down)//','
     write(un,"(6x,a)")   '"index_node_down": '//str(nwknode%iNode_down)
-    write(un,"(4x,a)") '}'//comma_json(iNode,nwk%nNode)
+    write(un,"(4x,a)") '}'//jsonComma(iNode,nwk%nNode)
   enddo
   write(un,"(2x,a)") '],'
   write(un,"(2x,a)") '"tmpid": "'//str(nwk%tmpid)//'"'

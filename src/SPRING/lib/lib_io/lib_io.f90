@@ -9,6 +9,7 @@ module lib_io
   !use lib_io_binary_stream
   use lib_io_plainbinary
   use lib_io_shapefile
+  use lib_io_json
   implicit none
   public
 

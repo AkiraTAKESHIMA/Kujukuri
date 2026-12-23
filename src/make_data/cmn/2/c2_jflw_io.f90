@@ -246,7 +246,7 @@ subroutine read_basin_domain_from_each(&
   read(un,*) c_, south
   read(un,*) c_, north
 
-  if( resl == RESOLUTION_1SEC )then
+  if( resl == RESOLUTION__1SEC )then
     read(un,*) n
     ! raster ranges in tiles
     do i = 1, n
@@ -284,7 +284,7 @@ subroutine write_basin_domain_for_each(&
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  if( resl == RESOLUTION_1SEC )then
+  if( resl == RESOLUTION__1SEC )then
     call logmsg('Need not to make a new file of basin domain.')
     call logret(PRCNAM, MODNAM)
     return
@@ -940,7 +940,7 @@ character(CLEN_PATH) function get_f_map_tile(&
         'wth' )
 
     ! original 
-    if( resl == RESOLUTION_1SEC .and. opt_var_ == '' )then
+    if( resl == RESOLUTION__1SEC .and. opt_var_ == '' )then
       f = joinpath(DIR_ORG, var, tilename(tx,ty)//'_'//trim(var)//'.bin')
 
     ! products

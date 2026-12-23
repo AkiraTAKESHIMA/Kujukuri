@@ -63,7 +63,7 @@ subroutine makeWscodeMasks()
   !-------------------------------------------------------------
   ! Initialize
   !-------------------------------------------------------------
-  call set_resolution(RESOLUTION_100M)
+  call set_resolution(RESOLUTION__100M)
   !-------------------------------------------------------------
   ! Make wsCode list
   !-------------------------------------------------------------
@@ -272,7 +272,7 @@ subroutine divideStrrankIntoTiles()
   !-------------------------------------------------------------
   ! Initialize
   !-------------------------------------------------------------
-  call set_resolution(RESOLUTION_100M)
+  call set_resolution(RESOLUTION__100M)
 
   allocate(tile(TXMIN:TXMAX, TYMIN:TYMAX))
   do ity = TYMIN, TYMAX

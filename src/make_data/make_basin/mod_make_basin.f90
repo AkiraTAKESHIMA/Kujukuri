@@ -94,7 +94,7 @@ subroutine findRiverEnds(tx, ty)
   !
   !-------------------------------------------------------------
   allocate(fdr(MX,MY))
-  f_fdr = get_f_map_tile(RESOLUTION_1SEC, 'dir', tx, ty)
+  f_fdr = get_f_map_tile(RESOLUTION__1SEC, 'dir', tx, ty)
   if( .not. file_exists(f_fdr) )then
     call logmsg('File not found: '//dataPath(f_fdr))
     call logret(PRCNAM, MODNAM)
@@ -103,7 +103,7 @@ subroutine findRiverEnds(tx, ty)
   call logmsg('Reading '//dataPath(f_fdr))
   call rbin(fdr, f_fdr)
 
-  f_rivend = get_f_lst_tile(RESOLUTION_1SEC, 'rivend', tx, ty)
+  f_rivend = get_f_lst_tile(RESOLUTION__1SEC, 'rivend', tx, ty)
   call logmsg('Writing '//dataPath(f_rivend))
   call mkdir(dirname(f_rivend))
   open(newunit=un, file=f_rivend, status='replace')
@@ -160,7 +160,7 @@ subroutine setBasinIds()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f_id_all = get_f_lst_tile(RESOLUTION_1SEC, 'id_all')
+  f_id_all = get_f_lst_tile(RESOLUTION__1SEC, 'id_all')
   call logmsg('Writing '//dataPath(f_id_all))
   open(newunit=un_all, file=f_id_all, status='replace')
   write(un_all,"(1x,a)") 'bsnId tx ty x y next'
@@ -170,11 +170,11 @@ subroutine setBasinIds()
   nInland = 0
   do ity = 1, nty
   do itx = 1, ntx
-    f_fdr = get_f_map_tile(RESOLUTION_1SEC, 'dir', itx, ity)
+    f_fdr = get_f_map_tile(RESOLUTION__1SEC, 'dir', itx, ity)
     if( .not. file_exists(f_fdr) ) cycle
     call logent(tileinfo(itx, ity))
 
-    f_rivend = get_f_lst_tile(RESOLUTION_1SEC, 'rivend', itx, ity)
+    f_rivend = get_f_lst_tile(RESOLUTION__1SEC, 'rivend', itx, ity)
     call logmsg('Reading '//dataPath(f_rivend))
     open(newunit=un, file=f_rivend, status='old')
     read(un,*)
@@ -199,7 +199,7 @@ subroutine setBasinIds()
       endselect
     enddo
 
-    f_rivend_id = get_f_lst_tile(RESOLUTION_1SEC, 'rivend_id', itx, ity)
+    f_rivend_id = get_f_lst_tile(RESOLUTION__1SEC, 'rivend_id', itx, ity)
     call logmsg('Writing '//dataPath(f_rivend_id))
     call mkdir(dirname(f_rivend_id))
     un_id = unit_number()
@@ -289,8 +289,8 @@ subroutine getBasinInTile(tx, ty)
   allocate(fdr(MX,MY))
   allocate(upg(MX,MY))
 
-  f_fdr = get_f_map_tile(RESOLUTION_1SEC, 'dir', tx, ty)
-  f_upg = get_f_map_tile(RESOLUTION_1SEC, 'upg', tx, ty)
+  f_fdr = get_f_map_tile(RESOLUTION__1SEC, 'dir', tx, ty)
+  f_upg = get_f_map_tile(RESOLUTION__1SEC, 'upg', tx, ty)
   if( .not. file_exists(f_fdr) )then
     call logmsg('File not found: '//dataPath(f_fdr))
     call logret(PRCNAM, MODNAM)
@@ -302,8 +302,8 @@ subroutine getBasinInTile(tx, ty)
   call logmsg('Reading '//dataPath(f_upg))
   call rbin(upg, f_upg)
 
-  f_bsn = get_f_map_tile(RESOLUTION_1SEC, 'bsn_parts', tx, ty)
-  f_source = get_f_lst_tile(RESOLUTION_1SEC, 'source', tx, ty)
+  f_bsn = get_f_map_tile(RESOLUTION__1SEC, 'bsn_parts', tx, ty)
+  f_source = get_f_lst_tile(RESOLUTION__1SEC, 'source', tx, ty)
   !-------------------------------------------------------------
   ! Get shape of basins
   !-------------------------------------------------------------
@@ -312,7 +312,7 @@ subroutine getBasinInTile(tx, ty)
   allocate(bsn(MX,MY))
   bsn(:,:) = BSN_MISS
 
-  f_rivend_id = get_f_lst_tile(RESOLUTION_1SEC, 'rivend_id', tx, ty)
+  f_rivend_id = get_f_lst_tile(RESOLUTION__1SEC, 'rivend_id', tx, ty)
   call logmsg('Reading '//dataPath(f_rivend_id))
   open(newunit=un, file=f_rivend_id, status='old')
   read(un,*)
@@ -1196,7 +1196,7 @@ subroutine makeTiledBasinMaps(tx, ty)
 
   allocate(bsn(MX,MY))
   allocate(fdr(MX,MY))
-  f_fdr = get_f_map_tile(RESOLUTION_1SEC, 'dir', tx, ty)
+  f_fdr = get_f_map_tile(RESOLUTION__1SEC, 'dir', tx, ty)
   call rbin(fdr, f_fdr)
   !$omp parallel do
   do iy = 1, MY
@@ -1210,7 +1210,7 @@ subroutine makeTiledBasinMaps(tx, ty)
   enddo
   !$omp endparallel do
 
-  f_source = get_f_lst_tile(RESOLUTION_1SEC, 'source', tx, ty)
+  f_source = get_f_lst_tile(RESOLUTION__1SEC, 'source', tx, ty)
   call logmsg('Reading '//dataPath(f_source))
   open(newunit=un, file=f_source, status='old')
   read(un,*)
@@ -1270,7 +1270,7 @@ subroutine makeTiledBasinMaps(tx, ty)
   enddo
   enddo
 
-  f_bsn = get_f_map_tile(RESOLUTION_1SEC, 'bsn_tmp', tx, ty)
+  f_bsn = get_f_map_tile(RESOLUTION__1SEC, 'bsn_tmp', tx, ty)
   call logmsg('Writing '//dataPath(f_bsn))
   call mkdir(dirname(f_bsn))
   call wbin(bsn, f_bsn)
@@ -1401,7 +1401,7 @@ subroutine renewBasinList()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f_id_all = get_f_lst_tile(RESOLUTION_1SEC, 'id_all')
+  f_id_all = get_f_lst_tile(RESOLUTION__1SEC, 'id_all')
   open(newunit=un, file=f_id_all, status='old')
   read(un,*)
 
@@ -1453,7 +1453,7 @@ subroutine renewBasinList()
 
   do ity = 1, nty
   do itx = 1, ntx
-    f_bsn = get_f_map_tile(RESOLUTION_1SEC, 'bsn_tmp', itx, ity)
+    f_bsn = get_f_map_tile(RESOLUTION__1SEC, 'bsn_tmp', itx, ity)
     if( .not. file_exists(f_bsn) ) cycle
     call logmsg('Tile '//tilename(itx,ity)//' ('//str((/itx,ity/),2)//')')
     call rbin(bsn, f_bsn)
@@ -1502,7 +1502,7 @@ subroutine renewBasinList()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f_lst_id_area = get_f_lst_tile(RESOLUTION_1SEC, 'id_area')
+  f_lst_id_area = get_f_lst_tile(RESOLUTION__1SEC, 'id_area')
   call logmsg('Writing '//dataPath(f_lst_id_area))
   open(newunit=un, file=f_lst_id_area, status='replace')
   write(un,"(1x,a,1x,i0)") 'nBsn', nBsn
@@ -1572,7 +1572,7 @@ subroutine makeNewBasinMaps(tx, ty)
   !-------------------------------------------------------------
   ! Update basin ids
   !-------------------------------------------------------------
-  f_fdr = get_f_map_tile(RESOLUTION_1SEC, 'dir', tx, ty)
+  f_fdr = get_f_map_tile(RESOLUTION__1SEC, 'dir', tx, ty)
   if( .not. file_exists(f_fdr) )then
     call logmsg('File not found.')
     call logret(PRCNAM, MODNAM)
@@ -1581,11 +1581,11 @@ subroutine makeNewBasinMaps(tx, ty)
   allocate(fdr(MX,MY))
   call rbin(fdr, f_fdr)
 
-  f_bsn_old = get_f_map_tile(RESOLUTION_1SEC, 'bsn_tmp', tx, ty)
+  f_bsn_old = get_f_map_tile(RESOLUTION__1SEC, 'bsn_tmp', tx, ty)
   allocate(bsn(MX,MY))
   call rbin(bsn, f_bsn_old)
 
-  f_lst_id_area = get_f_lst_tile(RESOLUTION_1SEC, 'id_area')
+  f_lst_id_area = get_f_lst_tile(RESOLUTION__1SEC, 'id_area')
   call logmsg('Reading '//dataPath(f_lst_id_area))
   open(newunit=un, file=f_lst_id_area, status='old')
   read(un,*) c_, nBsn
@@ -1605,7 +1605,7 @@ subroutine makeNewBasinMaps(tx, ty)
   call showarr(bsn1d_id_old,'id_old')
   call showarr(bsn1d_id_new,'id_new')
 
-  f_source = get_f_lst_tile(RESOLUTION_1SEC, 'source', tx, ty)
+  f_source = get_f_lst_tile(RESOLUTION__1SEC, 'source', tx, ty)
   open(newunit=un, file=f_source, status='old')
   read(un,*)
   do
@@ -1631,7 +1631,7 @@ subroutine makeNewBasinMaps(tx, ty)
   enddo  ! EOF/
   close(un)
 
-  f_bsn_new = get_f_map_tile(RESOLUTION_1SEC, 'bsn', tx, ty)
+  f_bsn_new = get_f_map_tile(RESOLUTION__1SEC, 'bsn', tx, ty)
   call logmsg('Writing '//dataPath(f_bsn_new))
   call wbin(bsn, f_bsn_new)
   !-------------------------------------------------------------
@@ -1701,7 +1701,7 @@ use c2_jflw_io, only: &
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f_id_all = get_f_lst_tile(RESOLUTION_1SEC, 'id_all')
+  f_id_all = get_f_lst_tile(RESOLUTION__1SEC, 'id_all')
   open(newunit=un, file=f_id_all, status='old')
   read(un,*)
   do
@@ -1741,7 +1741,7 @@ use c2_jflw_io, only: &
     !-----------------------------------------------------------
     ! Read basin id map
     !-----------------------------------------------------------
-    f_bsn = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
+    f_bsn = get_f_map_tile(RESOLUTION__1SEC, 'bsn', itx, ity)
 
     if( file_exists(f_bsn) )then
       call logmsg('File not found: '//dataPath(f_bsn))
@@ -1817,7 +1817,7 @@ use c2_jflw_io, only: &
     !-----------------------------------------------------------
     ! Output
     !-----------------------------------------------------------
-    f_basin_domain_tile = get_f_lst_tile(RESOLUTION_1SEC, 'basin_domain', itx, ity)
+    f_basin_domain_tile = get_f_lst_tile(RESOLUTION__1SEC, 'basin_domain', itx, ity)
     call logmsg('Writing '//dataPath(f_basin_domain_tile))
     open(newunit=un, file=f_basin_domain_tile, status='replace')
     write(un,"(3(1x,i0))") nBsn, bsnId_min_this, bsnId_max_this
@@ -1843,7 +1843,7 @@ use c2_jflw_io, only: &
   !-------------------------------------------------------------
   ! Output
   !-------------------------------------------------------------
-  f_basin_domain = get_f_lst_tile(RESOLUTION_1SEC, 'basin_domain')
+  f_basin_domain = get_f_lst_tile(RESOLUTION__1SEC, 'basin_domain')
   call logmsg('Writing '//dataPath(f_basin_domain))
   open(newunit=un, file=f_basin_domain, status='replace')
   write(un,"(1x,i10)") bsnId_max
@@ -1919,7 +1919,7 @@ subroutine makeBasinDomainData(bsnId_min, bsnId_max)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f = get_f_lst_tile(RESOLUTION_1SEC, 'basin_domain')
+  f = get_f_lst_tile(RESOLUTION__1SEC, 'basin_domain')
   call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*)
@@ -1932,7 +1932,7 @@ subroutine makeBasinDomainData(bsnId_min, bsnId_max)
   enddo
 
   do bsnId = bsnId_min, bsnId_max
-    f_domain = get_f_dat_basin(RESOLUTION_1SEC, 'domain', strId(bsnId))
+    f_domain = get_f_dat_basin(RESOLUTION__1SEC, 'domain', strId(bsnId))
     if( bsnId <= bsnId_min+1 .or. bsnId >= bsnId_max-1 )then
       call logmsg('Writing '//dataPath(f_domain))
     elseif( bsnId == bsnId_min+2 )then
@@ -1995,7 +1995,7 @@ subroutine makeLowresBasinMaps(tx, ty)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f_bsn = get_f_map_tile(RESOLUTION_1SEC, 'bsn', tx, ty)
+  f_bsn = get_f_map_tile(RESOLUTION__1SEC, 'bsn', tx, ty)
   if( file_exists(f_bsn) )then
     call logmsg('File not found.')
     call logret(PRCNAM, MODNAM)
@@ -2052,7 +2052,7 @@ subroutine makeLowresBasinMaps(tx, ty)
     enddo  ! ixx/
   enddo  ! iyy/
 
-  f_bsn_lres = get_f_map_tile(RESOLUTION_1SEC, 'bsn_lres', tx, ty)
+  f_bsn_lres = get_f_map_tile(RESOLUTION__1SEC, 'bsn_lres', tx, ty)
   call logmsg('Writing '//dataPath(f_bsn_lres))
   call mkdir(dirname(f_bsn_lres))
   call wbin(bsn_lres, f_bsn_lres)
@@ -2088,7 +2088,7 @@ subroutine write_f_upper(tx, ty, tile)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  f_upper = get_f_lst_tile(RESOLUTION_1SEC, 'upper', tx, ty)
+  f_upper = get_f_lst_tile(RESOLUTION__1SEC, 'upper', tx, ty)
   call logmsg('Writing '//trim(f_upper))
   open(newunit=un, file=f_upper, status='replace')
   write(un,"(1(1x,a,1x,i0),1x,a,1x,l1)") &
@@ -2134,7 +2134,7 @@ integer function read_f_upper(tx, ty, tile) result(iret)
   !-------------------------------------------------------------
   iret = 0
 
-  f_upper = get_f_lst_tile(RESOLUTION_1SEC, 'upper', tx, ty)
+  f_upper = get_f_lst_tile(RESOLUTION__1SEC, 'upper', tx, ty)
   call logmsg('Reading '//dataPath(f_upper))
   if( file_exists(f_upper) )then
     iret = -1
@@ -2205,13 +2205,14 @@ subroutine makeBasinTopoMap(var, bsnId)
   !
   !-------------------------------------------------------------
   call read_basin_domain_from_each(&
-         RESOLUTION_1SEC, strId(bsnId), &
-         nx, ny, gxs, gxe, gys, gye, &
-         west, east, south, north)
+    RESOLUTION__1SEC, strId(bsnId), &
+    nx, ny, gxs, gxe, gys, gye, &
+    west, east, south, north &
+  )
 
   allocate(bsn(gxs:gxe,gys:gye))
   call read_basin_map_from_tile(&
-    RESOLUTION_1SEC, strId(bsnId), 'bsn', DTYPE_INT4, &
+    RESOLUTION__1SEC, strId(bsnId), 'bsn', DTYPE_INT4, &
     gxs, gys, BSN_MISS, &
     bsn &
   )
@@ -2231,11 +2232,11 @@ subroutine makeBasinTopoMap(var, bsnId)
 
     allocate(dati1(gxs:gxe,gys:gye))
     call read_basin_map_from_tile(&
-      RESOLUTION_1SEC, strId(bsnId), var, DTYPE_INT1, &
+      RESOLUTION__1SEC, strId(bsnId), var, DTYPE_INT1, &
       gxs, gys, missi1, &
       dati1, bsn &
     )
-    f = get_f_map_basin(RESOLUTION_1SEC, var, strId(bsnId))
+    f = get_f_map_basin(RESOLUTION__1SEC, var, strId(bsnId))
     call logmsg('Writing '//dataPath(f))
     call mkdir(dirname(f))
     call wbin(dati1, f)
@@ -2254,11 +2255,11 @@ subroutine makeBasinTopoMap(var, bsnId)
 
     allocate(dati4(gxs:gxe,gys:gye))
     call read_basin_map_from_tile(&
-      RESOLUTION_1SEC, strId(bsnId), var, DTYPE_INT4, &
+      RESOLUTION__1SEC, strId(bsnId), var, DTYPE_INT4, &
       gxs, gys, missi4, &
       dati4, bsn &
     )
-    f = get_f_map_basin(RESOLUTION_1SEC, var, strId(bsnId))
+    f = get_f_map_basin(RESOLUTION__1SEC, var, strId(bsnId))
     call logmsg('Writing '//dataPath(f))
     call mkdir(dirname(f))
     call wbin(dati4, f)
@@ -2279,11 +2280,11 @@ subroutine makeBasinTopoMap(var, bsnId)
 
     allocate(datr4(gxs:gxe,gys:gye))
     call read_basin_map_from_tile(&
-      RESOLUTION_1SEC, strId(bsnId), var, DTYPE_REAL, &
+      RESOLUTION__1SEC, strId(bsnId), var, DTYPE_REAL, &
       gxs, gys, missr4, &
       datr4, bsn &
     )
-    f = get_f_map_basin(RESOLUTION_1SEC, var, strId(bsnId))
+    f = get_f_map_basin(RESOLUTION__1SEC, var, strId(bsnId))
     call logmsg('Writing '//dataPath(f))
     call mkdir(dirname(f))
     call wbin(datr4, f)

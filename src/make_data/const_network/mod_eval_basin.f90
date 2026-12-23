@@ -51,7 +51,7 @@ subroutine calcNetworkBasinIntersections()
   !-------------------------------------------------------------
   call logent('Initializing')
 
-  call set_resolution(RESOLUTION_1SEC)
+  call set_resolution(RESOLUTION__1SEC)
 
   call get_fmt_network(dgt_irEnt, dgt_uid)
   allocate(character(dgt_uid) :: uid)
@@ -277,7 +277,7 @@ subroutine calc_channel_intersections(uid)
       if( itx == txs ) xs_this = xs
       if( itx == txe ) xe_this = xe
 
-      f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
+      f = get_f_map_tile(RESOLUTION__1SEC, 'bsn', itx, ity)
       if( .not. file_exists(f) ) cycle
 
       gxs_this = gx_of_x(itx, xs_this)
@@ -604,7 +604,7 @@ subroutine calc_channel_intersections(uid)
   mTile = 0
   do ity = tys, tye
   do itx = txs, txe
-    f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
+    f = get_f_map_tile(RESOLUTION__1SEC, 'bsn', itx, ity)
     if( .not. file_exists(f) ) cycle
     call add(mTile)
   enddo
@@ -656,7 +656,7 @@ subroutine calc_channel_intersections(uid)
         if( itx == txs ) xs_this = xs
         if( itx == txe ) xe_this = xe
 
-        f = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
+        f = get_f_map_tile(RESOLUTION__1SEC, 'bsn', itx, ity)
         if( .not. file_exists(f) ) cycle
 
         gxs_this = gx_of_x(itx, xs_this)
@@ -834,7 +834,7 @@ subroutine evalNetworkBasinConsistencies()
   !-------------------------------------------------------------
   call logent('Making basin list')
 
-  f = get_f_lst_tile(RESOLUTION_1SEC, 'id_area')
+  f = get_f_lst_tile(RESOLUTION__1SEC, 'id_area')
   call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
   read(un,*) c_, nBasin

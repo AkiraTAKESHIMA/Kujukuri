@@ -68,6 +68,10 @@ module c2_strnk_const
   integer, parameter :: DGT_NWKID = 1 + DGT_WSCODE + DGT_NWK_SAME_WSCODE
 
   ! Mesh data
+  integer(1), parameter :: MESHISCT__NO       = 0_1
+  integer(1), parameter :: MESHISCT__NETWORK  = 1_1
+  integer(1), parameter :: MESHISCT__ISOLATED = 2_1
+
   integer(1), parameter :: NWKMESHREL__ISCT        = 2_1
   integer(1), parameter :: NWKMESHREL__REACH       = 1_1
   integer(1), parameter :: NWKMESHREL__ISCT_OTHER  = -1_1

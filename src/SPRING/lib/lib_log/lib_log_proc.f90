@@ -1045,6 +1045,7 @@ subroutine logerr(ec, msg, mod, prc, stp, opt)
   val_echoMsg = LMISS
   val_echoBar = LMISS
 
+  forceEcho = .false.
   makeNewLine = .true.
 
   indent = INDENT_MISS
