@@ -70,10 +70,10 @@ subroutine set_resolution(resolution)
   !
   !-------------------------------------------------------------
   selectcase( resolution )
-  case( RESOLUTION_100M )
+  case( RESOLUTION__100M )
     MX = 800
     MY = 800
-  case( RESOLUTION_3SEC )
+  case( RESOLUTION__3SEC )
     MX = 1200
     MY =  800
   case default

@@ -59,7 +59,7 @@ subroutine calcWatsysAreas()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call set_resolution(RESOLUTION_100M)
+  call set_resolution(RESOLUTION__100M)
   !-------------------------------------------------------------
   ! 
   !-------------------------------------------------------------
@@ -260,8 +260,8 @@ subroutine makeWsCodeRemappingTables()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call nlni_set_resolution(RESOLUTION_100M)
-  call jflw_set_resolution(RESOLUTION_1SEC)
+  call nlni_set_resolution(RESOLUTION__100M)
+  call jflw_set_resolution(RESOLUTION__1SEC)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
@@ -314,7 +314,7 @@ subroutine makeWsCodeRemappingTables()
 
   do ity = 1, NTY
   do itx = 1, NTX
-    f_jflw = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
+    f_jflw = get_f_map_tile(RESOLUTION__1SEC, 'bsn', itx, ity)
     if( .not. file_exists(f_jflw) ) cycle
 
     west = west_of_tx(itx)
@@ -659,7 +659,7 @@ subroutine calcWatsysCorresp()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call set_resolution(RESOLUTION_1SEC)
+  call set_resolution(RESOLUTION__1SEC)
   !-------------------------------------------------------------
   ! Read remapping table
   !-------------------------------------------------------------
@@ -730,7 +730,7 @@ subroutine calcWatsysCorresp()
   !-------------------------------------------------------------
   call logent('Computing Jaccard indices of basins')
 
-  f_lst_jaccard = get_f_lst_all(RESOLUTION_1SEC, 'Jaccard')
+  f_lst_jaccard = get_f_lst_all(RESOLUTION__1SEC, 'Jaccard')
   call logmsg('Writing '//dataPath(f_lst_jaccard))
   open(newunit=un, file=f_lst_jaccard, status='replace')
   write(un,"(1x,a,1x,i0,1x,a,1x,es9.2,1x,a,1x,f6.3)") &
@@ -875,7 +875,7 @@ subroutine calcWatsysCorresp()
   bsnid_prev = BSN_MISS
   do ity = 1, NTY
   do itx = 1, NTX
-    f_bsnmap_jflw = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
+    f_bsnmap_jflw = get_f_map_tile(RESOLUTION__1SEC, 'bsn', itx, ity)
     if( file_exists(f_bsnmap_jflw) ) cycle
     call logmsg(tilename(itx,ity))
 
@@ -903,7 +903,7 @@ subroutine calcWatsysCorresp()
     enddo  ! ix/
     enddo  ! iy/
 
-    f_Jcdmap = get_f_map_tile(RESOLUTION_1SEC, 'Jaccard', itx, ity)
+    f_Jcdmap = get_f_map_tile(RESOLUTION__1SEC, 'Jaccard', itx, ity)
     call logmsg('Writing '//dataPath(f_Jcdmap))
     call wbin(Jcdmap, f_Jcdmap)
   enddo  ! itx/
@@ -927,11 +927,11 @@ subroutine calcWatsysCorresp()
 
   do ity = 1, NTY
   do itx = 1, NTX
-    f_bsnmap_jflw = get_f_map_tile(RESOLUTION_1SEC, 'bsn', itx, ity)
+    f_bsnmap_jflw = get_f_map_tile(RESOLUTION__1SEC, 'bsn', itx, ity)
     if( file_exists(f_bsnmap_jflw) ) cycle
     call logmsg(tilename(itx,ity))
 
-    f_Jcdmap = get_f_map_tile(RESOLUTION_1SEC, 'Jaccard', itx, ity)
+    f_Jcdmap = get_f_map_tile(RESOLUTION__1SEC, 'Jaccard', itx, ity)
     call rbin(Jcdmap, f_Jcdmap)
 
     cx0 = MX/RES_RATIO * (itx-1)
@@ -960,7 +960,7 @@ subroutine calcWatsysCorresp()
 
   call logmsg('Shape: ('//str(shape(Jcdmap_lres),',')//')')
 
-  f_Jcdmap_lres = get_f_map_tile(RESOLUTION_1SEC, 'Jaccard_lres')
+  f_Jcdmap_lres = get_f_map_tile(RESOLUTION__1SEC, 'Jaccard_lres')
   call logmsg('Writing '//dataPath(f_Jcdmap_lres))
   call wbin(Jcdmap_lres, f_Jcdmap_lres)
 

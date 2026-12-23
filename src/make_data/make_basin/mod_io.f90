@@ -54,7 +54,7 @@ subroutine read_map_tile_margin__int1(dat, miss, var, tx, ty, stat)
   nx = size(dat,1) - 2
   ny = size(dat,2) - 2
 
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx, ty)
   if( .not. file_exists(f) )then
     stat = 1
     dat(:,:) = miss
@@ -69,49 +69,49 @@ subroutine read_map_tile_margin__int1(dat, miss, var, tx, ty, stat)
   dat(:,ny+1) = miss
 
   ! Northwest
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty-1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx-1, ty-1)
   if( file_exists(f) )then
     call rbin(dat(0:0,0:0), f, sz=int((/nx,ny/),8), lb=int((/nx,ny/),8))
   endif
 
   ! North
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty-1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx, ty-1)
   if( file_exists(f) )then
     call rbin(dat(1:nx,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8))
   endif
 
   ! Northeast
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty-1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx+1, ty-1)
   if( file_exists(f) )then
     call rbin(dat(nx+1:nx+1,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8))
   endif
 
   ! Southwest
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty+1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx-1, ty+1)
   if( file_exists(f) )then
     call rbin(dat(0:0,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8))
   endif
 
   ! South
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty+1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx, ty+1)
   if( file_exists(f) )then
     call rbin(dat(1:nx,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
 
   ! Southeast
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty+1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx+1, ty+1)
   if( file_exists(f) )then
     call rbin(dat(nx+1:nx+1,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
 
   ! West
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx-1, ty)
   if( file_exists(f) )then
     call rbin(dat(0:0,1:ny), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8))
   endif
 
   ! East
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx+1, ty)
   if( file_exists(f) )then
     call rbin(dat(nx+1:nx+1,1:ny), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
@@ -145,7 +145,7 @@ subroutine read_map_tile_margin__int4(dat, miss, var, tx, ty, stat)
   nx = size(dat,1) - 2
   ny = size(dat,2) - 2
 
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx, ty)
   if( file_exists(f) )then
     stat = 1
     dat(:,:) = miss
@@ -160,49 +160,49 @@ subroutine read_map_tile_margin__int4(dat, miss, var, tx, ty, stat)
   dat(:,ny+1) = miss
 
   ! Northwest
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty-1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx-1, ty-1)
   if( file_exists(f) )then
     call rbin(dat(0:0,0:0), f, sz=int((/nx,ny/),8), lb=int((/nx,ny/),8))
   endif
 
   ! North
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty-1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx, ty-1)
   if( file_exists(f) )then
     call rbin(dat(1:nx,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8))
   endif
 
   ! Northeast
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty-1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx+1, ty-1)
   if( file_exists(f) )then
     call rbin(dat(nx+1:nx+1,0:0), f, sz=int((/nx,ny/),8), lb=int((/1,ny/),8))
   endif
 
   ! Southwest
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty+1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx-1, ty+1)
   if( file_exists(f) )then
     call rbin(dat(0:0,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8))
   endif
 
   ! South
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx, ty+1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx, ty+1)
   if( file_exists(f) )then
     call rbin(dat(1:nx,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
 
   ! Southeast
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty+1)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx+1, ty+1)
   if( file_exists(f) )then
     call rbin(dat(nx+1:nx+1,ny+1:ny+1), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif
 
   ! West
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx-1, ty)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx-1, ty)
   if( file_exists(f) )then
     call rbin(dat(0:0,1:ny), f, sz=int((/nx,ny/),8), lb=int((/nx,1/),8))
   endif
 
   ! East
-  f = get_f_map_tile(RESOLUTION_1SEC, var, tx+1, ty)
+  f = get_f_map_tile(RESOLUTION__1SEC, var, tx+1, ty)
   if( file_exists(f) )then
     call rbin(dat(nx+1:nx+1,1:ny), f, sz=int((/nx,ny/),8), lb=int((/1,1/),8))
   endif

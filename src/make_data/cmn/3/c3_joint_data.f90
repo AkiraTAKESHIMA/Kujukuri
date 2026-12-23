@@ -607,7 +607,7 @@ subroutine get_varopt(&
     ! -- Modification of dir is independent of elv, so
     !    dir is output to the default directory (dir1_fdr_out)
     case( 'fitFlwDirToRiverNetwork' )
-      !if( resl == RESOLUTION_1SEC )then
+      !if( resl == RESOLUTION__1SEC )then
         dir1_elv_in = ELVTILEOPT__RMTOPORIV
         dir2_elv_in = ''
         dir1_fdr_in = ''

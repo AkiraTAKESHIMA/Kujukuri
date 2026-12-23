@@ -95,7 +95,7 @@ subroutine set_resolution(resl)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  scale = get_cellsize_ratio( RESOLUTION_1SEC, resl )
+  scale = get_cellsize_ratio(RESOLUTION__1SEC, resl)
   if( mod(MX_1SEC, scale) /= 0 )then
     call errend(ERROR_CODE__CONDITION, &
       'scale is not a divisor of MX_1SEC.'//&

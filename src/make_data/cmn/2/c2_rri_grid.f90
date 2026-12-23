@@ -31,9 +31,9 @@ integer function ratio_resolution(resolution) result(res)
   !
   !-------------------------------------------------------------
   selectcase( resolution )
-  case( RESOLUTION_1SEC )
+  case( RESOLUTION__1SEC )
     res = 1
-  case( RESOLUTION_3SEC )
+  case( RESOLUTION__3SEC )
     res = 3
   case default
     call errend(ERROR_CODE__VALUE, 'resolution == '//str(resolution))

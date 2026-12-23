@@ -19,7 +19,6 @@ module c1_util
   public :: jPt2jNode
 
   public :: dataPath
-  public :: comma_json
 
   public :: slonlat
   public :: sBBox
@@ -130,21 +129,6 @@ function dataPath(path) result(res)
     res = trim(path)
   endif
 end function dataPath
-!===============================================================
-!
-!===============================================================
-function comma_json(i, imax) result(res)
-  implicit none
-  integer, intent(in) :: i, imax
-  character(:), allocatable :: res
-
-  allocate(character(1) :: res)
-  if( i == imax )then
-    res = ''
-  else
-    res = ','
-  endif
-end function comma_json
 !===============================================================
 !
 !===============================================================

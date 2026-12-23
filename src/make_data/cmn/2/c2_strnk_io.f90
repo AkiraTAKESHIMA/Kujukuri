@@ -900,7 +900,7 @@ character(CLEN_PATH) function get_f_network_mesh(&
   selectcase( var )
   case( 'domain', 'report' )
     ext = 'txt'
-  case( 'rel', 'elv', 'dir', 'upg', 'upa', 'landuse' )
+  case( 'rel', 'isc', 'elv', 'dir', 'upg', 'upa', 'landuse' )
     ext = 'bin'
   case default
     is_ok = .false.

@@ -18,9 +18,9 @@ module c1_const
      PROG_SPRING_RASTERIZE      = trim(DIR_SPRING_MAIN)//'/rasterize/main.exe'
 
   ! Resolution
-  character(CLEN_KEY), parameter :: RESOLUTION_100M = '100m'
-  character(CLEN_KEY), parameter :: RESOLUTION_3SEC = '3sec'
-  character(CLEN_KEY), parameter :: RESOLUTION_1SEC = '1sec'
+  character(CLEN_KEY), parameter :: RESOLUTION__100M = '100m'
+  character(CLEN_KEY), parameter :: RESOLUTION__3SEC = '3sec'
+  character(CLEN_KEY), parameter :: RESOLUTION__1SEC = '1sec'
 
   ! Variable
   character(CLEN_KEY), parameter :: VARNAME__FDR = 'dir'
@@ -34,6 +34,8 @@ module c1_const
   !character(CLEN_KEY), parameter :: ELVOPT__RMRIV  = 'rmriv'
   !character(CLEN_KEY), parameter :: ELVOPT__FILDEP = 'fildep'
   !character(CLEN_KEY), parameter :: DIROPT__FITDIR = 'fitdir'
+
+  character(CLEN_KEY), parameter :: RIVWTH_NAME__TAKESHIMA2025 = 'Takeshima2025'
 
   ! Catchment number
   integer, parameter :: CAT_MISS = -9999

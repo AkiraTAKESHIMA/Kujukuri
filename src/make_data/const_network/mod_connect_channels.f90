@@ -6,8 +6,9 @@ module mod_connect_channels
   use lib_array
   use lib_math
   use lib_io
+  use c1_const
   use c1_util, only: &
-    comma_json, &
+    dist_earth, &
     jPt2jNode , &
     jNode2jPt , &
     dataPath  , &
@@ -205,7 +206,7 @@ subroutine connectChannels()
   !-------------------------------------------------------------
   ! Initialize
   !-------------------------------------------------------------
-  call nlni_set_resolution(RESOLUTION_100M)
+  call nlni_set_resolution(RESOLUTION__100M)
   !-------------------------------------------------------------
   ! Initialize
   !-------------------------------------------------------------
@@ -364,8 +365,6 @@ end subroutine connectChannels
 !
 !===============================================================
 subroutine postConnectChannels()
-  use lib_math
-  use c1_const
   use c3_nlni_const
   use c2_nlni_const, only: &
     nlni_set_resolution => set_resolution
@@ -465,8 +464,8 @@ subroutine postConnectChannels()
   !-------------------------------------------------------------
   ! Initialize
   !-------------------------------------------------------------
-  call nlni_set_resolution(RESOLUTION_100M)
-  call jflw_set_resolution(RESOLUTION_1SEC)
+  call nlni_set_resolution(RESOLUTION__100M)
+  call jflw_set_resolution(RESOLUTION__1SEC)
   !-------------------------------------------------------------
   ! Initialize
   !-------------------------------------------------------------
@@ -1370,7 +1369,9 @@ endif
 
     allocate(elvmap(gxs-2:gxe+2,gys-2:gye+2))
     call jflw_read_map_from_tile(&
-        RESOLUTION_1SEC, 'elv', DTYPE_REAL, JFLW_ELV_MISS, gxs-2, gys-2, elvmap)
+      RESOLUTION__1SEC, 'elv', DTYPE_REAL, JFLW_ELV_MISS, &
+      gxs-2, gys-2, elvmap &
+    )
 
     do jCh = 1, nCh
       ch => lst_ch(jCh)
@@ -1394,9 +1395,10 @@ endif
       ch => lst_ch(jCh)
       ch%leng = 0.d0
       do jPt = 1, ch%n-1
-        call add(ch%leng, &
-            dist_sphere(ch%lon(jPt)*d2r, ch%lat(jPt)*d2r, &
-                        ch%lon(jPt+1)*d2r, ch%lat(jPt+1)*d2r) * EARTH_R)
+        call add(&
+          ch%leng, &
+          dist_earth(ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1)) &
+        )
       enddo  ! jPt/
     enddo  ! jCh/
 
@@ -1534,10 +1536,10 @@ endif
         write(un,"(8x,a)")  '{'
         write(un,"(10x,a)")   '"type": '//str(chnode%typ)//','
         write(un,"(10x,a)")   '"elevation": '//str(chnode%elv,'es10.3')
-        write(un,"(8x,a)")  '}'//comma_json(jNode,2)
+        write(un,"(8x,a)")  '}'//jsonComma(jNode,2)
       enddo
       write(un,"(6x,a)")  ']'
-      write(un,"(4x,a)")  '}'//comma_json(jCh,nCh)
+      write(un,"(4x,a)")  '}'//jsonComma(jCh,nCh)
     enddo  ! jCh/
     write(un,"(2x,a)") ']'
     write(un,"(a)") '}'
