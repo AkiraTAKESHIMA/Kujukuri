@@ -9,7 +9,7 @@ include $(TOPSRCDIR)/make_data/Mkinclude
 	@:
 
 OBJS = \
-mod_make_model_data.o\
+mod_model_data.o\
 main.o
 
 TARGET = main.exe

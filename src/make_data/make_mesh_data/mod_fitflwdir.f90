@@ -240,10 +240,6 @@ subroutine fitFlwDirToRiverNetwork__network(&
   real(8), parameter :: THRESH_MESHSIZE_FRAC = 1.d0
   integer, parameter :: THRESH_ITER = 10000
 
-  integer(1), parameter :: ISCT__NO       = 0_1
-  integer(1), parameter :: ISCT__NETWORK  = 1_1
-  integer(1), parameter :: ISCT__ISOLATED = 2_1
-
   integer(1), parameter :: REACH__RIVERMOUTH = 1
   integer(1), parameter :: REACH__INLAND     = 2
   integer(1), parameter :: REACH__OCEAN      = 3
@@ -454,7 +450,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
   allocate(lst_counted(nMesh))
 
   allocate(isc(nwk%gxs:nwk%gxe,nwk%gys:nwk%gye))
-  isc(:,:) = ISCT__NO
+  isc(:,:) = MESHISCT__NO
 
   do iiNode = 1, nNode_src
     iNode = lst_iNode_src(iiNode)
@@ -539,7 +535,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
     !            ' mesh: '//str(leng_mesh))
 
     do iMesh = 1, nMesh
-      isc(lst_gx(iMesh),lst_gy(iMesh)) = ISCT__NETWORK
+      isc(lst_gx(iMesh),lst_gy(iMesh)) = MESHISCT__NETWORK
     enddo
     !-----------------------------------------------------------
   enddo  ! iiNode
@@ -604,7 +600,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
     ! join the network
     is_ok = .false.
     do iMesh = 2, nMesh
-      if( isc(lst_gx(iMesh), lst_gy(iMesh)) == ISCT__NETWORK )then
+      if( isc(lst_gx(iMesh), lst_gy(iMesh)) == MESHISCT__NETWORK )then
         is_ok = .true.
         exit
       endif
@@ -617,7 +613,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
       gxx = lst_gx(iMesh+1)
       gyy = lst_gy(iMesh+1)
 
-      if( isc(gx,gy) /= ISCT__NO )then
+      if( isc(gx,gy) /= MESHISCT__NO )then
         lst_gx(iMesh) = 0
         cycle
       endif
@@ -637,7 +633,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
     do iMesh = 1, nMesh
       if( lst_gx(iMesh) == 0 ) cycle
-      isc(lst_gx(iMesh),lst_gy(iMesh)) = ISCT__ISOLATED
+      isc(lst_gx(iMesh),lst_gy(iMesh)) = MESHISCT__ISOLATED
     enddo
   enddo  ! jCh/
 
@@ -1079,6 +1075,11 @@ subroutine fitFlwDirToRiverNetwork__network(&
   call logmsg('Writing '//dataPath(f))
   call mkdir(dirname(f))
   call wbin(elv, f, dtype=DTYPE_REAL, replace=.true.)
+
+  f = get_f_network_mesh(resl, 'isc', id)
+  call logmsg('Writing '//dataPath(f))
+  call mkdir(dirname(f))
+  call wbin(isc, f, dtype=DTYPE_INT1, replace=.true.)
 
   call logmsg('Saved '//dataPath(f_report))
   close(un_report)
