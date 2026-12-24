@@ -5901,8 +5901,8 @@ end function dist_sphere_2
 !
 !===============================================================
 real(8) function dist_ellips_hubeny__0d(&
-    lon1, lat1, lon2, lat2, &
-    e &
+  lon1, lat1, lon2, lat2, &
+  e &
 ) result(dist)
   implicit none
   real(8), intent(in) :: lon1, lat1, lon2, lat2  ![rad]
