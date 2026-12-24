@@ -23,9 +23,11 @@ module lib_array
   ! lib_array_sort
   !-------------------------------------------------------------
   public :: sort
-  public :: sorted
+  public :: sort2
   public :: argsort
+  public :: sorted
   public :: search
+  public :: search2
   public :: search_nearest
   public :: search_linear
   !-------------------------------------------------------------
