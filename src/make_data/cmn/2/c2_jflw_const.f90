@@ -84,7 +84,9 @@ contains
 !===============================================================
 subroutine set_resolution(resl)
   use c1_grid, only: &
-        get_cellsize_ratio
+    get_cellsize_ratio
+  use c1_util, only: &
+    set_modvar
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'set_resolution'
   character(*), intent(in) :: resl
@@ -109,6 +111,8 @@ subroutine set_resolution(resl)
   NGY = MY * NTY
   GRIDSIZE_LON = TILESIZE_LON / MX
   GRIDSIZE_LAT = TILESIZE_LAT / MY
+
+  call set_modvar(dgt_gxy=DGT_GXY)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end subroutine set_resolution
