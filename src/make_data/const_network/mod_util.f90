@@ -136,10 +136,9 @@ real(8) function get_entity_length(ent) result(leng)
 
   leng = 0.d0
   do i = 1, part%nPoint-1
-    call add(leng, &
-             dist_sphere(&
-               part%x(i)*d2r, part%y(i)*d2r, &
-               part%x(i+1)*d2r, part%y(i+1)*d2r) * EARTH_R)
+    call add(leng, dist_earth(&
+      part%x(i), part%y(i), part%x(i+1), part%y(i+1) &
+    ) )
   enddo
 end function get_entity_length
 !===============================================================
