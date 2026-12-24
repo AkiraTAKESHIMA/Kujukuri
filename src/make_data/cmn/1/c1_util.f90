@@ -22,10 +22,15 @@ module c1_util
 
   public :: slonlat
   public :: sBBox
+  public :: sgxy
+
+  public :: set_modvar
   !-------------------------------------------------------------
   ! Private module variables
   !-------------------------------------------------------------
   character(CLEN_PROC), parameter :: MODNAM = 'c1_util'
+
+  integer :: dgt_gxy = 0
   !-------------------------------------------------------------
   ! Interfaces
   !-------------------------------------------------------------
@@ -198,6 +203,52 @@ function sBBox(&
   sBBox = b_//str((/west,east/),wfmt_lon,d_)//d_//&
           str((/south,north/),wfmt_lat,d_)//b2
 end function sBBox
+!===============================================================
+!
+!===============================================================
+function sgxy(gx, gy, d) result(s)
+  implicit none
+  integer, intent(in) :: gx, gy
+  integer, intent(in), optional :: d
+  character(:), allocatable :: s
+
+  integer :: d_
+
+  d_ = dgt_gxy
+  if( present(d) ) d_ = d
+
+  allocate(character(1) :: s)
+
+  s = '('//str((/gx,gy/),d_,',')//')'
+end function sgxy
+!===============================================================
+!
+!===============================================================
+!
+!
+!
+!
+!
+!===============================================================
+!
+!===============================================================
+subroutine set_modvar(dgt_gxy)
+  implicit none
+  integer, intent(in), optional :: dgt_gxy
+
+  if( present(dgt_gxy) )then
+    call set__dgt_gxy(dgt_gxy)
+  endif
+end subroutine set_modvar
+!===============================================================
+!
+!===============================================================
+subroutine set__dgt_gxy(d)
+  implicit none
+  integer, intent(in) :: d
+
+  dgt_gxy = d
+end subroutine set__dgt_gxy
 !===============================================================
 !
 !===============================================================

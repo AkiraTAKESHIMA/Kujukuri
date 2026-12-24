@@ -1054,7 +1054,7 @@ subroutine trimCatm(&
   integer :: id_int, idmin_int, idmax_int
   integer :: nCatm, jCatm
   real(8) :: area
-  integer :: info
+  integer :: gxs
 
   character(CLEN_PATH) :: dir1_elv_in, dir2_elv_in, dir1_fdr_in, dir2_fdr_in, &
                           dir1_elv_out, dir2_elv_out, dir1_fdr_out, dir2_fdr_out
@@ -1118,9 +1118,9 @@ subroutine trimCatm(&
       read(un,*) c_, nCatm
       read(un,*)
       do jCatm = 1, nCatm
-        read(un,*) c_, id_, info
+        read(un,*) c_, id_, gxs
         call logmsg('Network '//str(id_))
-        if( info /= 0 )then
+        if( gxs == 0 )then
           call logmsg('  This network is not valid. Skipped.')
           cycle
         endif

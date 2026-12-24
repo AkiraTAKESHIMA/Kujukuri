@@ -12,6 +12,7 @@ module mod_fitflwdir
     DGT_NWKID
   use c2_strnk_type, only: &
     cmn_node_, &
+    cmn_meshisct_, &
     cmn_channel_, &
     cmn_watsys_, &
     cmn_nwknode_, &
@@ -30,18 +31,15 @@ module mod_fitflwdir
     logical :: is_outlet
   end type
 
-  type isct_
-    integer :: n
-    integer, pointer :: gx(:), gy(:)
-    real(8), pointer :: leng(:)
-    integer :: gxs, gxe, gys, gye
+  type, extends(cmn_meshisct_) :: meshisct_
   end type
 
   type, extends(cmn_channel_) :: channel_
     type(node_), pointer :: node(:)
     real(8) :: west, east, south, north
-    type(isct_) :: isct
-    logical :: is_isolated
+    type(meshisct_) :: meshisct
+    type(meshisct_) :: meshisct_core
+    logical :: is_main
   end type
 
   type, extends(cmn_nwknode_) :: nwknode_
@@ -194,8 +192,9 @@ subroutine fitFlwDirToRiverNetwork__network(&
   logical     , intent(in) :: overwrite
 
   type(network_) :: nwk
-  type(channel_), pointer :: ch
-  type(isct_), pointer :: ci
+  type(channel_), pointer :: ch, ch2
+  type(meshisct_), pointer :: ci, ci2
+  type(meshisct_), pointer :: cc, cc2
   type(nwknode_), pointer :: nwknode, nwknode2
   type(cmn_network_) :: cmnnwk
   integer(1), allocatable :: isc(:,:)  !(xs:xe,ys:ye)
@@ -207,37 +206,37 @@ subroutine fitFlwDirToRiverNetwork__network(&
   real(8)   , allocatable :: tmpr8(:,:)
   integer, allocatable :: lst_iNode_src(:)  !(nNode_src)
   real(8), allocatable :: lst_dist_src(:)
-  real(8), allocatable :: mesh_size(:)  !(gys:gye)
+  real(8), pointer :: mesh_size(:)  !(gys:gye)
   integer, pointer :: lst_gx(:), lst_gy(:)  !(nMesh)
+  integer, pointer :: lst_gx_tmp(:), lst_gy_tmp(:)  !(nMesh)
   real(8), pointer :: lst_leng(:)
   logical, pointer :: lst_counted(:)
+  real(8) :: leng_mesh
   integer :: nNode_src
-  integer :: nCh_isolated
-  integer :: jCh, jjCh
+  integer :: jCh, jCh2, jjCh
   integer :: is, ie
   integer :: iNode, iiNode
-  integer :: chdir
   integer :: nMesh, iMesh, jMesh, kMesh
   logical :: is_updated
   logical :: is_ok
   integer :: igx, igy, jgx, jgy, kgx, kgy, gx, gy, gxx, gyy
   integer :: gx_next, gy_next
   integer :: n, i
+  real(8) :: dist, dist_min
   real(8) :: angle_in, angle_target
   real(8) :: angle_join, angle_join_min
   real(8), pointer :: lst_lon(:), lst_lat(:)
   integer, pointer :: lst_jCh(:), lst_jNode(:)
   integer, pointer :: arg(:)
+  integer :: stat
 
   integer :: iter
-  real(8) :: leng_mesh
   integer :: info
 
   character(CLEN_PATH) :: f, f_report
   integer :: un, un_report
   character(CLEN_LINE) :: msg
 
-  real(8), parameter :: THRESH_MESHSIZE_FRAC = 1.d0
   integer, parameter :: THRESH_ITER = 10000
 
   integer(1), parameter :: REACH__RIVERMOUTH = 1
@@ -248,6 +247,11 @@ subroutine fitFlwDirToRiverNetwork__network(&
   integer(1), parameter :: REACH__UNDEF      = -99
 
   logical :: debug_this = .false.
+  integer :: jCh_debug = 8992
+  integer :: gx1, gy1, gx2, gy2
+
+  gx1 = 63567; gy1 = 35885
+  gx2 = 63568; gy2 = 35885
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
@@ -312,32 +316,42 @@ subroutine fitFlwDirToRiverNetwork__network(&
   read(un)  ! nCh
   do jCh = 1, nwk%nCh
     ch => nwk%channel(jCh)
-    ci => ch%isct
+    ci => ch%meshisct
 
     read(un) ci%n
     allocate(ci%gx(ci%n))
     allocate(ci%gy(ci%n))
-    allocate(ci%leng(ci%n))
-    read(un) ci%gx(:)
+    allocate(ci%val(ci%n))
+    read(un) ci%gx(:)  ! sorted
     read(un) ci%gy(:)
-    read(un) ci%leng(:)
+    read(un) ci%val(:)
 
     ci%gxs = minval(ci%gx)
     ci%gxe = maxval(ci%gx)
     ci%gys = minval(ci%gy)
     ci%gye = maxval(ci%gy)
+
+!if( any(ci%gx == gx1 .and. ci%gy == gy1) )then
+!  call logmsg('ch '//str(jCh)//' intersects ('//str((/gx1,gy1/),',')//')')
+!endif
+!if( any(ci%gx == gx2 .and. ci%gy == gy2) )then
+!  call logmsg('ch '//str(jCh)//' intersects ('//str((/gx2,gy2/),',')//')')
+!endif 
   enddo  ! jCh
   close(un)
+!stop
 
-  if( nwk%gxs > minval(nwk%channel(:)%isct%gxs) .or. &
-      nwk%gxe < maxval(nwk%channel(:)%isct%gxe) .or. &
-      nwk%gys > minval(nwk%channel(:)%isct%gys) .or. &
-      nwk%gye < maxval(nwk%channel(:)%isct%gye) )then
+  if( nwk%gxs > minval(nwk%channel(:)%meshisct%gxs) .or. &
+      nwk%gxe < maxval(nwk%channel(:)%meshisct%gxe) .or. &
+      nwk%gys > minval(nwk%channel(:)%meshisct%gys) .or. &
+      nwk%gye < maxval(nwk%channel(:)%meshisct%gye) )then
     call errend(ERROR_CODE__CONDITION, &
       'Inconsistency between domain and intersection.'//&
     '\nintersection: ['//&
-       str((/minval(nwk%channel(:)%isct%gxs),maxval(nwk%channel(:)%isct%gxe)/),DGT_GXY,':')//','//&
-       str((/minval(nwk%channel(:)%isct%gys),maxval(nwk%channel(:)%isct%gye)/),DGT_GXY,':')//']')
+       str((/minval(nwk%channel(:)%meshisct%gxs),&
+             maxval(nwk%channel(:)%meshisct%gxe)/),DGT_GXY,':')//','//&
+       str((/minval(nwk%channel(:)%meshisct%gys),&
+             maxval(nwk%channel(:)%meshisct%gye)/),DGT_GXY,':')//']')
   endif
 
   ! Mesh data
@@ -356,6 +370,9 @@ subroutine fitFlwDirToRiverNetwork__network(&
   f = get_f_network_mesh(resl, 'rel', id)
   call logmsg('Reading '//dataPath(f))
   call rbin(rel, f)
+
+  call logmsg('Num. of river mouth : '//str(count(fdr==FDR__RIVERMOUTH))//&
+            '\n        inland mouth: '//str(count(fdr==FDR__INLAND)))
 
   call logext()
   !-------------------------------------------------------------
@@ -397,23 +414,26 @@ subroutine fitFlwDirToRiverNetwork__network(&
 
   call logext()
   !-------------------------------------------------------------
-  ! Find channels not on the route from source to outlet
+  ! Find channels on the route from source to outlet
   !-------------------------------------------------------------
-  call logent('Searching for channels not on the route from source to outlet')
+  call logent('Searching for channels on the route from source to outlet')
 
-  nwk%channel(:)%is_isolated = .true.
-
+  nwk%channel(:)%is_main = .false.
   do iiNode = 1, nNode_src
     iNode = lst_iNode_src(iiNode)
     nwknode => nwk%node(iNode)
     do while( nwknode%downleng > 0.d0 )
-      nwk%channel(nwknode%jCh_down)%is_isolated = .false.
+      nwk%channel(nwknode%jCh_down)%is_main = .true.
       nwknode => nwk%node(nwknode%iNode_down)
     enddo  ! while nwknode%downleng > 0
   enddo  ! iiNode
 
-  nCh_isolated = count(nwk%channel(:)%is_isolated)
-  call logmsg('Isolated channels: '//str(nCh_isolated))
+  call logmsg('Channels on the route: '//str(count(nwk%channel(:)%is_main))//' / '//str(nwk%nCh))
+
+!if( jCh_debug > 0 )then
+!  ch => nwk%channel(jCh_debug)
+!  call logmsg('ch '//str(jCh_debug)//' is_main? '//str(ch%is_main))
+!endif
 
   call logext()
   !-------------------------------------------------------------
@@ -430,24 +450,22 @@ subroutine fitFlwDirToRiverNetwork__network(&
       (GRIDSIZE_LON*d2r * cos(center_of_gy(igy)*d2r)) &
       * (GRIDSIZE_LAT*d2r) &
     ) * EARTH_R
-    !mesh_size(igy) = area_sphere_rect(north_of_gy(igy)*d2r, south_of_gy(igy)*d2r)&
-    !  * GRIDSIZE_LON*d2r * EARTH_R**2
   enddo  ! iy/
-  ! Diameter of the circle with the same area to the mesh
-  !mesh_size(:) = sqrt(mesh_size(:) / pi) * 2.d0
   call logmsg('Mesh size: '//str(sum(mesh_size)/(nwk%gye-nwk%gys+1))//' [m]')
 
   call logext()
   !-------------------------------------------------------------
-  ! Make mesh lines from source to outlet
+  ! Make flwdir from source to outlet
   !-------------------------------------------------------------
-  call logent('Making mesh lines from source to outlet')
+  call logent('Making flwdir paths from source to outlet')
 
   nMesh = (nwk%gxe-nwk%gxs+1) + (nwk%gye-nwk%gys+1)
   allocate(lst_gx(nMesh))
   allocate(lst_gy(nMesh))
   allocate(lst_leng(nMesh))
   allocate(lst_counted(nMesh))
+  allocate(lst_gx_tmp(nMesh))
+  allocate(lst_gy_tmp(nMesh))
 
   allocate(isc(nwk%gxs:nwk%gxe,nwk%gys:nwk%gye))
   isc(:,:) = MESHISCT__NO
@@ -457,13 +475,15 @@ subroutine fitFlwDirToRiverNetwork__network(&
     nwknode => nwk%node(iNode)
     !call logmsg('source#'//str(iiNode)//' node#'//str(iNode))
 
-    !debug_this = iNode == 10658
+    debug_this = iNode == 10153
     if( debug_this )then
       call logmsg('src node#'//str(iNode,dgt(nwk%nNode))//' dist '//str(nwknode%downleng))
     endif
     !-----------------------------------------------------------
     ! Rasterize the channels
     !-----------------------------------------------------------
+    call logent('Rasterize channels', opt='-p -x2')
+
     nMesh = 0
     iter = 0
     do while( nwknode%downleng > 0.d0 )
@@ -472,34 +492,30 @@ subroutine fitFlwDirToRiverNetwork__network(&
         call errend(ERROR_CODE__CONDITION, 'iter > thresh')
       endif
 
+      !if( nwknode%jCh_down == jCh_debug )then
+      !  call logmsg('jCh: '//str(jCh_debug)//' iNode: '//str(iNode))
+      !  !stop
+      !endif
+
       ch => nwk%channel(nwknode%jCh_down)
-      ci => ch%isct
+      ci => ch%meshisct
 
-      if( ch%node(2)%iNode == nwknode%iNode_down )then
-        chdir = 1
-        is = 1
-        ie = ci%n
-      elseif( ch%node(1)%iNode == nwknode%iNode_down )then
-        chdir = -1
-        is = ci%n
-        ie = 1
-      else
-        call errend(ERROR_CODE__CONDITION, &
-          'Inconsistency in the network node indices')
+      if( ch%node(2)%iNode /= nwknode%iNode_down )then
+        call errend(ERROR_CODE__CONDITION, 'negative chdir')
       endif
 
-      if( debug_this )then
-        nwknode2 => nwk%node(nwknode%iNode_down)
-        call logmsg('ch#'//str(nwknode%jCh_down,dgt(nwk%nCh))//' dir '//str(chdir,2)//&
-          ' '//slonlat(nwknode%lon,nwknode%lat)//&
-          ' - '//str(slonlat(nwknode2%lon,nwknode2%lat))//&
-          ' dist: '//str(nwk%node(nwknode2%iNode)%downleng)//&
-          '\n['//str((/ci%gx(1),ci%gy(1)/),DGT_GXY,',')//'] - ['//&
-          str((/ci%gx(ci%n),ci%gy(ci%n)/),DGT_GXY,',')//']'//&
-          ' n: '//str(ci%n))
-      endif
+      !if( debug_this )then
+      !  nwknode2 => nwk%node(nwknode%iNode_down)
+      !  call logmsg('ch#'//str(nwknode%jCh_down,dgt(nwk%nCh))//&
+      !    ' '//slonlat(nwknode%lon,nwknode%lat)//&
+      !    ' - '//str(slonlat(nwknode2%lon,nwknode2%lat))//&
+      !    ' dist: '//str(nwk%node(nwknode2%iNode)%downleng)//&
+      !    '\n['//str((/ci%gx(1),ci%gy(1)/),DGT_GXY,',')//'] - ['//&
+      !    str((/ci%gx(ci%n),ci%gy(ci%n)/),DGT_GXY,',')//']'//&
+      !    ' n: '//str(ci%n))
+      !endif
 
-      call update_list_isct()
+      call update_list_isct(nMesh, lst_gx, lst_gy, lst_leng, ci)
 
       !iNode = nwknode%iNode_to_outlet
       !nwknode => nwk%node(nwknode%iNode_to_outlet)
@@ -507,24 +523,170 @@ subroutine fitFlwDirToRiverNetwork__network(&
       !call logmsg('  - node#'//str(iNode,dgt(nwk%nNode))//' dist '//str(nwknode%downleng))
     enddo  ! while nwknode%downleng > 0
 
-    call make_continuous_mesh_line()
+!if( debug_this )then
+!  call logmsg('before aggregation ('//str((/gx1,gy1/),',')//'): '//&
+!    str(any(lst_gx(:nMesh) == gx1 .and. lst_gy(:nMesh) == gy1)))
+!  call logmsg('before aggregation ('//str((/gx2,gy2/),',')//'): '//&
+!    str(any(lst_gx(:nMesh) == gx2 .and. lst_gy(:nMesh) == gy2)))
+!endif
+
+    call make_continuous_mesh_line(&
+      nMesh, lst_gx, lst_gy, lst_leng, mesh_size, &
+      debug_this &
+    )
+
+    call logext()
+    !-----------------------------------------------------------
+    ! Modify flwdir
+    ! 海に到達した時点でそのグリッドを河口とし、それ以降の
+    ! グリッドは海洋グリッドとする
+    !-----------------------------------------------------------
+    call logent('Modifying flwdir', opt='-p -x2')
+
+    iMesh = 0
+    do while( iMesh < nMesh )
+      call add(iMesh)
+      gx = lst_gx(iMesh)
+      gy = lst_gy(iMesh)
+      !---------------------------------------------------------
+      ! Intermediate point
+      !---------------------------------------------------------
+      if( iMesh < nMesh )then
+        gxx = lst_gx(iMesh+1)
+        gyy = lst_gy(iMesh+1)
+
+        if( fdr(gxx,gyy) == FDR__MISS )then
+          fdr(gx,gy) = FDR__RIVERMOUTH
+          exit
+        else
+          fdr(gx,gy) = get_fdr(gx, gy, gxx, gyy)
+        endif
+      !---------------------------------------------------------
+      ! End point
+      !---------------------------------------------------------
+      else
+        selectcase( fdr(gx,gy) )
+        !-------------------------------------------------------
+        ! Case: Normal land
+        !-------------------------------------------------------
+        case( 1_1: )
+          ! ocean grid around -> river mouth
+          if( any(fdr(max(gx-1,nwk%gxs):min(gx+1,nwk%gxe),&
+                      max(gy-1,nwk%gys):min(gy+1,nwk%gye)) == FDR__MISS) )then
+            fdr(gx,gy) = FDR__RIVERMOUTH
+
+          ! river mouth around -> river mouth
+          elseif( any(fdr(max(gx-1,nwk%gxs):min(gx+1,nwk%gxe),&
+                          max(gy-1,nwk%gys):min(gy+1,nwk%gye)) == FDR__RIVERMOUTH) )then
+            fdr(gx,gy) = FDR__RIVERMOUTH
+
+          ! inland mouth around -> inland mouth
+          elseif( any(fdr(max(gx-1,nwk%gxs):min(gx+1,nwk%gxe),&
+                          max(gy-1,nwk%gys):min(gy+1,nwk%gye)) == FDR__INLAND) )then
+            fdr(gx,gy) = FDR__INLAND
+
+          ! no ocean, no outlet -> inland mouth
+          else
+            fdr(gx,gy) = FDR__INLAND
+          endif
+
+          exit
+        !-------------------------------------------------------
+        ! Case: Outlet
+        ! - Not update fdr
+        !-------------------------------------------------------
+        case( FDR__RIVERMOUTH, FDR__INLAND )
+          exit
+
+        case( FDR__MISS )
+          call errend(ERROR_CODE__VALUE, 'fdr == MISS'//&
+            '\nMISS should have been trapped in upper grids.')
+
+        case( FDR__UNDEF )
+          call errend(ERROR_CODE__VALUE, 'fdr == UNDEF')
+
+        case default
+          call errend(ERROR_CODE__VALUE, 'fdr == '//str(fdr(gx,gy)))
+        endselect
+      !---------------------------------------------------------
+      endif
+    enddo  ! while iMesh < nMesh
+
+    nMesh = iMesh
+
+    call logext()
+    !-----------------------------------------------------------
+    ! Store info. of rasterized channel
+    !-----------------------------------------------------------
+    call logent('Storing info. of rasterized channel', opt='-p -x2')
+
+    call realloc(lst_gx_tmp, max(nMesh, size(lst_gx_tmp)), clear=.true.)
+    call realloc(lst_gy_tmp, max(nMesh, size(lst_gy_tmp)), clear=.true.)
+    lst_gx_tmp(:nMesh) = lst_gx(:nMesh)
+    lst_gy_tmp(:nMesh) = lst_gy(:nMesh)
+    call sort2(lst_gx_tmp(:nMesh), lst_gy_tmp(:nMesh))
+
+    nwknode => nwk%node(iNode)
+    do while( nwknode%downleng > 0.d0 )
+      ch => nwk%channel(nwknode%jCh_down)
+!debug_this = nwknode%jCh_down == jCh_debug
+      ci => ch%meshisct
+      cc => ch%meshisct_core
+      allocate(cc%gx(ci%n))
+      allocate(cc%gy(ci%n))
+      allocate(cc%val(ci%n))
+
+      cc%n = 0
+      jMesh = 1
+      iMesh = 1
+      do iMesh = 1, ci%n
+        call search2(ci%gx(iMesh), ci%gy(iMesh), &
+                     lst_gx_tmp(:nMesh), lst_gy_tmp(:nMesh), is, ie, stat)
+        if( stat /= 0 ) cycle
+        if( lst_gx_tmp(is) == ci%gx(iMesh) .and. lst_gy_tmp(is) == ci%gy(iMesh) )then
+          call add(cc%n)
+          cc%gx(cc%n) = ci%gx(iMesh)
+          cc%gy(cc%n) = ci%gy(iMesh)
+          cc%val(cc%n) = ci%val(iMesh)
+        endif
+      enddo
+
+!if( debug_this )then
+!  call logmsg('ci%n: '//str(ci%n)//' cc%n: '//str(cc%n))
+!endif
+
+      nwknode => nwk%node(nwknode%iNode_down)
+    enddo  ! while nwknode%downleng > 0
+
+    call logext()
     !-----------------------------------------------------------
     ! Modify flwdir
     !-----------------------------------------------------------
-    do iMesh = 1, nMesh-1
-      fdr(lst_gx(iMesh),lst_gy(iMesh)) &
-      = get_fdr(lst_gx(iMesh), lst_gy(iMesh), lst_gx(iMesh+1), lst_gy(iMesh+1))
-    enddo  ! iMesh
+!    do iMesh = 1, nMesh-1
 
-    gx = lst_gx(nMesh)
-    gy = lst_gy(nMesh)
-    if( fdr(gx,gy) /= FDR__RIVERMOUTH )then
-      call logmsg('fdr('//str((/gx,gy/),',')//') '//str(fdr(gx,gy))//' -> river mouth')
-      fdr(gx,gy) = FDR__RIVERMOUTH
-    endif
+!if( lst_gx(iMesh) == gx1 .and. lst_gy(iMesh) == gy1 .or. &
+!    lst_gx(iMesh) == gx2 .and. lst_gy(iMesh) == gy2 .or. &
+!    lst_gx(iMesh+1) == gx1 .and. lst_gy(iMesh+1) == gy1 .or. &
+!    lst_gx(iMesh+1) == gx2 .and. lst_gy(iMesh+1) == gy2 )then
+!  call logmsg('('//str((/lst_gx(iMesh),lst_gy(iMesh)/),',')//') - ('//&
+!    str((/lst_gx(iMesh+1),lst_gy(iMesh+1)/),',')//')')
+!endif
+
+!      fdr(lst_gx(iMesh),lst_gy(iMesh)) &
+!      = get_fdr(lst_gx(iMesh), lst_gy(iMesh), lst_gx(iMesh+1), lst_gy(iMesh+1))
+!    enddo  ! iMesh
+
+!    gx = lst_gx(nMesh)
+!    gy = lst_gy(nMesh)
+!    if( fdr(gx,gy) /= FDR__RIVERMOUTH )then
+!      call logmsg('fdr('//str((/gx,gy/),',')//') '//str(fdr(gx,gy))//' -> river mouth')
+!      fdr(gx,gy) = FDR__RIVERMOUTH
+!    endif
     !-----------------------------------------------------------
-    ! Calc. length
+    ! Calc. length of rasterized channel
     !-----------------------------------------------------------
+    call logent('Calculating lengths of rasterized channels', opt='-p -x2')
+
     leng_mesh = 0.d0
     do jMesh = 1, nMesh
       call add(leng_mesh, mesh_size(lst_gy(iMesh)))
@@ -537,17 +699,24 @@ subroutine fitFlwDirToRiverNetwork__network(&
     do iMesh = 1, nMesh
       isc(lst_gx(iMesh),lst_gy(iMesh)) = MESHISCT__NETWORK
     enddo
+
+    call logext()
     !-----------------------------------------------------------
   enddo  ! iiNode
 
   deallocate(lst_iNode_src)
   deallocate(lst_dist_src)
 
+!call logmsg('fdr('//str((/gx1,gy1/),',')//'): '//str(fdr(gx1,gy1)))
+!call logmsg('fdr('//str((/gx2,gy2/),',')//'): '//str(fdr(gx2,gy2)))
+  call logmsg('Num. of river mouth : '//str(count(fdr==FDR__RIVERMOUTH))//&
+            '\n        inland mouth: '//str(count(fdr==FDR__INLAND)))
+
   call logext()
   !-------------------------------------------------------------
-  ! Isolated channels
+  ! Modify flwdir on the bifurcation channels
   !-------------------------------------------------------------
-  call logent('Merging intersections of isolated channels')
+  call logent('Modifying flwdir on the bifurcation channels')
 
   ! Sort channels in the descending order of the length
   n = 0
@@ -555,7 +724,7 @@ subroutine fitFlwDirToRiverNetwork__network(&
   call realloc(lst_leng, nwk%nCh)
   do jCh = 1, nwk%nCh
     ch => nwk%channel(jCh)
-    if( .not. ch%is_isolated ) cycle
+    if( ch%is_main ) cycle
     call add(n)
     lst_jCh(n) = jCh
     lst_leng(n) = ch%leng
@@ -573,74 +742,181 @@ subroutine fitFlwDirToRiverNetwork__network(&
   do jjCh = 1, n
     jCh = lst_jCh(jjCh)
     ch => nwk%channel(jCh)
-    !call logmsg('ch#'//str(jCh)//' leng '//str(ch%leng))
-    ci => ch%isct
+    ci => ch%meshisct
+    cc => ch%meshisct_core
+
+debug_this = jCh == jCh_debug
+if( debug_this )then
+  call logmsg('ch#'//str(jCh)//' leng '//str(ch%leng))
+endif
     !-----------------------------------------------------------
     ! Rasterize the channel
     !-----------------------------------------------------------
-    if( ch%node(1)%downleng > ch%node(2)%downleng )then
-      is = 1
-      ie = ci%n
-      chdir = 1
-    else
-      is = ci%n
-      ie = 1
-      chdir = -1
+    if( ch%node(1)%downleng < ch%node(2)%downleng )then
+      call errend(ERROR_CODE__CONDITION, 'negative chdir')
     endif
 
     nMesh = 0
-    call update_list_isct()
+    call update_list_isct(nMesh, lst_gx, lst_gy, lst_leng, ci)
 
-    call make_continuous_mesh_line()
+    call make_continuous_mesh_line(&
+      nMesh, lst_gx, lst_gy, lst_leng, mesh_size, &
+      debug_this &
+    )
     !-----------------------------------------------------------
     ! Modify flwdir
     !-----------------------------------------------------------
-
-    ! Do not modify flwdir if the isolated channel does not 
-    ! join the network
-    is_ok = .false.
-    do iMesh = 2, nMesh
-      if( isc(lst_gx(iMesh), lst_gy(iMesh)) == MESHISCT__NETWORK )then
-        is_ok = .true.
-        exit
-      endif
-    enddo
-    if( .not. is_ok ) cycle
-
     do iMesh = 1, nMesh-1
       gx = lst_gx(iMesh)
       gy = lst_gy(iMesh)
       gxx = lst_gx(iMesh+1)
       gyy = lst_gy(iMesh+1)
 
-      if( isc(gx,gy) /= MESHISCT__NO )then
+!if( debug_this )then
+!  if( gx == gx1 .and. gy == gy1 .or. &
+!      gx == gx2 .and. gy == gy2 .or. &
+!      gxx == gx1 .and. gyy == gy1 .or. &
+!      gxx == gx2 .and. gyy == gy2 )then
+!    call logmsg('ch '//str(jCh)//' ('//str((/gx,gy/),',')//') isc '//str(isc(gx,gy))//&
+!       ' - ('//str((/gxx,gyy/),',')//') isc '//str(isc(gxx,gyy)))
+!  endif
+!endif
+
+      if( isc(gx,gy) == MESHISCT__NETWORK )then
         lst_gx(iMesh) = 0
         cycle
+      elseif( isc(gxx,gyy) /= MESHISCT__NO )then
+        call get_nextxy(gxx, gyy, fdr(gxx,gyy), kgx, kgy)
+!if( debug_this )then
+!  call logmsg('now ('//str((/gxx,gyy/),',')//') -> ('//str((/kgx,kgy/),',')//')')
+!endif
+        if( kgx == gx .and. kgy == gy )then
+          lst_gx(iMesh) = 0
+          cycle
+        endif
       endif
 
       fdr(gx,gy) = get_fdr(gx, gy, gxx, gyy)
-    enddo
+      if( fdr(gx,gy) <= 0_1 )then
+        call errend(ERROR_CODE__VALUE, 'fdr <= 0')
+      endif
+!if( gx == gx1 .and. gy == gy1 .or. &
+!    gx == gx2 .and. gy == gy2 )then
+!  call logmsg('ch '//str(jCh)//&
+!    ' ('//str((/gx,gy/),',')//') -> ('//str((/gxx,gyy/),',')//') fdr: '//str(fdr(gx,gy)))
+!endif
+    enddo  ! iMesh
 
-    !iMesh = 0
-    !do jMesh = 1, nMesh
-    !  if( lst_gx(jMesh) == 0 ) cycle
-    !  call add(iMesh)
-    !  lst_gx(iMesh) = lst_gx(jMesh)
-    !  lst_gy(iMesh) = lst_gy(jMesh)
-    !  lst_leng(iMesh) = lst_leng(jMesh)
-    !enddo  ! jMesh/
-    !nMesh = iMesh
-
-    do iMesh = 1, nMesh
+    cc%n = 0
+    do iMesh = 1, nMesh-1
       if( lst_gx(iMesh) == 0 ) cycle
       isc(lst_gx(iMesh),lst_gy(iMesh)) = MESHISCT__ISOLATED
+      call add(cc%n)
     enddo
-  enddo  ! jCh/
+  enddo  ! jjCh
+
+!call logmsg('fdr('//str((/gx1,gy1/),',')//'): '//str(fdr(gx1,gy1)))
+!call logmsg('fdr('//str((/gx2,gy2/),',')//'): '//str(fdr(gx2,gy2)))
+
+  call logext()
+  !-------------------------------------------------------------
+  ! Connect flwdir from bifurcation channel to main channel
+  !-------------------------------------------------------------
+  call logent('Connecting flwdir from bifurcation to main')
+
+  do jjCh = 1, n
+    jCh = lst_jCh(jjCh)
+    ch => nwk%channel(jCh)
+    ci => ch%meshisct
+
+    gx = ci%gx(ci%n)
+    gy = ci%gy(ci%n)
+
+debug_this = jCh == jCh_debug
+if( debug_this )then
+  call logmsg('ch '//str(jCh))
+endif
+
+    jCh2 = nwk%node(ch%node(2)%iNode)%jCh_down
+    ch2 => nwk%channel(jCh2)
+    ci2 => ch2%meshisct
+    cc2 => ch2%meshisct_core
+!    call logmsg('ch '//str(jCh)//' -> ch '//str(jCh2))
+
+    ! downstream is not main channel
+    if( .not. ch2%is_main ) cycle
+
+    nMesh = 1
+    lst_gx(1) = gx
+    lst_gy(1) = gy
+    lst_leng(1) = ci%val(ci%n)
+    ch2 => ch
+    do
+      jCh2 = nwk%node(ch2%node(2)%iNode)%jCh_down
+      ch2 => nwk%channel(jCh2)
+      ci2 => ch2%meshisct
+      cc2 => ch2%meshisct_core
+      call update_list_isct(nMesh, lst_gx, lst_gy, lst_leng, ci2)
+      if( cc2%n > 0 )then
+        if( any(cc2%gx(:cc2%n) /= gx .and. cc2%gy(:cc2%n) /= gy) ) exit
+      endif
+      if( ch2%node(2)%downleng == 0.d0 )then
+        call errend(ERROR_CODE__CONDITION, &
+          'Reached ocean before finding the mesh of main channel')
+      endif
+    enddo
+
+!if( debug_this )then
+!  call logmsg('concatenated')
+!  do iMesh = 1, nMesh
+!    call logmsg('  ('//str((/lst_gx(iMesh),lst_gy(iMesh)/),DGT_GXY,',')//')')
+!  enddo
+!endif
+
+    call make_continuous_mesh_line(&
+      nMesh, lst_gx, lst_gy, lst_leng, mesh_size, &
+      debug_this &
+    )
+
+!if( debug_this )then
+!  call logmsg('aggregated')
+!  do iMesh = 1, nMesh
+!    call logmsg('  ('//str((/lst_gx(iMesh),lst_gy(iMesh)/),DGT_GXY,',')//')')
+!  enddo
+!endif
+
+    gxx = lst_gx(2)
+    gyy = lst_gy(2)
+    if( fdr(gxx,gyy) > 0_1 )then
+      call get_nextxy(gxx, gyy, fdr(gxx,gyy), kgx, kgy)
+    else
+      kgx = 0
+      kgy = 0
+    endif
+
+    if( gx /= kgx .or. gy /= kgy )then
+      fdr(gx,gy) = get_fdr(gx, gy, gxx, gyy)
+      call logmsg('ch#'//str(jCh,dgt(nwk%nCh))//': updated. '//&
+        sgxy(gx,gy)//' - '//sgxy(gxx,gyy)//' - '//sgxy(kgx,kgy))
+    else
+      call get_nextxy(gx, gy, fdr(gx,gy), kgx, kgy)
+      call logmsg('ch#'//str(jCh)//': not updated'//&
+      '\n  path '//sgxy(lst_gx(1),lst_gy(1))//' - '//&
+        sgxy(lst_gx(2),lst_gy(2))//' - ...'//&
+      '\n  '//sgxy(gx,gy)//' - '//sgxy(kgx,kgy)//' fdr '//str(fdr(gx,gy))//&
+      '\n  '//sgxy(gxx,gyy)//' - '//sgxy(gx,gy)//' fdr '//str(fdr(gxx,gyy)))
+    endif
+  enddo  ! jjCh
 
   call realloc(lst_jCh, 0)
   call realloc(lst_leng, 0)
 
   deallocate(mesh_size)
+
+!call logmsg('fdr('//str((/gx1,gy1/),',')//'): '//str(fdr(gx1,gy1)))
+!call logmsg('fdr('//str((/gx2,gy2/),',')//'): '//str(fdr(gx2,gy2)))
+  call logmsg('Num. of river mouth : '//str(count(fdr==FDR__RIVERMOUTH))//&
+            '\n        inland mouth: '//str(count(fdr==FDR__INLAND)))
 
   call logext()
   !-------------------------------------------------------------
@@ -786,14 +1062,29 @@ subroutine fitFlwDirToRiverNetwork__network(&
     enddo
 
     if( .not. is_ok )then
+      call get_nextxy(gx, gy, fdr(gx,gy), gxx, gyy)
       call errnew(ERROR_CODE__CONDITION, &
-        'Flow direction is cycling. source: ('//str((/igx,igy/),',')//')')
+        'Flow direction is cycling. source: ('//str((/igx,igy/),',')//')'//&
+      '\nthis: ('//str((/gx,gy/),',')//'), next: ('//str((/gxx,gyy/),',')//')')
+      do jCh = 1, nwk%nCh
+        ch => nwk%channel(jCh)
+        ci => ch%meshisct
+        if( any(ci%gx == gx .and. ci%gy == gy) )then
+          call erradd('ch '//str(jCh,dgt(nwk%nCh))//&
+            ' intersects ('//str((/gx,gy/),DGT_GXY,',')//')')
+        endif
+        if( any(ci%gx == gxx .and. ci%gy == gyy) )then
+          call erradd('ch '//str(jCh,dgt(nwk%nCh))//&
+            ' intersects ('//str((/gxx,gyy/),DGT_GXY,',')//')')
+        endif
+      enddo
+
       open(newunit=un, file='tmp/passed.txt', status='replace')
       do i = 1, n
         gx = lst_gx(i)
         gy = lst_gy(i)
         write(un,"(a)") str((/gx,gy/),DGT_GXY)//&
-          ' '//str((/center_of_gx(gx),center_of_gy(gy)/),'es20.13')//&
+          ' '//str((/center_of_gx(gx),center_of_gy(gy)/),'f20.15')//&
           ' '//str(fdr(gx,gy),2)
         if( passed(gx,gy) ) exit
         passed(gx,gy) = .true.
@@ -844,7 +1135,18 @@ subroutine fitFlwDirToRiverNetwork__network(&
   !-------------------------------------------------------------
   ! Connect flwdir to the network that reaches outlet
   !-------------------------------------------------------------
-  call logent('Connecting flow to the network that reaches outlet')
+  call logent('Connecting flwdir to the network that reaches outlet')
+
+!  do igy = nwk%gys, nwk%gye
+!  do igx = nwk%gxs, nwk%gxe
+!    if( fdr(igx,igy) <= 0_1 ) cycle
+!    call get_nextxy(igx, igy, fdr(igx,igy), gxx, gyy)
+!    if( fdr(gxx,gyy) == FDR__MISS )then
+!      call logmsg(sgxy(igx,igy)//' -> ocean')
+!    endif
+!  enddo
+!  enddo
+!stop
 
   do igy = nwk%gys, nwk%gye
   do igx = nwk%gxs, nwk%gxe
@@ -854,31 +1156,41 @@ subroutine fitFlwDirToRiverNetwork__network(&
     !-----------------------------------------------------------
     ! Case: Ocean
     case( FDR__MISS )
-      call logmsg('Modifying: '//&
-        '('//str((/igx,igy/),DGT_GXY,',')//')'//&
-        ' rel '//str(rel(igx,igy),2)//' isc '//str(isc(igx,igy),1)//&
-        ' -> ocean')
-      call logmsg('  Set to river mouth')
-
-      fdr(igx,igy) = FDR__RIVERMOUTH
+!      call logmsg('Modifying: '//&
+!        '('//str((/igx,igy/),DGT_GXY,',')//')'//&
+!        ' rel '//str(rel(igx,igy),2)//' isc '//str(isc(igx,igy),1)//&
+!        ' -> ocean')
+!      call logmsg('  Set to river mouth')
+!
+!      fdr(igx,igy) = FDR__RIVERMOUTH
     !-----------------------------------------------------------
     ! Case: Outlet
     case( FDR__RIVERMOUTH, &
           FDR__INLAND )
-      cycle
+      continue
     !-----------------------------------------------------------
     ! Case: Downstream exists
     case( 1_1: )
       call get_nextxy(igx, igy, fdr(igx,igy), gxx, gyy)
+      !---------------------------------------------------------
+      ! Case: Next $rel is ISCT or REACH
+      !---------------------------------------------------------
+      if( rel(gxx,gyy) > 0_1 )then
+        !-------------------------------------------------------
+        ! Overwrite flwdir with RIVERMOUTH is next is ocean
+        !-------------------------------------------------------
+        if( fdr(gxx,gyy) == FDR__MISS )then
+          call logmsg(sgxy(igx,igy)//' directly reaches ocean; flwdir is updated to rivermouth.')
+          fdr(igx,igy) = FDR__RIVERMOUTH
+        endif
 
-      if( rel(gxx,gyy) > 0_1 ) cycle
-
-      call logmsg('Modifying: '//&
-        '('//str((/igx,igy/),DGT_GXY,',')//')'//&
-        ' rel '//str(rel(igx,igy),2)//' isc '//str(isc(igx,igy),1)//&
-        ' -> ('//str((/gxx,gyy/),DGT_GXY,',')//')'//&
-        ' rel '//str(rel(gxx,gyy),2)//' isc '//str(isc(gxx,gyy),1))
-      call setlog('+x2')
+        cycle
+      endif
+      !---------------------------------------------------------
+      ! Case: Next $rel is other than ISCT or REACH
+      !---------------------------------------------------------
+      call logmsg(sgxy(igx,igy)//' rel '//str(rel(igx,igy),2)//' isc '//str(isc(igx,igy),1)//&
+          ' -> '//sgxy(gxx,gyy)//' rel '//str(rel(gxx,gyy),2)//' isc '//str(isc(gxx,gyy),1))
 
       if( rel(igx,igy) == NWKMESHREL__OUT .neqv. rel(gxx,gyy) == NWKMESHREL__OCEAN )then
         call errend(ERROR_CODE__CONDITION, &
@@ -945,9 +1257,9 @@ subroutine fitFlwDirToRiverNetwork__network(&
           gy_next = jgy
         endif
 
-        call logmsg('('//str((/jgx,jgy/),DGT_GXY,',')//') isc '//str(isc(jgx,jgy),1)//&
+        call logmsg(sgxy(jgx,jgy)//' isc '//str(isc(jgx,jgy),1)//&
           ' angle in '//str(angle_in,'f6.2')//' target '//str(angle_target,'f6.2')//&
-          ' join '//str(angle_join,'f6.2'))
+          ' join '//str(angle_join,'f6.2'), opt='+x2')
       enddo  ! jgx
       enddo  ! jgy
 
@@ -958,8 +1270,6 @@ subroutine fitFlwDirToRiverNetwork__network(&
       else
         fdr(igx,igy) = get_fdr(igx, igy, gx_next, gy_next)
       endif
-
-      call setlog('-x2')
     !-----------------------------------------------------------
     ! Case: ERROR (Undef)
     case( FDR__UNDEF )
@@ -971,6 +1281,40 @@ subroutine fitFlwDirToRiverNetwork__network(&
     endselect
   enddo  ! igx
   enddo  ! igy
+
+  call logmsg('Num. of river mouth : '//str(count(fdr==FDR__RIVERMOUTH))//&
+            '\n        inland mouth: '//str(count(fdr==FDR__INLAND)))
+
+  call logext()
+  !-------------------------------------------------------------
+  ! Remove outlets that have no upper grid
+  !-------------------------------------------------------------
+  call logent('Removing outlets that have no upper grid')
+
+  do igy = nwk%gys, nwk%gye
+  do igx = nwk%gxs, nwk%gxe
+    if( fdr(igx,igy) /= FDR__RIVERMOUTH .and. &
+        fdr(igx,igy) /= FDR__INLAND ) cycle
+
+    is_ok = .false.
+    do jgy = max(igy-1,nwk%gys), min(igy+1,nwk%gye)
+    do jgx = max(igx-1,nwk%gxs), min(igx+1,nwk%gxe)
+      if( fdr(jgx,jgy) <= 0_1 ) cycle
+      call get_nextxy(jgx, jgy, fdr(jgx,jgy), gxx, gyy)
+      if( gxx /= igx .or. gyy /= igy ) cycle
+      is_ok = .true.
+      exit
+    enddo  ! jgx
+    enddo  ! jgy
+    if( is_ok ) cycle
+
+    fdr(igx,igy) = FDR__MISS
+    elv(igx,igy) = ELV_MISS
+  enddo  ! igx
+  enddo  ! igy
+
+  call logmsg('Num. of river mouth : '//str(count(fdr==FDR__RIVERMOUTH))//&
+            '\n        inland mouth: '//str(count(fdr==FDR__INLAND)))
 
   call logext()
   !-------------------------------------------------------------
@@ -1105,24 +1449,32 @@ subroutine fitFlwDirToRiverNetwork__network(&
   call realloc(arg, 0)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-!---------------------------------------------------------------
-contains
-!---------------------------------------------------------------
+end subroutine fitFlwDirToRiverNetwork__network
+!===============================================================
 !
-!---------------------------------------------------------------
-subroutine update_list_isct()
+!===============================================================
+subroutine update_list_isct(nMesh, lst_gx, lst_gy, lst_leng, isct)
+  use c2_jflw_const
   implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'update_list_isct'
+  integer, intent(inout) :: nMesh
+  integer, pointer :: lst_gx(:), lst_gy(:)  ! inout
+  real(8), pointer :: lst_leng(:)  ! inout
+  type(meshisct_), intent(in) :: isct
 
-  do iMesh = is, ie, chdir
+  integer :: iMesh
+
+  !do iMesh = is, ie, chdir
+  do iMesh = 1, isct%n
     if( size(lst_gx) == nMesh )then
       call realloc(lst_gx, nMesh*2, clear=.false.)
       call realloc(lst_gy, nMesh*2, clear=.false.)
       call realloc(lst_leng, nMesh*2, clear=.false.)
     endif
     call add(nMesh)
-    lst_gx(nMesh) = ci%gx(iMesh)
-    lst_gy(nMesh) = ci%gy(iMesh)
-    lst_leng(nMesh) = ci%leng(iMesh)
+    lst_gx(nMesh) = isct%gx(iMesh)
+    lst_gy(nMesh) = isct%gy(iMesh)
+    lst_leng(nMesh) = isct%val(iMesh)
     if( nMesh > 1 )then
       if( abs(lst_gx(nMesh) - lst_gx(nMesh-1)) > 1 .or. &
           abs(lst_gy(nMesh) - lst_gy(nMesh-1)) > 1 )then
@@ -1131,23 +1483,51 @@ subroutine update_list_isct()
         '\ncurrent: #'//str(nMesh-1)//&
           '('//str((/lst_gx(nMesh-1),lst_gy(nMesh-1)/),DGT_GXY,',')//')'//&
         '\nnext : #'//str(iMesh)//&
-          '('//str((/ci%gx(iMesh),ci%gy(iMesh)/),DGT_GXY,',')//')'//&
-        '\nchdir: '//str(chdir)//&
-        '\nisct x: '//str(ci%gx,DGT_GXY)//&
-        '\n     y: '//str(ci%gy,DGT_GXY))
+          '('//str((/isct%gx(iMesh),isct%gy(iMesh)/),DGT_GXY,',')//')'//&
+!        '\nchdir: '//str(chdir)//&
+        '\nisct x: '//str(isct%gx,DGT_GXY)//&
+        '\n     y: '//str(isct%gy,DGT_GXY), &
+        MODNAM, PRCNAM)
       endif
     endif
+
+!if( lst_gx(nMesh) == gx1 .and. lst_gy(nMesh) == gy1 .or. &
+!    lst_gx(nMesh) == gx2 .and. lst_gy(nMesh) == gy2 )then
+!  call logmsg('ch '//str(jCh)//&
+!    ' update_list_isct ('//str((/lst_gx(nMesh),lst_gy(nMesh)/),',')//')')
+!endif
   enddo  ! iMesh
 end subroutine update_list_isct
-!---------------------------------------------------------------
+!===============================================================
 !
-!---------------------------------------------------------------
-subroutine make_continuous_mesh_line()
+!===============================================================
+subroutine make_continuous_mesh_line(&
+  nMesh, lst_gx, lst_gy, lst_leng, mesh_size, &
+  debug_this &
+)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'IP__make_continuous_mesh_line'
+  character(CLEN_PROC), parameter :: PRCNAM = 'make_continuous_mesh_line'
+  integer, intent(inout) :: nMesh
+  integer, pointer :: lst_gx(:), lst_gy(:)  ! inout
+  real(8), pointer :: lst_leng(:)  ! inout
+  real(8), pointer :: mesh_size(:)  ! in (gys:gye)
+  logical, intent(in) :: debug_this
+
+  logical, allocatable :: lst_counted(:)
+  real(8) :: leng_mesh
+  integer :: iMesh, jMesh, kMesh
+  logical :: is_updated
+
+  character(32) :: opt
+
+  opt = '-p -x2'
+  if( debug_this ) opt = ''
+
+  call logbgn(PRCNAM, MODNAM, opt)
   !-------------------------------------------------------------
   ! Integrate intersections with same mesh
   !-------------------------------------------------------------
+  call logent('Integrating intersections with same mesh', opt=opt)
   !call logmsg('Meshes: '//str(nMesh)//' leng: '//str(sum(lst_leng(:nMesh))))
 
   is_updated = .true.
@@ -1183,13 +1563,22 @@ subroutine make_continuous_mesh_line()
     endif
   enddo
   !call logmsg('Meshes: '//str(nMesh)//' leng: '//str(sum(lst_leng(:nMesh))))
+
+!do iMesh = 1, nMesh
+!  if( lst_gx(iMesh) == gx1 .and. lst_gy(iMesh) == gy1 .or. &
+!      lst_gx(iMesh) == gx2 .and. lst_gy(iMesh) == gy2 )then
+!    call logmsg('make_continuous_mesh_line (org) ('//str((/lst_gx(iMesh),lst_gy(iMesh)/),',')//&
+!      ') iMesh '//str(iMesh)//'/'//str(nMesh))
+!  endif
+!enddo
+
+  call logext()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call realloc(lst_counted, max(size(lst_counted), nMesh), clear=.true.)
-
+  allocate(lst_counted(nMesh))
   do iMesh = 1, nMesh
-    lst_counted(iMesh) = is_counted(lst_leng(iMesh), lst_gy(iMesh))
+    lst_counted(iMesh) = is_counted(lst_leng(iMesh), mesh_size(lst_gy(iMesh)))
   enddo  ! iMesh
 
   !call logmsg('Meshes where isct > thresh: '//str(count(lst_counted(:nMesh))))
@@ -1201,7 +1590,7 @@ subroutine make_continuous_mesh_line()
   !-------------------------------------------------------------
   ! Make the line of intersecting meshes continuous
   !-------------------------------------------------------------
-  if( debug_this ) call logmsg('Making the line of intersecting meshes continuous')
+  call logent('Making the line of intersecting meshes continuous', opt=opt)
 
   is_updated = .true.
   do while( is_updated )
@@ -1233,17 +1622,19 @@ subroutine make_continuous_mesh_line()
     enddo  ! jMesh
   enddo  ! while is_updated
 
-  if( debug_this ) call logmsg('done')
+  call logext()
   !-------------------------------------------------------------
   ! Restore the end points
   !-------------------------------------------------------------
-  lst_counted(1) = is_counted(lst_leng(1), lst_gy(1))
-  !lst_counted(nMesh) = is_counted(lst_leng(nMesh), lst_gy(nMesh))
+  !lst_counted(1) = is_counted(lst_leng(1), mesh_size(lst_gy(1)))
+  !lst_counted(nMesh) = is_counted(lst_leng(nMesh), mesh_size(lst_gy(nMesh)))
 
   leng_mesh = sum(lst_leng(:nMesh), mask=lst_counted(:nMesh))
   !-------------------------------------------------------------
   ! Remove uncounted elements
   !-------------------------------------------------------------
+  call logent('Removing uncounted elements', opt=opt)
+
   iMesh = 0
   do jMesh = 1, nMesh
     if( .not. lst_counted(jMesh) ) cycle
@@ -1256,10 +1647,17 @@ subroutine make_continuous_mesh_line()
   enddo  ! jMesh
   nMesh = iMesh
 
-  call assert_mesh_leng_unchanged('remove uncounted elements')
+  call assert_mesh_leng_unchanged(&
+    lst_leng(:nMesh), lst_counted(:nMesh), leng_mesh, &
+    'remove uncounted elements' &
+  )
+
+  call logext()
   !-------------------------------------------------------------
-  ! Merge same mesh
+  ! Merge same meshes
   !-------------------------------------------------------------
+  call logent('Merging same meshes', opt=opt)
+
   iMesh = 1
   do jMesh = 2, nMesh
     if( lst_gx(jMesh) == lst_gx(iMesh) .and. lst_gy(jMesh) == lst_gy(iMesh) )then
@@ -1271,10 +1669,17 @@ subroutine make_continuous_mesh_line()
   enddo
   nMesh = iMesh
 
-  call assert_mesh_leng_unchanged('merge same mesh')
+  call assert_mesh_leng_unchanged(&
+    lst_leng(:nMesh), lst_counted(:nMesh), leng_mesh, &
+    'merge same mesh' &
+  )
+
+  call logext()
   !-------------------------------------------------------------
   ! Remove empty slots
   !-------------------------------------------------------------
+  call logent('Removing empty slots', opt=opt)
+
   iMesh = 0
   do jMesh = 1, nMesh
     if( .not. lst_counted(jMesh) ) cycle
@@ -1285,10 +1690,17 @@ subroutine make_continuous_mesh_line()
     lst_counted(iMesh) = .true.
   enddo  ! jMesh
   nMesh = iMesh
+
+  call assert_mesh_leng_unchanged(&
+    lst_leng(:nMesh), lst_counted(:nMesh), leng_mesh, &
+    'remove empty slots' &
+  )
+
+  call logext()
   !-------------------------------------------------------------
   ! Validate results
   !-------------------------------------------------------------
-  call assert_mesh_leng_unchanged('remove empty slots')
+  call logent('Validating results', opt=opt)
 
   do iMesh = 1, nMesh-1
     if( abs(lst_gx(iMesh+1) - lst_gx(iMesh)) > 1 .or. &
@@ -1298,42 +1710,67 @@ subroutine make_continuous_mesh_line()
       '\nmesh#'//str(iMesh+1)//' ('//str((/lst_gx(iMesh+1),lst_gy(iMesh+1)/),',')//')')
     endif
   enddo
+
+!do iMesh = 1, nMesh
+!  if( lst_gx(iMesh) == gx1 .and. lst_gy(iMesh) == gy1 .or. &
+!      lst_gx(iMesh) == gx2 .and. lst_gy(iMesh) == gy2 )then
+!    call logmsg('make_continuous_mesh_line (new) ('//str((/lst_gx(iMesh),lst_gy(iMesh)/),',')//')')
+!  endif
+!enddo
+
+  call logext()
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  deallocate(lst_counted)
+  !-------------------------------------------------------------
+  call logret(PRCNAM, MODNAM)
 end subroutine make_continuous_mesh_line
-!---------------------------------------------------------------
+!===============================================================
 !
-!---------------------------------------------------------------
-subroutine assert_mesh_leng_unchanged(step)
+!===============================================================
+subroutine assert_mesh_leng_unchanged(&
+  lst_leng, lst_counted, leng_mesh, step &
+)
   implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'assert_mesh_leng_unchanged'
+  real(8), intent(in) :: lst_leng(:)
+  logical, intent(in) :: lst_counted(:)
+  real(8), intent(in) :: leng_mesh
   character(*), intent(in) :: step
 
   real(8) :: leng_mesh_new
-
-  leng_mesh_new = sum(lst_leng(:nMesh), mask=lst_counted(:nMesh))
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  leng_mesh_new = sum(lst_leng(:), mask=lst_counted(:))
 
   if( leng_mesh == 0.d0 )then
     if( leng_mesh_new > 0.d0 )then
       call errend(ERROR_CODE__CONDITION, &
         'leng_mesh '//str(leng_mesh)//' -> '//str(leng_mesh_new)//&
-        MODNAM, PRCNAM, trim(step))
+      '\nstep: "'//str(step)//'"', &
+        MODNAM, PRCNAM)
     endif
   elseif( abs(leng_mesh_new - leng_mesh) / leng_mesh > 1d-6 )then
     call errend(ERROR_CODE__CONDITION, &
       'leng_mesh '//str(leng_mesh)//' -> '//str(leng_mesh_new)//&
-      MODNAM, PRCNAM, trim(step))
+      '\nstep: "'//str(step)//'"', &
+        MODNAM, PRCNAM)
   endif
 end subroutine assert_mesh_leng_unchanged
-!---------------------------------------------------------------
+!===============================================================
 !
-!---------------------------------------------------------------
-logical function is_counted(leng, iy) result(res)
+!===============================================================
+logical function is_counted(leng, mesh_size) result(res)
   implicit none
   real(8), intent(in) :: leng
-  integer, intent(in) :: iy
+  real(8), intent(in) :: mesh_size
 
-  res = leng > mesh_size(iy) * THRESH_MESHSIZE_FRAC
+  real(8), parameter :: THRESH_MESHSIZE_FRAC = 1.d0
+
+  res = leng > mesh_size * THRESH_MESHSIZE_FRAC
 end function is_counted
-!---------------------------------------------------------------
-end subroutine fitFlwDirToRiverNetwork__network
 !===============================================================
 !
 !===============================================================

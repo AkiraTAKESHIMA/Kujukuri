@@ -332,6 +332,7 @@ subroutine connectChannels()
     elseif( iTile == 3 )then
       call logmsg('...')
     endif
+    call mkdir( dirname(f) )
     open(newunit=un, file=f, status='replace')
 
     write(un,"(1x,a,1x,i0)") 'regions', mRegion
@@ -1395,10 +1396,7 @@ endif
       ch => lst_ch(jCh)
       ch%leng = 0.d0
       do jPt = 1, ch%n-1
-        call add(&
-          ch%leng, &
-          dist_earth(ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1)) &
-        )
+        call add(ch%leng, dist_earth(ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1)))
       enddo  ! jPt/
     enddo  ! jCh/
 

@@ -431,9 +431,7 @@ subroutine separate_network(id)
     flag = .false.
     ch%leng = 0.d0
     do jPt = 1, ch%n-1
-      leng = dist_sphere( &
-        ch%lon(jPt)*d2r, ch%lat(jPt)*d2r, ch%lon(jPt+1)*d2r, ch%lat(jPt+1)*d2r &
-      ) * EARTH_R
+      leng = dist_earth(ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1))
       call add(ch%leng, leng)
       if( leng < THRESH_LENG_SECTION ) flag = .true.
     enddo
@@ -444,9 +442,7 @@ subroutine separate_network(id)
     elseif( flag )then
       jPt = 1
       do while( jPt < ch%n )
-        leng = dist_sphere( &
-          ch%lon(jPt)*d2r, ch%lat(jPt)*d2r, ch%lon(jPt+1)*d2r, ch%lat(jPt+1)*d2r &
-        ) * EARTH_R
+        leng = dist_earth(ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1))
 
         if( leng < THRESH_LENG_SECTION )then
           jPt0 = jPt
@@ -465,9 +461,9 @@ subroutine separate_network(id)
 
         ch%leng = 0.d0
         do jPt = 1, ch%n-1
-          call add(ch%leng, dist_sphere( &
-            ch%lon(jPt)*d2r, ch%lat(jPt)*d2r, ch%lon(jPt+1)*d2r, ch%lat(jPt+1)*d2r &
-          ) * EARTH_R)
+          call add(ch%leng, dist_earth(&
+            ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1) &
+          ) )
         enddo  ! jPt/
       endif
     endif
@@ -2078,6 +2074,7 @@ subroutine concat_channels(jCh, jCh2, caseName)
   ch%node(2)%lon = ch%lon(ch%n)
   ch%node(2)%lat = ch%lat(ch%n)
   ch%node(2)%iNode = ch2%node(2)%iNode
+  ch%leng = ch%leng + ch2%leng
 
   ch2%n = 0
 
