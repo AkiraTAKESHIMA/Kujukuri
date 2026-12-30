@@ -19,12 +19,12 @@ contains
 !
 !===============================================================
 subroutine read_rivwth_params(&
-  name, &
+  method, &
   width_s, width_c, depth_s, depth_c, hight_s, hight_c &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_rivwth_params'
-  character(*), intent(in) :: name
+  character(*), intent(in) :: method
   real(8), intent(out) :: width_s, width_c, depth_s, depth_c, &
                           hight_s, hight_c
 
@@ -34,9 +34,9 @@ subroutine read_rivwth_params(&
 
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
-  selectcase( name )
-  case( RIVWTH_NAME__TAKESHIMA2025 )
-    f = joinpath(DIR_DATA, 'params/river_width', name, 'params.txt')
+  selectcase( method )
+  case( CRSSCT_METHOD__TAKESHIMA2025 )
+    f = joinpath(DIR_DATA, 'params/river_width', method, 'params.txt')
     open(newunit=un, file=f, status='old')
     read(un,*) c_, width_s
     read(un,*) c_, width_c
@@ -46,7 +46,7 @@ subroutine read_rivwth_params(&
     read(un,*) c_, hight_c
     close(un)
   case default
-    call errend(ERROR_CODE__VALUE, 'name == '//str(name))
+    call errend(ERROR_CODE__VALUE, 'method == '//str(method))
   endselect
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)

@@ -7,7 +7,7 @@ module c3_joint_const
     DGT_NWKID
   implicit none
 
-  character(CLEN_PATH), parameter :: DIR_JOINT = trim(DIR_DATA)//'/joint'
+  character(CLEN_PATH), parameter :: DIR_MODEL = trim(DIR_DATA)//'/model'
 
   real(8), parameter :: JACCARD_MISS = -1d20
   real(8), parameter :: JACCARD_NO_BASIN = -9999.d0

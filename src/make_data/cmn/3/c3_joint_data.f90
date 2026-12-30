@@ -91,8 +91,8 @@ subroutine get_varopt(&
   case( 0 )
     selectcase( task )
 
-    case( 'removeRiverChannelEffect', &
-          'fillDepressions'  )
+    case( 'fillInRivers', &
+          'fillDepressionsAlongRivers'  )
       call errend(ERROR_CODE__CONDITION, &
         'Inconsistency: no modification mode was selected in the task `'//str(task)//'`')
 
@@ -137,7 +137,7 @@ subroutine get_varopt(&
 
     ! IN: elv
     ! OUT: elv_RMTOPORIV
-    case( 'removeRiverChannelEffect' )
+    case( 'fillInRivers' )
       dir1_elv_in = ''
       dir2_elv_in = ''
       dir1_fdr_in = ELVTILEOPT__UNUSED
@@ -191,14 +191,14 @@ subroutine get_varopt(&
       dir2_fdr_out = ''
 
     ! ERROR
-    case( 'removeRiverChannelEffect' )
+    case( 'fillInRivers' )
       call errend(ERROR_CODE__VALUE, &
         'The process "'//str(task)//'" is not done in the modification mode '//&
         str(mode_)//' for the domain type "'//str(domainType)//'".')
 
     ! IN: elv_RMTOPORIV, dir
     ! OUT: elv_FILDEP
-    case( 'fillDepressions' )
+    case( 'fillDepressionsAlongRivers' )
       dir1_elv_in = ELVTILEOPT__ORG
       dir2_elv_in = ''
       dir1_fdr_in = ''
@@ -267,14 +267,14 @@ subroutine get_varopt(&
 
     ! ERROR
     ! -- This is applied to tiled data in advance
-    case( 'removeRiverChannelEffect' )
+    case( 'fillInRivers' )
       call errend(ERROR_CODE__VALUE, &
         'The process "'//str(task)//'" is not done in the modification mode '//&
         str(mode_)//' for the domain type "'//str(domainType)//'".')
 
     ! IN: elv_RMTOPORIV, dir
     ! OUT: elv_FILDEP
-    case( 'fillDepressions' )
+    case( 'fillDepressionsAlongRivers' )
       dir1_elv_in = ELVTILEOPT__RMTOPORIV
       dir2_elv_in = ''
       dir1_fdr_in = ''
@@ -331,7 +331,7 @@ subroutine get_varopt(&
     ! OUT: elv_FITDIR, dir_FITDIR
     ! -- Modification of dir is independent of elv, so
     !    dir is output to the default directory
-    case( 'fitFlwDirToRiverNetwork' )
+    case( 'fitFlwDirToNetwork' )
       dir1_elv_in = ELVTILEOPT__ORG
       dir2_elv_in = ''
       dir1_fdr_in = ''
@@ -356,14 +356,14 @@ subroutine get_varopt(&
       dir2_fdr_out = VAROPT__FITDIR
 
     ! ERROR
-    case( 'removeRiverChannelEffect' )
+    case( 'fillInRivers' )
       call errend(ERROR_CODE__VALUE, &
         'The process "'//str(task)//'" is not done in the modification mode '//&
         str(mode_)//' for the domain type "'//str(domainType)//'".')
 
     ! IN: elv_RMOBSRIV, dir_FITDIR
     ! OUT: elv_FILDEP
-    case( 'fillDepressions' )
+    case( 'fillDepressionsAlongRivers' )
       dir1_elv_in = ELVTILEOPT__ORG
       dir2_elv_in = VAROPT__FITDIR
       dir1_fdr_in = ''
@@ -420,7 +420,7 @@ subroutine get_varopt(&
     ! OUT: elv_FITDIR, dir_FITDIR
     ! -- Modification of dir is independent of elv, so
     !    dir is output to the default directory
-    case( 'fitFlwDirToRiverNetwork' )
+    case( 'fitFlwDirToNetwork' )
       dir1_elv_in = ELVTILEOPT__ORG !ELVTILEOPT__RMOBSRIV
       dir2_elv_in = ''
       dir1_fdr_in = ''
@@ -447,7 +447,7 @@ subroutine get_varopt(&
     ! IN: elv_FITDIR, dir_FITDIR, upa_FITDIR
     ! OUT: elv_RMOBSRIV
     ! - varopt for upa is unnecessary since upa is always conrrespondent to dir
-    case( 'removeRiverChannelEffect' )
+    case( 'fillInRivers' )
       dir1_elv_in = ELVTILEOPT__ORG !ELVTILEOPT__RMTOPORIV
       dir2_elv_in = VAROPT__FITDIR
       dir1_fdr_in = ''
@@ -460,7 +460,7 @@ subroutine get_varopt(&
 
     ! IN: elv_RMOBSRIV, dir_FITDIR
     ! OUT: elv_FILDEP
-    case( 'fillDepressions' )
+    case( 'fillDepressionsAlongRivers' )
       dir1_elv_in = ELVTILEOPT__RMOBSRIV
       dir2_elv_in = VAROPT__RMOBSRIV
       dir1_fdr_in = ''
@@ -517,7 +517,7 @@ subroutine get_varopt(&
     ! OUT: elv_FITDIR, dir_FITDIR
     ! -- Modification of dir is independent of elv, so
     !    dir is output to the default directory
-    case( 'fitFlwDirToRiverNetwork' )
+    case( 'fitFlwDirToNetwork' )
       dir1_elv_in = ELVTILEOPT__RMTOPORIV
       dir2_elv_in = ''
       dir1_fdr_in = ''
@@ -542,14 +542,14 @@ subroutine get_varopt(&
       dir2_fdr_out = VAROPT__FITDIR
 
     ! ERROR
-    case( 'removeRiverChannelEffect' )
+    case( 'fillInRivers' )
       call errend(ERROR_CODE__VALUE, &
         'The process "'//str(task)//'" is not done in the modification mode '//&
         str(mode_)//' for the domain type "'//str(domainType)//'".')
 
     ! IN: elv_RMOBSRIV, dir_FITDIR
     ! OUT: elv_FILDEP
-    case( 'fillDepressions' )
+    case( 'fillDepressionsAlongRivers' )
       dir1_elv_in = ELVTILEOPT__RMTOPORIV
       dir2_elv_in = VAROPT__RMOBSRIV
       dir1_fdr_in = ''
@@ -606,7 +606,7 @@ subroutine get_varopt(&
     ! OUT: elv_FITDIR, dir_FITDIR
     ! -- Modification of dir is independent of elv, so
     !    dir is output to the default directory (dir1_fdr_out)
-    case( 'fitFlwDirToRiverNetwork' )
+    case( 'fitFlwDirToNetwork' )
       !if( resl == RESOLUTION__1SEC )then
         dir1_elv_in = ELVTILEOPT__RMTOPORIV
         dir2_elv_in = ''
@@ -637,7 +637,7 @@ subroutine get_varopt(&
     ! IN: elv_FITDIR, dir_FITDIR, upa_FITDIR
     ! OUT: elv_RMOBSRIV
     ! - varopt for upa is unnecessary since upa is always conrrespondent to dir
-    case( 'removeRiverChannelEffect' )
+    case( 'fillInRivers' )
       dir1_elv_in = ELVTILEOPT__RMTOPORIV
       dir2_elv_in = VAROPT__FITDIR
       dir1_fdr_in = ''
@@ -650,7 +650,7 @@ subroutine get_varopt(&
 
     ! IN: elv_RMOBSRIV, dir_FITDIR
     ! OUT: elv_FILDEP
-    case( 'fillDepressions' )
+    case( 'fillDepressionsAlongRivers' )
       dir1_elv_in = ELVTILEOPT__RMTOPORIV_RMOBSRIV
       dir2_elv_in = VAROPT__RMOBSRIV
       dir1_fdr_in = ''

@@ -68,15 +68,15 @@ module c2_strnk_const
   integer, parameter :: DGT_NWKID = 1 + DGT_WSCODE + DGT_NWK_SAME_WSCODE
 
   ! Mesh data
-  integer(1), parameter :: MESHISCT__NO       = 0_1
-  integer(1), parameter :: MESHISCT__NETWORK  = 1_1
-  integer(1), parameter :: MESHISCT__ISOLATED = 2_1
+  integer(1), parameter :: CATMMSK__CATM      = 1_1
+  integer(1), parameter :: CATMMSK__OTHERCATM = 2_1
+  integer(1), parameter :: CATMMSK__RUNOFF    = 3_1
+  integer(1), parameter :: CATMMSK__OCEAN     = 0_1
+  integer(1), parameter :: CATMMSK__UNDEF     = -9_1
 
-  integer(1), parameter :: NWKMESHREL__ISCT        = 2_1
-  integer(1), parameter :: NWKMESHREL__REACH       = 1_1
-  integer(1), parameter :: NWKMESHREL__ISCT_OTHER  = -1_1
-  integer(1), parameter :: NWKMESHREL__REACH_OTHER = -2_1
-  integer(1), parameter :: NWKMESHREL__OUT         = -3_1
-  integer(1), parameter :: NWKMESHREL__OCEAN       = -9_1
-  integer(1), parameter :: NWKMESHREL__UNKNOWN     = -99_1
+  integer(1), parameter :: MESHISCT__NONE       = 0_1
+  integer(1), parameter :: MESHISCT__MAIN_ROUTE = 1_1
+  integer(1), parameter :: MESHISCT__MAIN_NBR   = 2_1
+  integer(1), parameter :: MESHISCT__BIF_ROUTE  = 3_1
+  integer(1), parameter :: MESHISCT__BIF_NBR    = 4_1
 end module c2_strnk_const

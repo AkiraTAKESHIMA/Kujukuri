@@ -23,6 +23,8 @@ module c1_util
   public :: slonlat
   public :: sBBox
   public :: sgxy
+  public :: sMeshDomain
+  public :: percent
 
   public :: set_modvar
   !-------------------------------------------------------------
@@ -145,13 +147,23 @@ end function dataPath
 !===============================================================
 !
 !===============================================================
-function slonlat(lon, lat) result(s)
+function slonlat(lon, lat, d) result(s)
   implicit none
   real(8), intent(in) :: lon, lat
+  integer, intent(in), optional :: d
   character(:), allocatable :: s
 
+  integer :: d_
+  character(8) :: wfmt_lon, wfmt_lat
+
+  d_ = 7
+  if( present(d) ) d_ = d
+
+  wfmt_lon = 'f'//str(d_+5)//'.'//str(d_)
+  wfmt_lat = 'f'//str(d_+4)//'.'//str(d_)
+
   allocate(character(1) :: s)
-  s = '('//str(lon,'f12.7')//','//str(lat,'f11.7')//')'
+  s = '('//str(lon,wfmt_lon)//','//str(lat,wfmt_lat)//')'
 end function slonlat
 !===============================================================
 !
@@ -218,9 +230,43 @@ function sgxy(gx, gy, d) result(s)
   if( present(d) ) d_ = d
 
   allocate(character(1) :: s)
-
   s = '('//str((/gx,gy/),d_,',')//')'
 end function sgxy
+!===============================================================
+!
+!===============================================================
+function sMeshDomain(gxs, gxe, gys, gye, d) result(s)
+  implicit none
+  integer, intent(in) :: gxs, gxe, gys, gye
+  integer, intent(in), optional :: d
+  character(:), allocatable :: s
+
+  integer :: d_
+
+  d_ = dgt_gxy
+  if( present(d) ) d_ = d
+
+  allocate(character(1) :: s)
+  s = '['//str((/gxs,gxe/),d_,':')//&
+      ','//str((/gys,gye/),d_,':')//']'
+end function sMeshDomain
+!===============================================================
+!
+!===============================================================
+function percent(x, d) result(s)
+  implicit none
+  real(8), intent(in) :: x
+  integer, intent(in), optional :: d
+  character(:), allocatable :: s
+
+  integer :: d_
+
+  d_ = 2
+  if( present(d) ) d_ = d
+
+  allocate(character(1+4+d_) :: s)
+  write(s,"(sp,f"//str(4+d_)//"."//str(d_)//")") x*1d2
+end function percent
 !===============================================================
 !
 !===============================================================

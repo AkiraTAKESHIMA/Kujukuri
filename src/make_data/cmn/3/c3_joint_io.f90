@@ -11,7 +11,6 @@ module c3_joint_io
   ! Public procedures
   !-------------------------------------------------------------
   ! General
-  public :: get_f_map_tile
 
   ! J-FlwDir and RRI
 
@@ -22,18 +21,11 @@ module c3_joint_io
 
   public :: get_dir_rt_nlni2jflw
 
-  ! J-FlwDir and StrRank
-  !public :: get_dir_nwk
-  !public :: get_f_nwk_chn_dirstat
-  !public :: get_f_nwk_info
-  !public :: get_f_nwk_map
-  !public :: get_f_nwk_map_rri
-  !public :: get_f_chn_rri
-
   ! Model data
   public :: get_f_model_network
-  public :: get_f_model_network_meshisct
+  public :: get_f_model_network_upperarea
   public :: get_f_model_crosssection
+  public :: get_f_model_network_report
   !-------------------------------------------------------------
   ! Interfaces
   !-------------------------------------------------------------
@@ -43,29 +35,6 @@ module c3_joint_io
   character(CLEN_PROC), parameter :: MODNAM = 'c3_joint_io'
   !-------------------------------------------------------------
 contains
-!===============================================================
-!
-!===============================================================
-character(CLEN_PATH) function get_f_map_tile(&
-    resl, var, tx, ty) result(f)
-  use c2_jflw_io, only: &
-        tilename
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_map_tile'
-  character(*), intent(in) :: resl
-  character(*), intent(in) :: var
-  integer     , intent(in), optional :: tx, ty
-
-  f = joinpath(DIR_JOINT, resl, var, tilename(tx,ty)//'.bin')
-end function get_f_map_tile
-!===============================================================
-!
-!===============================================================
-!
-!
-!
-!
-!
 !===============================================================
 ! NLNI 流域メッシュデータ
 ! 3次メッシュ1/10細分区画(100mメッシュ)
@@ -113,8 +82,9 @@ end function get_dir_rt_nlni2jflw_wsCode_merged
 !
 !===============================================================
 character(CLEN_PATH) function get_dir_rt_nlni2jflw(&
-    resl_nlni, resl_jflw, &
-    tx_nlni, ty_nlni, tx_jflw, ty_jflw) result(res)
+  resl_nlni, resl_jflw, &
+  tx_nlni, ty_nlni, tx_jflw, ty_jflw &
+) result(res)
   use c3_jflw_const
   use c3_jflw_io, only: &
         jflw_tilename
@@ -140,80 +110,6 @@ end function get_dir_rt_nlni2jflw
 !===============================================================
 !
 !===============================================================
-character(CLEN_PATH) function get_dir_nwk(&
-    resl, uid) result(dir)
-  implicit none
-  character(*), intent(in) :: resl
-  character(*), intent(in) :: uid
-
-  dir = trim(DIR_JOINT)//'/network/'//trim(resl)//'/'//trim(uid)
-end function get_dir_nwk
-!===============================================================
-!
-!===============================================================
-character(CLEN_PATH) function get_f_nwk_chn_dirstat(&
-    uid) result(f)
-  implicit none
-  character(*), intent(in) :: uid
-
-  f = joinpath(get_dir_nwk('cmn', uid), 'dirstat.txt')
-end function get_f_nwk_chn_dirstat
-!===============================================================
-!
-!===============================================================
-character(CLEN_PATH) function get_f_nwk_info(&
-    resl, uid) result(f)
-  implicit none
-  character(*), intent(in) :: resl
-  character(*), intent(in) :: uid
-
-  f = joinpath(get_dir_nwk(resl, uid), 'info.txt')
-end function get_f_nwk_info
-!===============================================================
-!
-!===============================================================
-character(CLEN_PATH) function get_f_nwk_map(&
-    resl, uid, var) result(f)
-  implicit none
-  character(*), intent(in) :: resl
-  character(*), intent(in) :: uid
-  character(*), intent(in) :: var
-
-  f = joinpath(get_dir_nwk(resl, uid), trim(var)//'.bin')
-end function get_f_nwk_map
-!===============================================================
-!
-!===============================================================
-character(CLEN_PATH) function get_f_nwk_map_rri(&
-    resl, uid, var) result(f)
-  implicit none
-  character(*), intent(in) :: resl
-  character(*), intent(in) :: uid
-  character(*), intent(in) :: var
-
-  f = joinpath(get_dir_nwk(resl, uid), trim(var)//'.txt')
-end function get_f_nwk_map_rri
-!===============================================================
-!
-!===============================================================
-character(CLEN_PATH) function get_f_chn_rri(&
-    resl, uid) result(f)
-  character(*), intent(in) :: resl
-  character(*), intent(in) :: uid
-
-  f = joinpath(get_dir_nwk(resl, uid), 'chn_rri.txt')
-end function get_f_chn_rri
-!===============================================================
-!
-!===============================================================
-!
-!
-!
-!
-!
-!===============================================================
-!
-!===============================================================
 character(CLEN_PATH) function get_f_model_network(&
   modelNetworkName, id, ext &
 ) result(f)
@@ -223,52 +119,63 @@ character(CLEN_PATH) function get_f_model_network(&
   character(*), intent(in) :: id
   character(*), intent(in) :: ext
 
-  f = joinpath(DIR_JOINT, 'model_network', &
-    modelNetworkName, &
+  f = joinpath(DIR_MODEL, 'network_StrRank', &
+    modelNetworkname, 'network', &
     ext, str(id)//'.'//str(ext) &
   )
 end function get_f_model_network
 !===============================================================
 !
 !===============================================================
+character(CLEN_PATH) function get_f_model_network_upperarea(&
+  modelNetworkName, meshType, resl, &
+  id &
+) result(f)
+  implicit none
+  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_network_upperarea'
+  character(*), intent(in) :: modelNetworkName
+  character(*), intent(in) :: meshType
+  character(*), intent(in) :: resl
+  character(*), intent(in) :: id
+
+  f = joinpath(DIR_MODEL, 'network_StrRank', &
+    modelNetworkName, 'upa_segment', &
+    'mesh_'//str(meshType), resl, str(id)//'.bin' &
+  )
+end function get_f_model_network_upperarea
+!===============================================================
+!
+!===============================================================
 character(CLEN_PATH) function get_f_model_crosssection(&
-  modelNetworkName, crossSectionName, &
+  modelNetworkName, crossSectionMethod, &
   var, id, ext &
 ) result(f)
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_crosssection'
   character(*), intent(in) :: modelNetworkName
-  character(*), intent(in) :: crossSectionName
+  character(*), intent(in) :: crossSectionMethod
   character(*), intent(in) :: var
   character(*), intent(in) :: id
   character(*), intent(in) :: ext
 
-  f = joinpath(DIR_JOINT, 'model_network_crssct', &
-    modelNetworkName, crossSectionName, &
+  f = joinpath(DIR_MODEL, 'network_StrRank', &
+    modelNetworkName, 'crossSection', crossSectionMethod, &
     var, ext, str(id)//'.'//str(ext) &
   )
 end function get_f_model_crosssection
 !===============================================================
 !
 !===============================================================
-character(CLEN_PATH) function get_f_model_network_meshisct(&
-  modelNetworkName, crossSectionName, &
-  meshType, resl, id, ext &
+character(CLEN_PATH) function get_f_model_network_report(&
+  modelNetworkName, id &
 ) result(f)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_network_meshisct'
   character(*), intent(in) :: modelNetworkName
-  character(*), intent(in) :: crossSectionName
-  character(*), intent(in) :: meshType
-  character(*), intent(in) :: resl
   character(*), intent(in) :: id
-  character(*), intent(in) :: ext
 
-  f = joinpath(DIR_JOINT, 'model_network_meshisct', &
-    modelNetworkName, crossSectionName, &
-    meshType, resl, ext, str(id)//'.'//str(ext) &
-  )
-end function get_f_model_network_meshisct
+  f = joinPath(DIR_MODEL, 'network_StrRank', &
+    modelNetworkName, 'network', 'report', str(id)//'.txt')
+end function get_f_model_network_report
 !===============================================================
 !
 !===============================================================
