@@ -226,7 +226,6 @@ subroutine make_rt_from_nlni(&
   use c3_nlni_io, only: &
     nlni_get_f_map_tile
   use c3_joint_io, only: &
-    joint_get_f_map_tile => get_f_map_tile, &
     joint_get_dir_rt_nlni2jflw => get_dir_rt_nlni2jflw
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'make_rt_from_nlni'
@@ -453,7 +452,6 @@ subroutine remap_nlni(&
   use c2_nlni_io, only: &
     nlni_get_f_map_tile => get_f_map_tile
   use c3_joint_io, only: &
-    joint_get_f_map_tile => get_f_map_tile, &
     joint_get_dir_rt_nlni2jflw => get_dir_rt_nlni2jflw
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'remap_nlni'

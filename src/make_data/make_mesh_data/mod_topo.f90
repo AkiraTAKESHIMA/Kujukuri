@@ -23,8 +23,8 @@ module mod_topo
   ! Public procedures
   !-------------------------------------------------------------
   public :: calcUpperArea
-  public :: removeRiverChannelEffect
-  public :: fillDepressions
+  public :: fillInRivers
+  public :: fillDepressionsAlongRivers
   public :: scaleUp
   !-------------------------------------------------------------
   ! Private module variables
@@ -556,7 +556,7 @@ end subroutine calcUpperArea__core
 !===============================================================
 !
 !===============================================================
-subroutine removeRiverChannelEffect(&
+subroutine fillInRivers(&
   meshType, resl, modification, id, &
   overwrite &
 )
@@ -584,7 +584,7 @@ subroutine removeRiverChannelEffect(&
   use c3_joint_data, only: &
     get_varopt
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'removeRiverChannelEffect'
+  character(CLEN_PROC), parameter :: PRCNAM = 'fillInRivers'
   character(*), intent(in) :: meshType
   character(*), intent(in) :: resl
   integer     , intent(in) :: modification
@@ -1054,7 +1054,7 @@ end subroutine output_network
 subroutine core()
   implicit none
 
-  call removeRiverChannelEffect__core(&
+  call fillInRivers__core(&
     elv, upa, mx_margin, my_margin, &
     glon, glat, xsize, ysize, gsize, &
     upa_riv_thresh, riv_ratio_thresh, &
@@ -1064,11 +1064,11 @@ subroutine core()
   )
 end subroutine core
 !---------------------------------------------------------------
-end subroutine removeRiverChannelEffect
+end subroutine fillInRivers
 !===============================================================
 !
 !===============================================================
-subroutine removeRiverChannelEffect__core(&
+subroutine fillInRivers__core(&
   elv, upa, mx_margin, my_margin, &
   glon, glat, xsize, ysize, gsize, &
   upa_riv_thresh, riv_ratio_thresh, &
@@ -1085,7 +1085,7 @@ subroutine removeRiverChannelEffect__core(&
     center_of_gx, &
     center_of_gy
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'removeRiverChannelEffect__core'
+  character(CLEN_PROC), parameter :: PRCNAM = 'fillInRivers__core'
   real(8), pointer :: elv(:,:)  ! in
   real(8), pointer :: upa(:,:)  ! in
   integer, intent(in) :: mx_margin, my_margin
@@ -1293,7 +1293,7 @@ subroutine removeRiverChannelEffect__core(&
   call realloc(arg, 0)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end subroutine removeRiverChannelEffect__core
+end subroutine fillInRivers__core
 !===============================================================
 !
 !===============================================================
@@ -1418,7 +1418,7 @@ end subroutine removeRiverChannelEffect__core2
 !===============================================================
 !
 !===============================================================
-subroutine fillDepressions(&
+subroutine fillDepressionsAlongRivers(&
   catmType, resl, modification, id, &
   overwrite &
 )
@@ -1438,7 +1438,7 @@ subroutine fillDepressions(&
   use c3_joint_data, only: &
     get_varopt
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'fillDepressions'
+  character(CLEN_PROC), parameter :: PRCNAM = 'fillDepressionsAlongRivers'
   character(*), intent(in) :: catmType
   character(*), intent(in) :: resl
   integer     , intent(in) :: modification
@@ -1682,14 +1682,14 @@ end subroutine output_network
 subroutine core()
   implicit none
 
-  call fillDepressions__core(gxs, gys, elv, fdr, aelv)
+  call fillDepressionsAlongRivers__core(gxs, gys, elv, fdr, aelv)
 end subroutine core
 !---------------------------------------------------------------
-end subroutine fillDepressions
+end subroutine fillDepressionsAlongRivers
 !===============================================================
 !
 !===============================================================
-subroutine fillDepressions__core(gxs, gys, elv, fdr, aelv)
+subroutine fillDepressionsAlongRivers__core(gxs, gys, elv, fdr, aelv)
   use c2_jflw_const
   use c2_jflw_grid, only: &
     center_of_gx    , &
@@ -1704,7 +1704,7 @@ subroutine fillDepressions__core(gxs, gys, elv, fdr, aelv)
     is_fdr_outlet   , &
     standard_dist_from_center
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'fillDepressions__core'
+  character(CLEN_PROC), parameter :: PRCNAM = 'fillDepressionsAlongRivers__core'
   integer, intent(in) :: gxs, gys
   real(8), intent(in) :: elv(gxs:,gys:)
   integer(1), intent(in) :: fdr(gxs:,gys:)
@@ -1938,7 +1938,7 @@ subroutine fillDepressions__core(gxs, gys, elv, fdr, aelv)
 
   ! Lifting and carving
   !-------------------------------------------------------------
-  call logent('Lifting and curving')
+  call logent('Lifting and carving')
 
   do iSource = 1, nSource
     !call logmsg('source '//str(iSource)//' / '//str(nSource))
@@ -2024,7 +2024,7 @@ subroutine make_route_src2out()
   enddo  ! while is_fdr_direction
 end subroutine make_route_src2out
 !---------------------------------------------------------------
-end subroutine fillDepressions__core
+end subroutine fillDepressionsAlongRivers__core
 !===============================================================
 !
 !===============================================================
@@ -2318,7 +2318,8 @@ subroutine core()
   implicit none
 
   call scaleUp__core(&
-    ratio, gxs, gxe, gys, gye, f_elv, f_fdr, f_upg, &
+    resl_in, resl_out, ratio, &
+    gxs, gxe, gys, gye, f_elv, f_fdr, f_upg, &
     nx2, ny2, gxs2, gxe2, gys2, gye2, &
     west2, east2, south2, north2, &
     elv2, fdr2, upg2 &
@@ -2330,7 +2331,8 @@ end subroutine scaleUp
 !
 !===============================================================
 subroutine scaleUp__core(&
-  ratio, gxs0, gxe0, gys0, gye0, &
+  resl, resl2, ratio, &
+  gxs0, gxe0, gys0, gye0, &
   f_elv, f_fdr, f_upg, &
   nx2, ny2, gxs2, gxe2, gys2, gye2, &
   west2, east2, south2, north2, &
@@ -2342,6 +2344,8 @@ subroutine scaleUp__core(&
     east_of_gx      , &
     south_of_gy     , &
     north_of_gy     , &
+    center_of_gx    , &
+    center_of_gy    , &
     is_fdr_land     , &
     is_fdr_direction, &
     is_fdr_outlet   , &
@@ -2350,6 +2354,7 @@ subroutine scaleUp__core(&
     all_sources_reach_outlet
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'scaleUp__core'
+  character(*), intent(in) :: resl, resl2
   integer, intent(in) :: ratio
   integer, intent(in) :: gxs0, gxe0, gys0, gye0
   character(*), intent(in) :: f_elv, f_fdr, f_upg
@@ -2369,6 +2374,7 @@ subroutine scaleUp__core(&
   integer, allocatable :: upstream2(:,:)
   integer, allocatable :: upg_dif(:,:)
   integer, allocatable :: pass2(:,:)
+  integer, pointer :: lst_x2(:), lst_y2(:)
   integer :: nx0, ny0
   real(8) :: west0, east0, south0, north0
   integer :: nx, ny, gxs, gxe, gys, gye
@@ -2381,7 +2387,10 @@ subroutine scaleUp__core(&
   integer :: corner
   integer :: k
 
+  character(CLEN_PATH) :: f_error
+  integer :: un
   integer :: dgt_xy2, dgt_gxy2
+  character(:), allocatable :: msg
 
 !  integer :: x2_debug = 2124
 !  integer :: y2_debug = 1892
@@ -2722,11 +2731,33 @@ subroutine scaleUp__core(&
   enddo  ! ix2
   enddo  ! iy2
 
-  k = all_sources_reach_outlet(fdr2, STDERR) 
+  f_error = 'tmp/error.txt'
+  k = all_sources_reach_outlet(fdr2, msg, lst_x2, lst_y2)
   if( k /= 0 )then
+    call set_resolution(resl2)
+
+    open(newunit=un, file=f_error, status='replace')
+    write(un,"(a)") msg
+    write(un,"(a)") 'x y lon lat fdr'
+    do k = 1, size(lst_x2)
+      ix2 = lst_x2(k)
+      iy2 = lst_y2(k)
+      
+      write(un,"(a)") str((/ix2,iy2/),DGT_GXY)//' '//&
+        str((/center_of_gx(ix2),center_of_gy(iy2)/),'f20.15')//' '//&
+        str(fdr2(ix2,iy2))
+    enddo
+    close(un)
+
+    call set_resolution(resl)
+
     call errend(ERROR_CODE__CONDITION, 'Error('//str(k)//&
-      ') There is a source that does not reach any outlet.')
+      ') There is a source that does not reach any outlet.'//&
+      ' See for details: '//str(f_error))
   endif
+
+  call realloc(lst_x2, 0)
+  call realloc(lst_y2, 0)
 
   call logext()
   !-------------------------------------------------------------

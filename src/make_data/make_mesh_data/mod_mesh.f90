@@ -430,22 +430,19 @@ subroutine makeHiresNetworkMask__core(&
   integer, intent(out) :: gxs, gxe, gys, gye
 
   type(cmn_network_) :: cmnnwk
-  type(network_), pointer :: nwk, nwk_self
-  type(meshisct_), pointer :: isct_self
+  type(network_), pointer :: nwk
+  type(meshisct_), pointer :: mi
   integer :: nNwk
 
-  integer :: iPix
-  integer :: nEdgePix
+  integer(1), pointer :: nwkmsk(:,:)
+  integer(1), pointer :: fdrmap(:,:)
   integer, pointer :: lst_gx(:), lst_gy(:)
   integer, pointer :: lst_gx_edge(:), lst_gy_edge(:)
-
+  integer :: iPix
+  integer :: nEdgePix
   integer :: gxs_next, gxe_next, gys_next, gye_next
-  integer :: gxs_outer, gxe_outer, gys_outer, gye_outer
+  integer :: gxy_exp
   integer :: igx, igy
-  integer :: gxy_ext
-  integer(1), pointer :: fdrmap(:,:)
-  integer(1), pointer :: nwkmap(:,:)
-  logical :: is_ok
   integer :: info
 
   character(CLEN_PATH) :: f
@@ -456,9 +453,9 @@ subroutine makeHiresNetworkMask__core(&
   !-------------------------------------------------------------
   nNwk = size(lst_nwk)
 
-  nwk_self => lst_nwk(jNwk_self)
-  call logmsg('Network '//str(nwk_self%id))
-  if( nwk_self%info /= 0 )then
+  nwk => lst_nwk(jNwk_self)
+  call logmsg('Network '//str(nwk%id))
+  if( nwk%info /= 0 )then
     call logmsg('info /= 0. return')
     gxs = 0
     gxe = 0
@@ -474,7 +471,7 @@ subroutine makeHiresNetworkMask__core(&
   call logent('Loading network-mesh intersection data')
 
   allocate(character(1) :: cmnnwk%id)
-  cmnnwk%id = nwk_self%id
+  cmnnwk%id = nwk%id
 
   call read_network_meshisct(MESHTYPE__JFLW, RESOLUTION__1SEC, cmnnwk, info)
   if( info /= 0 )then
@@ -482,260 +479,167 @@ subroutine makeHiresNetworkMask__core(&
     return
   endif
 
-  call copy_meshisct_cmn2local(cmnnwk, nwk_self)
+  call copy_meshisct_cmn2local(cmnnwk, nwk)
 
   call clear_cmn_network(cmnnwk)
 
-  call aggregate_network_meshisect(nwk_self)
+  call aggregate_network_meshisect(nwk)
 
   call logext()
   !-------------------------------------------------------------
-  ! Init. nwkmap
+  ! Init. domain
   !-------------------------------------------------------------
-  call logent('Initializing network mesh')
+  call logent('Initializing network mesh domain')
 
-  isct_self => nwk_self%meshisct
-  gxs = isct_self%gxs
-  gxe = isct_self%gxe
-  gys = isct_self%gys
-  gye = isct_self%gye
+  mi => nwk%meshisct
 
-  gxy_ext = max(max(gxe-gxs+1, gye-gys+1) / 20, 10)
-  gxs_next = max(gxs - gxy_ext, 1)
-  gxe_next = min(gxe + gxy_ext, NGX)
-  gys_next = max(gys - gxy_ext, 1)
-  gye_next = min(gye + gxy_ext, NGY)
+  gxy_exp = max(max(mi%gxe-mi%gxs+1, mi%gye-mi%gys+1) / 20, 10)
+  gxs_next = max(mi%gxs - gxy_exp, 1)
+  gxe_next = min(mi%gxe + gxy_exp, NGX)
+  gys_next = max(mi%gys - gxy_exp, 1)
+  gye_next = min(mi%gye + gxy_exp, NGY)
 
-  gxs_outer = max(gxs_next - 1, 1)
-  gxe_outer = min(gxe_next + 1, NGX)
-  gys_outer = max(gys_next - 1, 1)
-  gye_outer = min(gye_next + 1, NGY)
+  call logmsg('Inner '//sMeshDomain(mi%gxs,mi%gxe,mi%gys,mi%gye,DGT_GXY))
+  call logmsg('Outer '//sMeshDomain(gxs_next,gxe_next,gys_next,gye_next,DGT_GXY))
 
-  call logmsg('Inner ['//str((/gxs,gxe/),DGT_GXY,':')//&
-                    ','//str((/gys,gye/),DGT_GXY,':')//']')
-  call logmsg('Outer ['//str((/gxs_outer,gxe_outer/),DGT_GXY,':')//&
-                    ','//str((/gys_outer,gye_outer/),DGT_GXY,':')//']')
-
-  allocate(nwkmap(gxs_outer:gxe_outer,gys_outer:gye_outer))
-  nwkmap(:,:) = NWKMESHREL__UNKNOWN
-
-  allocate(fdrmap(gxs_outer:gxe_outer,gys_outer:gye_outer))
+  allocate(fdrmap(gxs_next:gxe_next,gys_next:gye_next))
   call read_map_from_tile(&
-    RESOLUTION__1SEC, 'dir', DTYPE_INT1, FDR__MISS, &
-    gxs_outer, gys_outer, &
+    RESOLUTION__1SEC, 'dir', DTYPE_INT1, FDR__MISS, gxs_next, gys_next, &
     fdrmap &
   )
 
-  where( fdrmap == FDR__MISS )
-    nwkmap = NWKMESHREL__OCEAN
-  endwhere
-
-  allocate(lst_gx((gye_outer-gys_outer+1)+(gxe_outer+gxs_outer+1)))
-  allocate(lst_gy((gye_outer-gys_outer+1)+(gxe_outer+gxs_outer+1)))
+  allocate(nwkmsk(gxs_next:gxe_next,gys_next:gye_next))
 
   call logext()
-  !-------------------------------------------------------------
-  ! Aggregate intersections of channels
-  !-------------------------------------------------------------
-!  call logent('Aggregating intersections of channels')
-!
-!  do jNwk = 1, nNwk
-!    if( jNwk == jNwk_self ) cycle
-!    nwk => lst_nwk(jNwk)
-!    meshisct => nwk%meshisct
-!
-!    if( meshisct%gxe < gxs_outer .or. gxe_outer < meshisct%gxs .or. &
-!        meshisct%gye < gys_outer .or. gye_outer < meshisct%gys ) cycle
-!
-!    !call logmsg('nwk '//str(nwk%id)//&
-!    !    ' ('//str((/nwk%west,nwk%east/),'f12.7',',')//&
-!    !     ','//str((/nwk%south,nwk%north/),'f11.7',',')//')'//&
-!    !     ' nCh: '//str(nwk%nCh))
-!
-!    if( meshisct%n == 0 )then
-!      call read_isct_with_mesh(nwk)
-!    endif
-!
-!    do iPix = 1, meshisct%n
-!      if( meshisct%gx(iPix) < gxs_outer .or. gxe_outer < meshisct%gx(iPix) .or. &
-!          meshisct%gy(iPix) < gys_outer .or. gye_outer < meshisct%gy(iPix) ) cycle
-!      nwkmap(meshisct%gx(iPix),meshisct%gy(iPix)) = NWKMESHREL__ISCT_OTHER
-!    enddo  ! iPix/
-!  enddo  ! jNwk/
-!
-!  do iPix = 1, isct_self%n
-!    nwkmap(isct_self%gx(iPix),isct_self%gy(iPix)) = NWKMESHREL__ISCT
-!  enddo  ! iPix/
-!
-!  call logext()
   !-------------------------------------------------------------
   ! Get the domain that includes nwk mesh
   !-------------------------------------------------------------
   call logent('Getting the domain that includes the network mesh')
 
-  do iPix = 1, isct_self%n
-    nwkmap(isct_self%gx(iPix),isct_self%gy(iPix)) = NWKMESHREL__ISCT
+  nwkmsk(:,:) = CATMMSK__UNDEF
+
+  where( fdrmap == FDR__MISS )
+    nwkmsk = CATMMSK__OCEAN
+  endwhere
+
+  do iPix = 1, mi%n
+    nwkmsk(mi%gx(iPix),mi%gy(iPix)) = CATMMSK__CATM
   enddo  ! iPix/
 
-  is_ok = .false.
-  do while( .not. is_ok )
-    !gxs = 0
-    !gxe = 0
-    !gys = 0
-    !gye = 0
-    do while( gxs_next /= gxs .or. gxe_next /= gxe .or. &
-              gys_next /= gys .or. gye_next /= gye )
-      gxs = gxs_next
-      gxe = gxe_next
-      gys = gys_next
-      gye = gye_next
-      call logmsg('['//str((/gxs,gxe/),DGT_GXY,':')//','//str((/gys,gye/),DGT_GXY,':')//']')
+  allocate(lst_gx((gye_next-gys_next+1)+(gxe_next+gxs_next+1)))
+  allocate(lst_gy((gye_next-gys_next+1)+(gxe_next+gxs_next+1)))
 
-      gxs_outer = gxs - 1
-      gxe_outer = gxe + 1
-      gys_outer = gys - 1
-      gye_outer = gye + 1
+  gxs = mi%gxs; gxe = mi%gxe; gys = mi%gys; gye = mi%gye
 
-      if( size(fdrmap,1) /= gxe_outer - gxs_outer + 1 .or. &
-          size(fdrmap,2) /= gye_outer - gys_outer + 1 )then
-        call realloc(fdrmap, (/gxs_outer,gys_outer/), (/gxe_outer,gye_outer/), clear=.true.)
-        call read_map_from_tile(&
-          RESOLUTION__1SEC, 'dir', DTYPE_INT1, FDR__MISS, &
-          gxs_outer, gys_outer, &
-          fdrmap &
-        )
+  do while( gxs_next /= gxs .or. gxe_next /= gxe .or. &
+            gys_next /= gys .or. gye_next /= gye )
+    gxs = gxs_next
+    gxe = gxe_next
+    gys = gys_next
+    gye = gye_next
+    call logmsg('['//str((/gxs,gxe/),DGT_GXY,':')//','//str((/gys,gye/),DGT_GXY,':')//']')
 
-        call realloc(nwkmap, (/gxs_outer,gys_outer/), (/gxe_outer,gye_outer/), &
-                     clear=.false., fill=NWKMESHREL__UNKNOWN)
+    if( size(fdrmap,1) /= gxe - gxs + 1 .or. &
+        size(fdrmap,2) /= gye - gys + 1 )then
+      call realloc(fdrmap, (/gxs,gys/), (/gxe,gye/), clear=.true.)
+      call read_map_from_tile(&
+        RESOLUTION__1SEC, 'dir', DTYPE_INT1, FDR__MISS, &
+        gxs, gys, &
+        fdrmap &
+      )
+
+      call realloc(nwkmsk, (/gxs,gys/), (/gxe,gye/), &
+                   clear=.false., fill=CATMMSK__UNDEF)
+    endif
+
+    ! upper left
+    if( update_nwkmsk(gxs, gys) == CATMMSK__CATM )then
+      gxs_next = gxs - gxy_exp
+      gys_next = gys - gxy_exp
+    endif
+    ! lower right
+    if( update_nwkmsk(gxe, gye) == CATMMSK__CATM )then
+      gxe_next = gxe + gxy_exp
+      gye_next = gye + gxy_exp
+    endif
+    ! lower left
+    if( gxs_next == gxs .or. gye_next == gye )then
+      if( update_nwkmsk(gxs, gye) == CATMMSK__CATM )then
+        gxs_next = gxs - gxy_exp
+        gye_next = gye + gxy_exp
       endif
-
-      ! upper left
-      if( reached_nwk(gxs, gys) )then
-        gxs_next = gxs - gxy_ext
-        gys_next = gys - gxy_ext
+    endif
+    ! upper right
+    if( gxe_next == gxe .or. gys_next == gys )then
+      if( update_nwkmsk(gxe, gys) == CATMMSK__CATM )then
+        gxe_next = gxe + gxy_exp
+        gys_next = gys - gxy_exp
       endif
-      ! lower right
-      if( reached_nwk(gxe, gye) )then
-        gxe_next = gxe + gxy_ext
-        gye_next = gye + gxy_ext
-      endif
-      ! lower left
-      if( gxs_next == gxs .or. gye_next == gye )then
-        if( reached_nwk(gxs, gye) )then
-          gxs_next = gxs - gxy_ext
-          gye_next = gye + gxy_ext
+    endif
+    ! upper side
+    if( gys_next == gys )then
+      do igx = gxs, gxe
+        if( update_nwkmsk(igx, gys) == CATMMSK__CATM )then
+          gys_next = gys - gxy_exp
+          exit
         endif
-      endif
-      ! upper right
-      if( gxe_next == gxe .or. gys_next == gys )then
-        if( reached_nwk(gxe, gys) )then
-          gxe_next = gxe + gxy_ext
-          gys_next = gys - gxy_ext
+      enddo  ! igx/
+    endif
+    ! lower side
+    if( gye_next == gye )then
+      do igx = gxs, gxe
+        if( update_nwkmsk(igx, gye) == CATMMSK__CATM )then
+          gye_next = gye + gxy_exp
+          exit
         endif
-      endif
-      ! upper side
-      if( gys_next == gys )then
-        do igx = gxs, gxe
-          if( reached_nwk(igx, gys) )then
-            gys_next = gys - gxy_ext
-            exit
-          endif
-        enddo  ! igx/
-      endif
-      ! lower side
-      if( gye_next == gye )then
-        do igx = gxs, gxe
-          if( reached_nwk(igx, gye) )then
-            gye_next = gye + gxy_ext
-            exit
-          endif
-        enddo  ! igx/
-      endif
-      ! left side
-      if( gxs_next == gxs )then
-        do igy = gys+1, gye-1
-          if( reached_nwk(gxs, igy) )then
-            gxs_next = gxs - gxy_ext
-            exit
-          endif
-        enddo  ! igy/
-      endif
-      ! right side
-      if( gxe_next == gxe )then
-        do igy = gys+1, gye-1
-          if( reached_nwk(gxe, igy) )then
-            gxe_next = gxe + gxy_ext
-            exit
-          endif
-        enddo  ! igy/
-      endif
-    enddo  ! while gxs_next /= gxs .or. gxe_next /= gxe .or. &
-           !       gys_next /= gys .or. gye_next /= gye 
-
-    is_ok = .true.
-    loop_outer_horizontal:&
-    do igy = gys_outer, gye_outer, gye_outer-gys_outer+1
-    do igx = gxs_outer, gxe_outer
-      if( reached_nwk(igx, igy) )then
-        is_ok = .false.
-        exit loop_outer_horizontal
-      endif
-    enddo  ! igx/
-    enddo &! igy/
-    loop_outer_horizontal
-    loop_outer_vertical:&
-    do igy = gys_outer+1, gye_outer-1
-    do igx = gxs_outer, gxe_outer, gxe_outer-gxs_outer+1
-      if( reached_nwk(igx, igy) )then
-        is_ok = .false.
-        exit loop_outer_vertical
-      endif
-    enddo  ! igx/
-    enddo &! igy/
-    loop_outer_vertical
-
-    gxs_next = max(gxs_next - gxy_ext, 1)
-    gxe_next = min(gxe_next + gxy_ext, NGX)
-    gys_next = max(gys_next - gxy_ext, 1)
-    gye_next = min(gye_next + gxy_ext, NGY)
-  enddo  ! while .not. is_ok
-
-  !call logmsg('('//str((/gxe_outer-gxs_outer+1,gye_outer-gys_outer+1/),&
-  !            dgt(maxval(shape(nwkmap))),',')//') '//&
-  !            '['//str((/gxs_outer,gxe_outer/),DGT_GXY,':')//&
-  !            ','//str((/gys_outer,gye_outer/),DGT_GXY,':')//']')
-  !call logmsg(sBBox(west_of_gx(gxs_outer),east_of_gx(gxe_outer),&
-  !            south_of_gy(gye_outer),north_of_gy(gys_outer)))
-  !call wbin(nwkmap, 'tmp/nwkmap.bin', replace=.true.)
+      enddo  ! igx/
+    endif
+    ! left side
+    if( gxs_next == gxs )then
+      do igy = gys+1, gye-1
+        if( update_nwkmsk(gxs, igy) == CATMMSK__CATM )then
+          gxs_next = gxs - gxy_exp
+          exit
+        endif
+      enddo  ! igy/
+    endif
+    ! right side
+    if( gxe_next == gxe )then
+      do igy = gys+1, gye-1
+        if( update_nwkmsk(gxe, igy) == CATMMSK__CATM )then
+          gxe_next = gxe + gxy_exp
+          exit
+        endif
+      enddo  ! igy/
+    endif
+  enddo  ! while gxs_next /= gxs .or. gxe_next /= gxe .or. &
+         !       gys_next /= gys .or. gye_next /= gye 
 
   call logext()
   !-------------------------------------------------------------
   ! Fill the map with the valid status
   !
-  ! -- All elements of $nwkmap may be less than 0, which means
+  ! -- All elements of $nwkmsk may be less than 0, which means
   !    no channel intersects with land cells.
   !-------------------------------------------------------------
   call logent('Filling the map with the valid status')
 
   do igy = gys, gye
   do igx = gxs, gxe
-    if( .not. is_fdr_land(fdrmap(igx,igy)) )then
-      nwkmap(igx,igy) = NWKMESHREL__OCEAN
-    elseif( nwkmap(igx,igy) == NWKMESHREL__UNKNOWN )then
-      is_ok = reached_nwk(igx, igy)
+    if( nwkmsk(igx,igy) == CATMMSK__UNDEF )then
+      info = update_nwkmsk(igx, igy, flag_undef_as_othercatm=.true.)
     endif
   enddo  ! igx/
   enddo  ! igy/
 
-  do iPix = 1, isct_self%n
-    nwkmap(isct_self%gx(iPix),isct_self%gy(iPix)) = NWKMESHREL__ISCT
+  do iPix = 1, mi%n
+    if( nwkmsk(mi%gx(iPix),mi%gy(iPix)) /= CATMMSK__CATM )then
+      call errend(ERROR_CODE__CONDITION, 'catm /= CATM')
+    endif
   enddo  ! iPix/
 
-  !print*, gxe-gxs+1, gye-gys+1
-  !call wbin(nwkmap(gxs:gxe,gys:gye), 'tmp/nwkmap.bin', replace=.true.)
-
-  if( any(nwkmap(gxs:gxe,gys:gye) == NWKMESHREL__UNKNOWN) )then
-    call errend(ERROR_CODE__CONDITION, 'any(nwkmap == UNKNOWN)')
+  if( any(nwkmsk(gxs:gxe,gys:gye) == CATMMSK__UNDEF) )then
+    call errend(ERROR_CODE__CONDITION, 'any(nwkmsk == UNDEF)')
   endif
 
   call logext()
@@ -744,17 +648,16 @@ subroutine makeHiresNetworkMask__core(&
   !-------------------------------------------------------------
   call logent('Getting the outer edge of network mesh')
 
-  nEdgePix = max(gxe_outer-gxs_outer+1, gye_outer-gys_outer+1) * 4
+  nEdgePix = max(gxe-gxs+1, gye-gys+1) * 4
   allocate(lst_gx_edge(nEdgePix))
   allocate(lst_gy_edge(nEdgePix))
-  !print*, gxs_outer, gxe_outer, gys_outer, gye_outer
 
   nEdgePix = 0
-  do igy = gys_outer+1, gye_outer-1
-  do igx = gxs_outer+1, gxe_outer-1
-    if( nwkmap(igx,igy) <= 0_1 ) cycle
+  do igy = gys+1, gye-1
+  do igx = gxs+1, gxe-1
+    if( nwkmsk(igx,igy) <= 0_1 ) cycle
 
-    if( all(nwkmap(igx-1:igx+1,igy-1:igy+1) > 0_1) ) cycle
+    if( all(nwkmsk(igx-1:igx+1,igy-1:igy+1) == CATMMSK__CATM) ) cycle
 
     if( nEdgePix == size(lst_gx_edge) )then
       call realloc(lst_gx_edge, nEdgePix*2, clear=.false.)
@@ -782,28 +685,29 @@ subroutine makeHiresNetworkMask__core(&
   !-------------------------------------------------------------
   call logent('Outputting')
 
-  call logmsg('Mesh ('//str((/gxe-gxs+1,gye-gys+1/),dgt(maxval(shape(nwkmap))),', ')//') '//&
-              '['//str((/gxs,gxe/),DGT_GXY,':')//&
-              ','//str((/gys,gye/),DGT_GXY,':')//']')
+  call logmsg('Mesh ('//str((/gxe-gxs+1,gye-gys+1/),dgt(maxval(shape(nwkmsk))),', ')//') '//&
+              sMeshDomain(gxs,gxe,gys,gye,DGT_GXY))
   call logmsg('BBox '//sBBox(west_of_gx(gxs),east_of_gx(gxe),south_of_gy(gye),north_of_gy(gys)))
 
   call write_network_mesh_domain(&
-    RESOLUTION__1SEC, nwk_self%id, &
+    RESOLUTION__1SEC, nwk%id, &
     gxe-gxs+1, gye-gys+1, gxs, gxe, gys, gye, &
-    west_of_gx(gxs), east_of_gx(gxe), south_of_gy(gye), north_of_gy(gys) &
+    west_of_gx(gxs), east_of_gx(gxe), south_of_gy(gye), north_of_gy(gys), &
+    echo=.true. &
   )
 
-  f = get_f_network_mesh(RESOLUTION__1SEC, 'rel', nwk_self%id)
+  f = get_f_network_mesh(RESOLUTION__1SEC, 'msk', nwk%id)
   call logmsg('Writing '//dataPath(f))
-  call wbin(nwkmap(gxs:gxe,gys:gye), f, replace=.true.)
+  call mkdir( dirname(f) )
+  call wbin(nwkmsk(gxs:gxe,gys:gye), f, replace=.true.)
 
   call logext()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
   nullify(nwk)
-  nullify(nwk_self)
-  deallocate(nwkmap)
+  nullify(mi)
+  deallocate(nwkmsk)
   deallocate(fdrmap)
   deallocate(lst_gx)
   deallocate(lst_gy)
@@ -903,44 +807,43 @@ end subroutine aggregate_network_meshisect
 !---------------------------------------------------------------
 !
 !---------------------------------------------------------------
-logical function reached_nwk(gx, gy) result(res)
+integer(1) function update_nwkmsk(&
+  igx, igy, flag_undef_as_othercatm &
+) result(res)
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'IP__reached_nwk'
-  integer, intent(in) :: gx, gy
+  character(CLEN_PROC), parameter :: PRCNAM = 'IP__update_nwkmsk'
+  integer, intent(in) :: igx, igy
+  logical, intent(in), optional :: flag_undef_as_othercatm
 
-  integer :: igx, igy, gxx, gyy
+  integer :: gx, gy, gxx, gyy
   integer :: n, i
-  integer :: stat
-!logical :: is_debug
-!is_debug = gx == 60368 .and. gy == 37787
 
-  res = .false.
+  res = CATMMSK__UNDEF
 
-  if( .not. is_fdr_land(fdrmap(gx,gy)) )then
-    nwkmap(gx,gy) = NWKMESHREL__OCEAN
+  if( nwkmsk(igx,igy) /= CATMMSK__UNDEF )then
+    res = nwkmsk(igx,igy)
     return
   endif
 
-  stat = NWKMESHREL__UNKNOWN
-  n = 0
+  if( .not. is_fdr_land(fdrmap(igx,igy)) )then
+    res = CATMMSK__OCEAN
+    nwkmsk(igx,igy) = res
+    return
+  endif
 
-  igx = gx
-  igy = gy
+  n = 0
+  gx = igx
+  gy = igy
   do
-!if( is_debug )then
-!  call logmsg('nwk: '//str(nwkmap(igx,igy))//' fdr: '//str(fdrmap(igx,igy)))
-!endif
-    selectcase( nwkmap(igx,igy) )
+    selectcase( nwkmsk(gx,gy) )
     !-----------------------------------------------------------
     ! Case: Reaches this network
-    case( NWKMESHREL__ISCT, &
-          NWKMESHREL__REACH )
-      res = .true.
-      stat = NWKMESHREL__REACH
+    case( CATMMSK__CATM )
+      res = CATMMSK__CATM
       exit
     !-----------------------------------------------------------
     ! Case: Not confirmed
-    case( NWKMESHREL__UNKNOWN )
+    case( CATMMSK__UNDEF )
       if( size(lst_gx) == n )then
         call realloc(lst_gx, n*2, clear=.false.)
         call realloc(lst_gy, n*2, clear=.false.)
@@ -950,66 +853,71 @@ logical function reached_nwk(gx, gy) result(res)
       lst_gy(n) = igy
     !-----------------------------------------------------------
     ! Case: Reaches other network
-    case( NWKMESHREL__ISCT_OTHER, &
-          NWKMESHREL__REACH_OTHER )
-      stat = NWKMESHREL__REACH_OTHER
+    case( CATMMSK__OTHERCATM )
+      res = CATMMSK__OTHERCATM
       exit
     !-----------------------------------------------------------
-    ! Case: Go out of domain
-    case( NWKMESHREL__OUT )
-      stat = NWKMESHREL__OUT
+    ! Case: Reaches the grid that finally reaches ocean directly
+    case( CATMMSK__RUNOFF )
+      res = CATMMSK__RUNOFF
       exit
     !-----------------------------------------------------------
-    ! Case: Reaches ocean
-    case( NWKMESHREL__OCEAN )
-      !if( n > 0 )then
-      !  call errend('nwkmap == '//str(NWKMESHREL__OCEAN)//' (ocean)'//&
-      !    ' and n > 0'//&
-      !    '\n(gx,gy): ('//str((/gx,gy/),',')//')')
-      !endif
-      stat = NWKMESHREL__OCEAN
+    ! Case: Directly reaches ocean grid
+    case( CATMMSK__OCEAN )
+      res = CATMMSK__RUNOFF
       exit
     !-----------------------------------------------------------
     ! Case: ERROR
     case default
-      call errend(ERROR_CODE__VALUE, 'nwkmap == '//str(nwkmap(igx,igy)), &
+      call errend(ERROR_CODE__VALUE, 'nwkmsk == '//str(nwkmsk(gx,gy)), &
         MODNAM, PRCNAM)
     endselect
     !-----------------------------------------------------------
-    ! Check if it reached outlet
+    ! Exit if it reached outlet
+    ! - Note: When it reached outlet, this is absolutelly that of 
+    ! other catchment
     !-----------------------------------------------------------
-    selectcase( fdrmap(igx,igy) )
+    selectcase( fdrmap(gx,gy) )
     case( 1_1: )
       continue
     case( FDR__RIVERMOUTH, &
           FDR__INLAND )
-      stat = NWKMESHREL__OUT
+      res = CATMMSK__OTHERCATM
       exit
     case( FDR__MISS, &
           FDR__UNDEF )
-      call errend(ERROR_CODE__VALUE, 'fdr == '//str(fdrmap(igx,igy))//&
-      '\n  (gx,gy): '//str((/gx,gy/),','))
+      call errend(ERROR_CODE__VALUE, 'fdr == '//str(fdrmap(gx,gy))//&
+      '\n  (igx,igy): '//str((/igx,igy/),','))
     case default
-      call errend(ERROR_CODE__VALUE, 'fdr == '//str(fdrmap(igx,igy)))
+      call errend(ERROR_CODE__VALUE, 'fdr == '//str(fdrmap(gx,gy)))
     endselect
     !-----------------------------------------------------------
     ! Move to the next grid
     !-----------------------------------------------------------
-    call get_nextxy(igx, igy, fdrmap(igx,igy), gxx, gyy)
-    igx = gxx
-    igy = gyy
-
-    if( gxx < gxs_outer .or. gxx > gxe_outer .or. &
-        gyy < gys_outer .or. gyy > gye_outer )then
-      stat = NWKMESHREL__OUT
-      exit
+    call get_nextxy(gx, gy, fdrmap(gx,gy), gxx, gyy)
+    gx = gxx
+    gy = gyy
+    !-----------------------------------------------------------
+    ! Case: flag_undef_as_othercatm does not exist
+    ! - RETURN if it goes outside the current domain
+    ! Case: flag_undef_as_othercatm exists
+    ! - UNDEF is replaced with OTHERCATM and EXIT
+    !-----------------------------------------------------------
+    if( gxx < gxs .or. gxx > gxe .or. &
+        gyy < gys .or. gyy > gye )then
+      res = CATMMSK__UNDEF
+      if( present(flag_undef_as_othercatm) )then
+        res = CATMMSK__OTHERCATM
+        exit
+      endif
+      return
     endif
   enddo
 
   do i = 1, n
-    nwkmap(lst_gx(i),lst_gy(i)) = stat
+    nwkmsk(lst_gx(i),lst_gy(i)) = res
   enddo
-end function reached_nwk
+end function update_nwkmsk
 !---------------------------------------------------------------
 end subroutine makeHiresNetworkMask__core
 !===============================================================
@@ -1287,10 +1195,10 @@ subroutine trimCatm__core(&
 
     allocate(i1map(gxs:gxe,gys:gye))
 
-    f_msk = strnk_get_f_network_mesh(resl, 'rel', id)
+    f_msk = strnk_get_f_network_mesh(resl, 'msk', id)
     call rbin(i1map, f_msk)
 
-    where( i1map > 0_1 )
+    where( i1map == CATMMSK__CATM )
       mskmap = .true.
     elsewhere
       mskmap = .false.

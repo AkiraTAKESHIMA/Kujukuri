@@ -14,11 +14,11 @@ program main
     makeHiresNetworkMask , &
     trimCatm          
   use mod_fitflwdir, only: &
-    fitFlwDirToRiverNetwork
+    fitFlwDirToNetwork
   use mod_topo, only: &
-    calcUpperArea           , &
-    removeRiverChannelEffect, &
-    fillDepressions         , &
+    calcUpperArea             , &
+    fillInRivers              , &
+    fillDepressionsAlongRivers, &
     scaleUp              
   implicit none
   character(CLEN_KEY) :: task
@@ -54,7 +54,7 @@ program main
 
 
   ! 3.1.a removeRiverChannelEffect
-  !     b firFlwDirToRiverNetwork
+  !     b firFlwDirToNetwork
   !  .2   fillDepressions
   !  .3   calcUpperArea
   !  .4   scaleUp
@@ -151,7 +151,7 @@ program main
 
   ! Main 3.1
   !-------------------------------------------------------------
-  case( 'fitFlwDirToRiverNetwork' )
+  case( 'fitFlwDirToNetwork' )
     call addarg('networkType', 's', 'Network type {network,networkset}')
     call addarg('resl', 's', 'Mesh resolution')
     call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
@@ -165,7 +165,7 @@ program main
     id = arg_char('-id')
     overwrite = arg_flag('-w')
 
-    call fitFlwDirToRiverNetwork(catmType, resl, modification, id, overwrite)
+    call fitFlwDirToNetwork(catmType, resl, modification, id, overwrite)
 
   ! Main 3.2
   !-------------------------------------------------------------
@@ -187,7 +187,7 @@ program main
 
   ! Main 3.3
   !-------------------------------------------------------------
-  case( 'removeRiverChannelEffect' )
+  case( 'fillInRivers' )
     call addarg('catmType', 's', 'Catchment type {basin,network,networkset}')
     call addarg('resl', 's', 'Mesh resolution')
     call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
@@ -201,11 +201,11 @@ program main
     id = arg_char('-id')
     overwrite = arg_flag('-w')
 
-    call removeRiverChannelEffect(catmType, resl, modification, id, overwrite)
+    call fillInRivers(catmType, resl, modification, id, overwrite)
 
   ! Main 3.4
   !-------------------------------------------------------------
-  case( 'fillDepressions' )
+  case( 'fillDepressionsAlongRivers' )
     call addarg('catmType', 's', 'Catchment type {basin,network,networkset}')
     call addarg('resl', 's', 'Mesh resolution')
     call addarg('-m', '', MODE_TOPOMODIFICATION__AUTO, .false., 'Select modification mode')
@@ -219,7 +219,7 @@ program main
     id = arg_char('-id')
     overwrite = arg_flag('-w')
 
-    call fillDepressions(catmType, resl, modification, id, overwrite)
+    call fillDepressionsAlongRivers(catmType, resl, modification, id, overwrite)
 
   ! Main 4
   !-------------------------------------------------------------
