@@ -25,7 +25,6 @@ module lib_array
   public :: sort
   public :: sort2
   public :: argsort
-  public :: sorted
   public :: search
   public :: search2
   public :: search_nearest

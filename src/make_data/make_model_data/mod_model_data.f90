@@ -25,7 +25,7 @@ module mod_model_data
   ! Public procedures
   !-------------------------------------------------------------
   public :: makeModelNetworkData
-  public :: makeRiverSurface
+  public :: calcSegmentUpperArea
   public :: makeModelCrossSectionData
   public :: convBin2RRI
   !-------------------------------------------------------------
@@ -73,6 +73,7 @@ module mod_model_data
     type(surface_) :: surface
     real(8) :: leng
     real(8) :: upa
+    real(8) :: width
   end type
 
   type section_
@@ -80,21 +81,24 @@ module mod_model_data
     integer :: jCh  ! channel index in the network
     integer :: jSec  ! local index in the channel
     integer :: nSeg
-    integer, pointer :: jSeg(:)  !(nSeg)
-    real(8), pointer :: pos0(:), pos1(:)  !(nSeg)
+    integer, pointer :: jSeg(:) !(nSeg) divisions of segments
+    real(8), pointer :: pos0(:), pos1(:) !(nSeg) divisions of segments
     type(segment_), pointer :: segment(:)  !(nSeg)
+    integer, pointer :: iSeg(:)  !(nSeg) index in network
     integer :: n
     real(8), pointer :: lon(:), lat(:)  !(n)
     type(edge_) :: edge(2)
     real(8) :: leng
+    integer :: iSec_down
   end type
 
   type, extends(cmn_channel_) ::  channel_
-    logical :: is_valid
     type(node_), pointer :: node(:)  !(2)
     integer :: nSec
+    integer, pointer :: iSec(:)  !(nSec) index in network
     type(section_), pointer :: section(:)  !(nSec)
     integer :: nSeg
+    integer, pointer :: iSeg(:)  !(nSeg) index in network
     type(segment_), pointer :: segment(:)  !(nSeg)
     type(meshisct_) :: meshisct
     real(8) :: upa_min, upa_max
@@ -111,18 +115,16 @@ module mod_model_data
     type(channel_), pointer :: channel(:)
     type(nwknode_), pointer :: node(:)
     integer :: nSec
-    integer :: nSeg
     type(section_), pointer :: section(:)
+    integer :: nSeg
+    type(segment_), pointer :: segment(:)
     integer :: nx, ny, gxs, gxe, gys, gye
     real(8) :: west, east, south, north
   end type
   !-------------------------------------------------------------
   ! Private module variables
   !-------------------------------------------------------------
-  real(8), parameter :: RATIO_CUT_TAIL = 0.1d0
-  real(8), parameter :: LENG_CUT_MIN = 1.d2  ! [m]
-  real(8), parameter :: THRESH_RATIO_CUT = 0.5d0
-  real(8), parameter :: RATIO_EFFECTIVE_LENG = 0.5d0
+  real(8), parameter :: SEGMENT_WIDTH_LLIM = 1.d0  ! [m]
 
   logical :: debug = .false.
   !-------------------------------------------------------------
@@ -195,7 +197,8 @@ subroutine makeModelNetworkData__core(&
   use c2_strnk_util, only: &
     clear_cmn_network
   use c3_joint_io, only: &
-    get_f_model_network
+    get_f_model_network       , &
+    get_f_model_network_report
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'makeModelNetworkData__core'
   character(*), intent(in) :: productName
@@ -214,7 +217,6 @@ subroutine makeModelNetworkData__core(&
   real(8) :: leng
   real(8) :: leng_section
   real(8) :: leng_acc
-  real(8) :: thresh_channel_length
   real(8) :: pos
   real(8) :: pos1_prev
   real(8) :: downleng
@@ -223,30 +225,36 @@ subroutine makeModelNetworkData__core(&
   integer :: iCh
   integer :: jSec
   integer :: jSeg, jjSeg
-  integer :: jPt, jPt0
   integer :: jNode, jNode2
   integer :: iConn
   logical :: is_ok
   integer :: info
   character(8) :: c
 
-  character(CLEN_PATH) :: f
-  integer :: un
+  character(CLEN_PATH) :: f, f_report
+  integer :: un, un_report
+  integer :: dgt_sec
 
   real(8), parameter :: LENG_NEXT_LLIM = 1d-8
-  real(8), parameter :: THRESH_DIST_BTW_POINTS = 1.d-3
+  real(8), parameter :: THRESH_DIST_BTW_POINTS = 1.d0  ![m]
   real(8), parameter :: THRESH_CHANNEL_LENGTH_FRAC = 1d-1
 
   logical :: debug_this
+  integer :: jCh_debug = 0
+  character(32) :: opt
 
   call logbgn(PRCNAM, MODNAM, '-p')
   !-------------------------------------------------------------
-  ! Load network and intersection data
+  !
   !-------------------------------------------------------------
-  call logent('Loading network and intersection data')
-
+  f_report = get_f_model_network_report(productName, id)
+  call mkdir( dirname(f_report) )
+  open(newunit=un_report, file=f_report, status='replace')
+  !-------------------------------------------------------------
   ! Load network data
   !-------------------------------------------------------------
+  call logent('Loading network data')
+
   allocate(character(1) :: cmnnwk%id)
   cmnnwk%id = id
 
@@ -278,80 +286,29 @@ subroutine makeModelNetworkData__core(&
 
   call logext()
   !-------------------------------------------------------------
-  ! Remove the points that are very close to the neighbour
+  ! Divide channels into sections
   !-------------------------------------------------------------
-  thresh_channel_length = leng_standard * THRESH_CHANNEL_LENGTH_FRAC
-
-  call logent('Removing points that are very close to the neighbour')
+  call logent('Dividing channels into the sections of specified length')
 
   do jCh = 1, nwk%nCh
+    debug_this = jCh == jCh_debug
+    opt = '-p -x2'
+    if( debug_this ) opt = ''
+
     ch => nwk%channel(jCh)
-    ch%is_valid = .true.
-
+    !-----------------------------------------------------------
+    ! Calc. segment length
+    !-----------------------------------------------------------
     ch%nSeg = ch%n - 1
-
-    ch%leng = 0.d0
-    do jSeg = 1, ch%nSeg
-      call add(ch%leng, dist_earth(ch%lon(jSeg), ch%lat(jSeg), ch%lon(jSeg+1), ch%lat(jSeg+1)))
-    enddo
-
-    if( ch%leng < thresh_channel_length )then
-      !call erradd('ch%leng < THRESH (ch #'//str(jCh)//')')
-      !do jPt = 1, ch%n-1
-      !  leng = dist_earth(ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1))
-      !  call errapd(str(jPt,dgt(ch%n))//' '//slonlat(ch%lon(jPt),ch%lat(jPt))//' - '//&
-      !    slonlat(ch%lon(jPt+1),ch%lat(jPt+1))//' '//str(leng))
-      !enddo
-      !call errend('')
-
-      call logmsg('Too short channel removed: ch '//str(jCh)//' leng '//str(ch%leng))
-      ch%is_valid = .false.
-      cycle
-    endif
-
-    jPt = 1
-    do while( jPt < ch%n )
-      leng = dist_earth(ch%lon(jPt), ch%lat(jPt), ch%lon(jPt+1), ch%lat(jPt+1))
-
-      if( leng < THRESH_DIST_BTW_POINTS )then
-        jPt0 = jPt  ! remove point #jPt
-        if( jPt == 1 ) jPt0 = 2  ! remove point #2
-
-        call logmsg('ch #'//str(jCh)//' leng='//str(leng)//&
-          '. pt #'//str(jPt0)//' was removed')
-
-        ch%lon(jPt0:ch%n-1) = ch%lon(jPt0+1:ch%n)
-        ch%lat(jPt0:ch%n-1) = ch%lat(jPt0+1:ch%n)
-        call add(ch%n, -1)
-      else
-        call add(jPt)
-      endif
-    enddo  ! jPt/
-
-    if( ch%n < size(ch%lon) )then
-      call realloc(ch%lon, ch%n, clear=.false.)
-      call realloc(ch%lat, ch%n, clear=.false.)
-    endif
 
     allocate(ch%segment(ch%n-1))
     do jSeg = 1, ch%nSeg
       ch%segment(jSeg)%leng = dist_earth(ch%lon(jSeg), ch%lat(jSeg), ch%lon(jSeg+1), ch%lat(jSeg+1))
     enddo
     ch%leng = sum(ch%segment(:)%leng)
-  enddo  ! jCh/
-
-  call logext()
-  !-------------------------------------------------------------
-  ! Divide channels
-  !-------------------------------------------------------------
-  call logent('Dividing channels into specified length')
-
-  do jCh = 1, nwk%nCh
-debug_this = jCh == 1
-    ch => nwk%channel(jCh)
-    ch%nSec = 0
-    if( .not. ch%is_valid ) cycle
-
+    !-----------------------------------------------------------
+    ! Determine the number of sections
+    !-----------------------------------------------------------
     ch%nSec = max(nint(ch%leng / leng_standard), 1)
     leng_section = ch%leng / ch%nSec
     call logmsg('ch#'//str(jCh)//' points '//str(ch%n)//' sections '//str(ch%nSec)//&
@@ -360,7 +317,7 @@ debug_this = jCh == 1
     !-----------------------------------------------------------
     ! Determine dividing points
     !-----------------------------------------------------------
-    call logent('Determining dividing points')
+    call logent('Determining dividing points', opt=opt)
 
     allocate(ch%section(ch%nSec))
     do jSec = 1, ch%nSec
@@ -429,7 +386,7 @@ debug_this = jCh == 1
     !-----------------------------------------------------------
     ! Remove tiny divisions
     !-----------------------------------------------------------
-    call logent('Removing tiny divisions')
+    call logent('Removing tiny divisions', opt=opt)
 
     do jSec = 1, ch%nSec-1
       sec => ch%section(jSec)
@@ -439,7 +396,9 @@ debug_this = jCh == 1
       lon = ch%lon(jSeg+1)*sec%pos1(sec%nSeg) + ch%lon(jSeg)*(1.d0-sec%pos1(sec%nSeg))
       lat = ch%lat(jSeg+1)*sec%pos1(sec%nSeg) + ch%lat(jSeg)*(1.d0-sec%pos1(sec%nSeg))
       if( dist_earth(lon, lat, ch%lon(jSeg+1), ch%lat(jSeg+1)) < leng_standard*1d-2 )then
-        call logmsg('sec#'//str(jSec)//' pos1 '//str(sec%pos1(sec%nSeg))//' -> 1.0')
+        if( debug_this )then
+          call logmsg('sec#'//str(jSec)//' pos1 '//str(sec%pos1(sec%nSeg))//' -> 1.0')
+        endif
         sec%pos1(sec%nSeg) = 1.d0
 
         sec => ch%section(jSec+1)
@@ -454,7 +413,7 @@ debug_this = jCh == 1
     !-----------------------------------------------------------
     ! Calc. coords.
     !-----------------------------------------------------------
-    call logent('Calculating coords.')
+    call logent('Calculating coords.', opt=opt)
 
     do jSec = 1, ch%nSec
       sec => ch%section(jSec)
@@ -532,17 +491,31 @@ debug_this = jCh == 1
     call setlog('-x2')
   enddo  ! jCh
 
+  ! Report
+  !-------------------------------------------------------------
+  write(un_report,"(a)") '-------- Mean section length of each channel'
+  write(un_report,"(a)") 'jCh length_ch(m) length_sec_mean(m) diff_from_std(%)'
+  do jCh = 1, nwk%nCh
+    ch => nwk%channel(jCh)
+    write(un_report,"(a)") &
+      str(jCh,dgt(nwk%nCh))//' '//str(ch%leng)//' '//&
+      str(ch%leng/ch%nSec)//' '//percent((ch%leng/ch%nSec/leng_standard-1.d0))
+  enddo
+
+
+  dgt_sec = dgt(maxval(nwk%channel(:)%nSec))
+
   ! Set section indices
   !-------------------------------------------------------------
   nwk%nSec = 0
+  nwk%nSeg = 0
   do jCh = 1, nwk%nCh
     ch => nwk%channel(jCh)
-    if( .not. ch%is_valid ) cycle
-
     do jSec = 1, ch%nSec
       sec => ch%section(jSec)
       call add(nwk%nSec)
       sec%i = nwk%nSec
+      call add(nwk%nSeg, sec%nSeg)
     enddo  ! jSec
 
     do jNode = 1, 2
@@ -552,13 +525,46 @@ debug_this = jCh == 1
   enddo  ! jCh
 
   call logmsg('Sections: '//str(nwk%nSec))
-  call logmsg('Mean section length: '//str(sum(nwk%channel(:)%leng)/nwk%nSec))
+  leng = sum(nwk%channel(:)%leng) / nwk%nSec
+  call logmsg('Mean section length: '//str(leng)//&
+    ' ('//str((leng/leng_standard-1.d0)*1d2,'f6.2')//' % from standard)')
 
-  ! Store connection info.
+  ! Report
   !-------------------------------------------------------------
+  write(un_report,*)
+  write(un_report,"(a)") '-------- Section length'
+  write(un_report,"(a)") 'jCh jSec leng(m) diff_from_mean(%)'
   do jCh = 1, nwk%nCh
     ch => nwk%channel(jCh)
-    if( .not. ch%is_valid ) cycle
+    leng_section = ch%leng / ch%nSec
+    do jSec = 1, ch%nSec
+      sec => ch%section(jSec)
+      write(un_report,"(a)") &
+        str(jCh,dgt(nwk%nCh))//' '//str(jSec,dgt_sec)//' '//&
+        str(sec%leng)//' '//percent(sec%leng/leng_section-1.d0)
+    enddo  ! jSec
+  enddo  ! jCh
+
+  call logext()
+  !-------------------------------------------------------------
+  ! Store info. of connections among sections
+  !-------------------------------------------------------------
+  call logent('Storing info. of connections among sections')
+
+  do jCh = 1, nwk%nCh
+    ch => nwk%channel(jCh)
+
+    do jSec = 1, ch%nSec-1
+      sec => ch%section(jSec)
+      sec%iSec_down = ch%section(jSec+1)%i
+    enddo
+    sec => ch%section(ch%nSec)
+    nwknode => nwk%node(ch%node(2)%iNode)
+    if( nwknode%jCh_down == 0 )then
+      sec%iSec_down = 0
+    else
+      sec%iSec_down = nwk%channel(nwknode%jCh_down)%section(1)%i
+    endif
 
     do jSec = 1, ch%nSec
       sec => ch%section(jSec)
@@ -573,7 +579,6 @@ debug_this = jCh == 1
             jCh2 = nwknode%jCh(jjCh)
             jNode2 = nwknode%jNode(jjCh)
             ch2 => nwk%channel(jCh2)
-            if( .not. ch2%is_valid ) cycle
             if( ch2%node(jNode2)%iSec == sec%i ) cycle
             call add(edge%nConn)
           enddo
@@ -584,10 +589,7 @@ debug_this = jCh == 1
             do jjCh = 1, nwknode%nCh
               jCh2 = nwknode%jCh(jjCh)
               jNode2 = nwknode%jNode(jjCh)
-
               ch2 => nwk%channel(jCh2)
-              if( .not. ch2%is_valid ) cycle
-
               node2 => ch2%node(jNode2)
               if( node2%iSec == sec%i ) cycle
 
@@ -635,6 +637,7 @@ debug_this = jCh == 1
   !-------------------------------------------------------------
   ! Output
   !-------------------------------------------------------------
+  call logent('Outputting')
 
   ! Text
   !-------------------------------------------------------------
@@ -645,6 +648,7 @@ debug_this = jCh == 1
 
   write(un,"(a)") 'channels '//str(nwk%nCh)
   write(un,"(a)") 'sections '//str(nwk%nSec)
+  write(un,"(a)") 'segments '//str(nwk%nSeg)
 
   iCh = 0
   do jCh = 1, nwk%nCh
@@ -657,11 +661,12 @@ debug_this = jCh == 1
 
       write(un,"(a)") 'section '//str(sec%i)
       write(un,"(a)") '  index_channel '//str(jCh)//' index_section '//str(jSec)
-      write(un,"(a)") '  node_outlet '//str(sec%edge(:)%is_outlet)
-      write(un,"(a)") '  distToMouth '//str(sec%edge(:)%downleng,'f10.2')
+      write(un,"(a)") '  edge_outlet '//str(sec%edge(:)%is_outlet)
+      write(un,"(a)") '  distToMouth '//str(sec%edge(:)%downleng,'f20.12')
+      write(un,"(a)") '  iSec_down '//str(sec%iSec_down)
       write(un,"(a)") '  points '//str(sec%n)
-      write(un,"(a)") '  lon '//str(sec%lon,'f12.7')
-      write(un,"(a)") '  lat '//str(sec%lat,'f12.7')
+      write(un,"(a)") '  lon '//str(sec%lon,'f20.15')
+      write(un,"(a)") '  lat '//str(sec%lat,'f20.15')
 
       do jNode = 1, 2
         edge => sec%edge(jNode)
@@ -699,7 +704,8 @@ debug_this = jCh == 1
       write(un,"(2x,a)") '{'
       write(un,"(4x,a)") '"index": '//str(sec%i)//','
       write(un,"(4x,a)") '"channel_index": '//str(jCh)//','
-      write(un,"(4x,a)") '"section_index_local": '//str(jSec)//','
+      write(un,"(4x,a)") '"section_index_in_channel": '//str(jSec)//','
+      write(un,"(4x,a)") '"downstream_section_index": '//str(sec%iSec_down)//','
       write(un,"(4x,a)") '"lons": ['//str(sec%lon,'f20.15',', ')//'],'
       write(un,"(4x,a)") '"lats": ['//str(sec%lat,'f20.15',', ')//'],'
       write(un,"(4x,a)") '"edges": ['
@@ -725,6 +731,13 @@ debug_this = jCh == 1
   enddo  ! jCh
 
   write(un,"(a)") ']'
+
+  ! Report
+  !-------------------------------------------------------------
+  close(un_report)
+  call logmsg('Saved '//dataPath(f_report))
+
+  call logext()
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
@@ -745,8 +758,8 @@ end subroutine makeModelNetworkData__core
 !===============================================================
 !
 !===============================================================
-subroutine makeRiverSurface(&
-  meshType, resl, modelNetworkName, crossSectionName, id &
+subroutine calcSegmentUpperArea(&
+  modelNetworkName, meshType, resl, id &
 )
   use c3_joint_const, only: &
     MESHTYPE__JFLW
@@ -755,11 +768,10 @@ subroutine makeRiverSurface(&
   use c2_strnk_io, only: &
     get_f_lst_networks_channel
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'makeRiverSurface'
+  character(CLEN_PROC), parameter :: PRCNAM = 'calcSegmentUpperArea'
+  character(*), intent(in) :: modelNetworkName
   character(*), intent(in) :: meshType
   character(*), intent(in) :: resl
-  character(*), intent(in) :: modelNetworkName
-  character(*), intent(in) :: crossSectionName
   character(*), intent(in) :: id
 
   character(DGT_NWKID) :: id_
@@ -805,59 +817,67 @@ subroutine core(id)
   character(*), intent(in) :: id
 
   call logmsg('Network '//str(id))
-  call makeRiverSurface__core(&
-    meshType, resl, modelNetworkName, crossSectionName, id &
+  call calcSegmentUpperArea__core(&
+    modelNetworkName, meshType, resl, id &
   )
 end subroutine core
 !---------------------------------------------------------------
-end subroutine makeRiverSurface
+end subroutine calcSegmentUpperArea
 !===============================================================
 !
 !===============================================================
-subroutine makeRiverSurface__core(&
-  meshType, resl, modelNetworkName, crossSectionName, id &
+subroutine calcSegmentUpperArea__core(&
+  modelNetworkName, meshType, resl, id &
 )
-  use c1_obs_params
   use c2_strnk_const
   use c2_strnk_io, only: &
     read_network_mesh_domain, &
     get_f_network_mesh      , &
     get_f_network_meshisct
   use c3_joint_const
+  use c3_joint_geometry, only: &
+    calc_segment_mesh_intersection
   use c3_joint_io, only: &
-    get_f_model_network
+    get_f_model_network, &
+    get_f_model_network_upperarea
   implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'makeRiverSurface__core'
+  character(CLEN_PROC), parameter :: PRCNAM = 'calcSegmentUpperArea__core'
+  character(*), intent(in) :: modelNetworkName
   character(*), intent(in) :: meshType
   character(*), intent(in) :: resl
-  character(*), intent(in) :: modelNetworkName
-  character(*), intent(in) :: crossSectionName
   character(*), intent(in) :: id
 
   type(network_) :: nwk
   type(channel_), pointer :: ch
   type(section_), pointer :: sec
   type(segment_), pointer :: seg
-  type(surface_), pointer :: sfc
+  type(edge_), pointer :: edge
+  type(connection_), pointer :: conn
   type(meshisct_), pointer :: ci
 
   real(4), allocatable :: upamap(:,:)
   integer(1), allocatable :: iscmap(:,:)
-  real(8) :: width_s, width_c, depth_s, depth_c, hight_s, hight_c
-  real(8) :: width
-  integer :: jCh
-  integer :: iSec
-  integer :: jSec
-  integer :: jSeg
-  integer :: jNode
+  real(4), pointer :: lst_upa(:)
+  real(8), pointer :: lst_leng(:)
+  integer, pointer :: lst_gx(:), lst_gy(:)
+  real(8) :: upa
+  real(8) :: leng
+  integer :: jCh  ! index in network
+  integer :: iSec  ! index in network
+  integer :: jSec  ! index in channel
+  integer :: iSeg  ! index in network
+  integer :: jSeg  ! index in section
+  integer :: jEdge
+  integer :: iConn
+  integer :: gx, gy
   integer :: n, i
 
   character(CLEN_PATH) :: f
   integer :: un
   character :: c_
+  integer :: info
 
-  integer :: ndiv_circle = 60
-  integer :: ndiv_line = 10 + 1
+  real(8), parameter :: LENG_FRAC = 0.9d0
 
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
@@ -869,6 +889,7 @@ subroutine makeRiverSurface__core(&
   nwk%id = id
 
   ! Domain
+  !-------------------------------------------------------------
   call read_network_mesh_domain(&
     resl, nwk%id, &
     nwk%nx, nwk%ny, nwk%gxs, nwk%gxe, nwk%gys, nwk%gye, &
@@ -877,32 +898,40 @@ subroutine makeRiverSurface__core(&
   )
 
   ! Model network
+  !-------------------------------------------------------------
   f = get_f_model_network(modelNetworkName, nwk%id, 'txt')
   call logmsg('Reading '//dataPath(f))
   open(newunit=un, file=f, status='old')
 
   read(un,*) c_, nwk%nCh
   read(un,*) c_, nwk%nSec
+  read(un,*) c_, nwk%nSeg
   allocate(nwk%channel(nwk%nCh))
   allocate(nwk%section(nwk%nSec))
+  allocate(nwk%segment(nwk%nSeg))
 
   iSec = 0  ! section index in the network
+  iSeg = 0  ! segment index in the network
   do jCh = 1, nwk%nCh
     ch => nwk%channel(jCh)
+    nullify(ch%section)
 
     read(un,*) c_, c_, c_, ch%nSec
 
-    allocate(ch%section(ch%nSec))
+    allocate(ch%iSec(ch%nSec))
+    ch%n = 0
 
     do jSec = 1, ch%nSec
       call add(iSec)
-      ch%section(jSec)%i = iSec
+      ch%iSec(jSec) = iSec
       sec => nwk%section(iSec)
+      nullify(sec%segment)
 
       read(un,*) c_, sec%i  ! = iSec
       read(un,*) c_, sec%jCh, c_, sec%jSec
       read(un,*) c_, sec%edge(:)%is_outlet
-      read(un,*) ! distToMouth
+      read(un,*) c_, sec%edge(:)%downleng
+      read(un,*) c_, sec%iSec_down
       read(un,*) c_, sec%n
       allocate(sec%lon(sec%n))
       allocate(sec%lat(sec%n))
@@ -915,38 +944,53 @@ subroutine makeRiverSurface__core(&
       sec%edge(2)%lat = sec%lat(sec%n)
 
       sec%nSeg = sec%n - 1
-      allocate(sec%segment(sec%nSeg))
+      allocate(sec%iSeg(sec%nSeg))
 
-      do jNode = 1, 2
-        read(un,*) c_, c_, n  ! connections
-        do i = 1, n
-          read(un,*)
+      do jSeg = 1, sec%nSeg
+        call add(iSeg)
+        sec%iSeg(jSeg) = iSeg
+      enddo
+
+      do jEdge = 1, 2
+        edge => sec%edge(jEdge)
+        read(un,*) c_, c_, edge%nConn  ! connections
+        allocate(edge%conn(edge%nConn))
+        do iConn = 1, edge%nConn
+          conn => edge%conn(iConn)
+          read(un,*) c_, conn%iSec, c_, conn%jEdge
         enddo
       enddo
+
+      call add(ch%n, sec%nSeg)
     enddo  ! iSec
+
+    call add(ch%n)
   enddo  ! jCh
 
   close(un)
 
-  call logext()
+  ! Length
   !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  selectcase( crossSectionName )
-  case( 'Takeshima2025' )
-    call read_rivwth_params(&
-      crossSectionName, &
-      width_c, width_s, depth_s, depth_c, hight_s, hight_c &
-    )
-  endselect
-  !-------------------------------------------------------------
-  ! Calc. river width from upper area
-  !-------------------------------------------------------------
-  call logent('Calculating river width from upper area')
+  do jCh = 1, nwk%nCh
+    ch => nwk%channel(jCh)
+    ch%leng = 0.d0
+    do jSec = 1, ch%nSec
+      sec => nwk%section(ch%iSec(jSec))
+      sec%leng = sec%edge(1)%downleng - sec%edge(2)%downleng
+      do jSeg = 1, sec%nSeg
+        seg => nwk%segment(sec%iSeg(jSeg))
+        seg%leng = dist_earth(sec%lon(jSeg), sec%lat(jSeg), sec%lon(jSeg+1), sec%lat(jSeg+1))
+      enddo  ! jSeg
+      call add(ch%leng, sec%leng)
+    enddo  ! jSec
+  enddo  ! jCh
 
+  ! Upper area and intersections
+  !-------------------------------------------------------------
   allocate(upamap(nwk%gxs:nwk%gxe,nwk%gys:nwk%gye))
   allocate(iscmap(nwk%gxs:nwk%gxe,nwk%gys:nwk%gye))
 
+  ! The Unit of upper area is [km2]
   f = get_f_network_mesh(resl, 'upa', nwk%id, opt_var=VAROPT__FITDIR)
   call logmsg('Reading '//dataPath(f))
   call rbin(upamap, f, dtype=DTYPE_REAL)
@@ -973,92 +1017,7 @@ subroutine makeRiverSurface__core(&
   enddo  ! jCh
   close(un)
 
-  call calc_segment_upper_area(nwk, upamap, iscmap)
-
-!  open(newunit=un, file='tmp/channel_upa.txt', status='replace')
-!  do jCh = 1, nwk%nCh
-!    ch => nwk%channel(jCh)
-!    write(un,*) ch%upa_min, ch%upa_max
-!  enddo
-!  close(un)
-
-  deallocate(upamap)
-  deallocate(iscmap)
-
   call logext()
-stop
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  call logent('Making envelope')
-
-  open(newunit=un, file='tmp/surface.txt', status='replace')
-  write(un,"(a)") 'sections '//str(nwk%nSec)
-
-  do iSec = 1, nwk%nSec
-    sec => nwk%section(iSec)
-!    if( iSec /= 20 ) cycle
-    call logmsg('sec '//str(iSec)//' nSeg '//str(sec%nSeg))
-    write(un,"(a)") 'section#'//str(iSec)//' segments '//str(sec%nSeg)
-
-    do jSeg = 1, sec%nSeg
-      seg => sec%segment(jSeg)
-      sfc => seg%surface
-
-      call make_segment_envelope(&
-        sec%lon(jSeg), sec%lat(jSeg), sec%lon(jSeg+1), sec%lat(jSeg+1), &
-        width, ndiv_circle, ndiv_line, &
-        sfc &
-      )
-
-      write(un,"(a)") 'segment#'//str(jSeg)
-      write(un,"(a)") str(sfc%lon,'f20.15',' ')
-      write(un,"(a)") str(sfc%lat,'f20.15',' ')
-    enddo  ! jSeg
-  enddo  ! iSec
-
-  close(un)
-
-  call logext()
-  !-------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-end subroutine makeRiverSurface__core
-!===============================================================
-!
-!===============================================================
-subroutine calc_segment_upper_area(nwk, upamap, iscmap)
-  use c2_strnk_const
-  use c3_joint_geometry, only: &
-    calc_segment_mesh_intersection
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'calc_segment_upper_area'
-  type(network_), intent(inout) :: nwk
-  real(4)   , intent(in) :: upamap(nwk%gxs:,nwk%gys:)
-  integer(1), intent(in) :: iscmap(nwk%gxs:,nwk%gys:)
-
-  type(channel_), pointer :: ch
-  type(meshisct_), pointer :: ci
-  type(section_), pointer :: sec
-  type(segment_), pointer :: seg
-  real(4), pointer :: lst_upa(:)
-  real(8), pointer :: lst_leng(:)
-  integer, pointer :: lst_gx(:), lst_gy(:)
-  real(8) :: upa, upa0, upa1
-  real(8) :: leng
-  integer :: gx, gy
-  integer :: jCh
-  integer :: iSec
-  integer :: jSec
-  integer :: jSeg
-  integer :: iSeg
-  integer :: iSeg_miss0, iSeg_miss1
-  integer :: n, nn, i
-
-  integer :: info
-
-  real(8), parameter :: LENG_FRAC = 0.9d0
-
-  call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   ! Calc. upper area of channels
   !-------------------------------------------------------------
@@ -1066,6 +1025,8 @@ subroutine calc_segment_upper_area(nwk, upamap, iscmap)
 
   nullify(lst_upa)
   nullify(lst_leng)
+  nullify(lst_gx)
+  nullify(lst_gy)
 
   do jCh = 1, nwk%nCh
     ch => nwk%channel(jCh)
@@ -1074,17 +1035,19 @@ subroutine calc_segment_upper_area(nwk, upamap, iscmap)
     call realloc(lst_upa, max(size(lst_upa), ci%n), clear=.true.)
     call realloc(lst_leng, max(size(lst_leng), ci%n), clear=.true.)
 
-    ci%typ = MESHISCT__NO
+    ci%typ = MESHISCT__NONE
     do i = 1, ci%n
       selectcase( iscmap(ci%gx(i),ci%gy(i)) )
-      case( MESHISCT__NO )
+      case( MESHISCT__NONE )
         continue
-      case( MESHISCT__NETWORK )
-        if( ci%typ == MESHISCT__NO ) ci%typ = MESHISCT__NETWORK
-      case( MESHISCT__ISOLATED )
-        ci%typ = MESHISCT__NETWORK
+      case( MESHISCT__MAIN_ROUTE, &
+            MESHISCT__MAIN_NBR )
+        if( ci%typ == MESHISCT__NONE ) ci%typ = MESHISCT__MAIN_ROUTE
+      case( MESHISCT__BIF_ROUTE, &
+            MESHISCT__BIF_NBR )
+        ci%typ = MESHISCT__BIF_ROUTE
       case default
-        call errend(ERROR_CODE__VALUE, 'iscmap('//str((/ci%gx(i),ci%gy(i)/),',')//') == '//&
+        call errend(ERROR_CODE__VALUE, 'iscmap'//sgxy(ci%gx(i),ci%gy(i))//' == '//&
           str(iscmap(ci%gx(i),ci%gy(i))))
       endselect
     enddo
@@ -1092,25 +1055,28 @@ subroutine calc_segment_upper_area(nwk, upamap, iscmap)
     selectcase( ci%typ )
     !-----------------------------------------------------------
     ! Case: NO (ERROR)
-    case( MESHISCT__NO )
-      call errend(ERROR_CODE__VALUE, 'ci%typ == '//str(ci%typ))
+    case( MESHISCT__NONE )
+      call errend(ERROR_CODE__VALUE, 'ci%typ == '//str(ci%typ)//&
+      '\nci%n: '//str(ci%n))
     !-----------------------------------------------------------
     ! Case: Network channel
-    ! - It should not include "isolated" mesh
-    case( MESHISCT__NETWORK )
+    ! - It should not include "BIF" mesh
+    case( MESHISCT__MAIN_ROUTE )
       n = 0
       leng = 0.d0
       do i = 1, ci%n
         call add(leng, ci%val(i))
 
         selectcase( iscmap(ci%gx(i),ci%gy(i)) )
-        case( MESHISCT__NO )
+        case( MESHISCT__NONE )
           continue
-        case( MESHISCT__NETWORK )
+        case( MESHISCT__MAIN_ROUTE, &
+              MESHISCT__MAIN_NBR )
           call add(n)
           lst_upa(n) = upamap(ci%gx(i),ci%gy(i))
           lst_leng(n) = leng
-        case( MESHISCT__ISOLATED )
+        case( MESHISCT__BIF_ROUTE, &
+              MESHISCT__BIF_NBR )
           call errend(ERROR_CODE__CONDITION, &
             'ci%typ = NETWORK and isc = ISOLATED')
         case default
@@ -1118,20 +1084,21 @@ subroutine calc_segment_upper_area(nwk, upamap, iscmap)
         endselect
       enddo  ! i
     !-----------------------------------------------------------
-    ! Case: Isolated channel (= bifurcation)
-    ! - It counts only "isolated" mesh
-    case( MESHISCT__ISOLATED )
+    ! Case: Channel not on the main route
+    case( MESHISCT__BIF_ROUTE )
       n = 0
       leng = 0.d0
       do i = 1, ci%n
         call add(leng, ci%val(i))
 
         selectcase( iscmap(ci%gx(i),ci%gy(i)) )
-        case( MESHISCT__NO )
+        case( MESHISCT__NONE )
           continue
-        case( MESHISCT__NETWORK )
+        case( MESHISCT__MAIN_ROUTE, &
+              MESHISCT__MAIN_NBR )
           continue
-        case( MESHISCT__ISOLATED )
+        case( MESHISCT__BIF_ROUTE, &
+              MESHISCT__BIF_NBR )
           call add(n)
           lst_upa(n) = upamap(ci%gx(i),ci%gy(i))
           lst_leng(n) = leng
@@ -1151,16 +1118,19 @@ subroutine calc_segment_upper_area(nwk, upamap, iscmap)
       call logmsg('ch#'//str(jCh,dgt(nwk%nCh))//' upa: '//str(lst_upa(:n),'es10.3',', '))
     endif
 
-    do nn = 1, n
-      if( lst_leng(nn) >= leng*LENG_FRAC ) exit
-    enddo
+    !do nn = 1, n
+    !  if( lst_leng(nn) >= leng*LENG_FRAC ) exit
+    !enddo
     !call sort(lst_upa(:nn))
 
-    !ch%upa_min = minval(lst_upa(:nn))
-    !ch%upa_max = ch%upa_min + (maxval(lst_upa(:nn)) - ch%upa_min)*leng/lst_leng(nn)
-    ch%upa_min = minval(lst_upa(2:n-1))
-    ch%upa_max = maxval(lst_upa(2:n-1))
-    call logmsg('  min: '//str(ch%upa_min)//' max: '//str(ch%upa_max))
+    if( n >= 3 )then
+      ch%upa_min = minval(lst_upa(2:n-1))
+      ch%upa_max = maxval(lst_upa(2:n-1))
+    else
+      ch%upa_min = 0.d0
+      ch%upa_max = 0.d0
+    endif
+    call logmsg('  n: '//str(n)//' min: '//str(ch%upa_min)//' max: '//str(ch%upa_max))
   enddo  ! jCh
 
   call realloc(lst_upa, 0)
@@ -1180,7 +1150,7 @@ subroutine calc_segment_upper_area(nwk, upamap, iscmap)
     ci => ch%meshisct
 
     do jSeg = 1, sec%nSeg
-      seg => sec%segment(jSeg)
+      seg => nwk%segment(sec%iSeg(jSeg))
 
       call calc_segment_mesh_intersection(&
         sec%lon(jSeg), sec%lat(jSeg), sec%lon(jSeg+1), sec%lat(jSeg+1), &
@@ -1196,36 +1166,40 @@ subroutine calc_segment_upper_area(nwk, upamap, iscmap)
 
       selectcase( ci%typ )
       !---------------------------------------------------------
-      ! Case: 
-      case( MESHISCT__NETWORK )
+      ! Case: Main channel
+      case( MESHISCT__MAIN_ROUTE )
         do i = 1, n
           gx = lst_gx(i)
           gy = lst_gy(i)
           selectcase( iscmap(gx,gy) )
-          case( MESHISCT__NO )
+          case( MESHISCT__NONE )
             continue
-          case( MESHISCT__NETWORK )
+          case( MESHISCT__MAIN_ROUTE, &
+                MESHISCT__MAIN_NBR )
             call add(upa, upamap(gx,gy) * lst_leng(i))
             call add(leng, lst_leng(i))
-          case( MESHISCT__ISOLATED )
+          case( MESHISCT__BIF_ROUTE, &
+                MESHISCT__BIF_NBR )
             call errend(ERROR_CODE__CONDITION, &
-              'ci%typ = NETWORK and isc = ISOLATED')
+              'ci%typ = NETWORK and isc = BIF')
           case default
             call errend(ERROR_CODE__VALUE, 'ci%typ == NETWORK')
           endselect
         enddo  ! i
       !---------------------------------------------------------
-      ! Case: Isolated channel (bifurcation)
-      case( MESHISCT__ISOLATED )
+      ! Case: Channel not on the main route
+      case( MESHISCT__BIF_ROUTE )
         do i = 1, n
           gx = lst_gx(i)
           gy = lst_gy(i)
           selectcase( iscmap(gx,gy) )
-          case( MESHISCT__NO )
+          case( MESHISCT__NONE )
             continue
-          case( MESHISCT__NETWORK )
+          case( MESHISCT__MAIN_ROUTE, &
+                MESHISCT__MAIN_NBR )
             continue
-          case( MESHISCT__ISOLATED )
+          case( MESHISCT__BIF_ROUTE, &
+                MESHISCT__BIF_NBR )
             call add(upa, upamap(gx,gy) * lst_leng(i))
             call add(leng, lst_leng(i))
           case default
@@ -1250,525 +1224,49 @@ subroutine calc_segment_upper_area(nwk, upamap, iscmap)
 
   call logext()
   !-------------------------------------------------------------
-  ! Filling missing values of upa of segments
+  ! Modify upper areas of narrowed segments
   !-------------------------------------------------------------
-  call logent('Filling missing values of upper area of the segments')
+  call logent('Modifying upper areas of narrowed segments')
 
   do jCh = 1, nwk%nCh
     ch => nwk%channel(jCh)
-    ch%nSeg = 0
+    leng = 0.d0
+    upa = ch%upa_min
     do jSec = 1, ch%nSec
-      call add(ch%nSeg, nwk%section(ch%section(jSec)%i)%nSeg)
-    enddo
-  enddo
-  allocate(lst_upa(maxval(nwk%channel(:)%nSeg)))
-
-  do jCh = 1, nwk%nCh
-    ch => nwk%channel(jCh)
-    !call logent('ch#'//str(jCh)//' nSeg: '//str(ch%nSeg))
-
-    ch%nSeg = 0
-    do jSec = 1, ch%nSec
-      sec => nwk%section(ch%section(jSec)%i)
-
+      sec => nwk%section(ch%iSec(jSec))
       do jSeg = 1, sec%nSeg
-        seg => sec%segment(jSeg)
-        call add(ch%nSeg)
-        lst_upa(ch%nSeg) = seg%upa
-        !if( seg%upa == 0.d0 )then
-        !  call logmsg('sec#'//str(jSec)//' seg#'//str(jSeg)//' missing')
-        !endif
+        seg => nwk%segment(sec%iSeg(jSeg))
+        call add(leng, seg%leng)
+        seg%upa = max(max(seg%upa, ch%upa_max * leng / ch%leng), upa)
+        upa = seg%upa
       enddo  ! jSeg
     enddo  ! jSec
-
-    iSeg = 0
-    do while( iSeg < ch%nSeg )
-      iSeg_miss0 = 0
-      iSeg_miss1 = 0
-      do while( iSeg < ch%nSeg )
-        call add(iSeg)
-        if( lst_upa(iSeg) == 0.d0 )then
-          iSeg_miss0 = iSeg
-          exit
-        endif
-      enddo
-      do while( iSeg < ch%nSeg )
-        call add(iSeg)
-        if( lst_upa(iSeg) > 0.d0 )then
-          iSeg_miss1 = iSeg - 1
-          exit
-        endif
-      enddo
-
-      !call logmsg('miss: '//str(iSeg_miss0)//' : '//str(iSeg_miss1))
-      !---------------------------------------------------------
-      ! Case: No missing value
-      if( iSeg_miss0 == 0 )then
-        exit
-      !---------------------------------------------------------
-      ! Case: Head is not closed by the valid value
-      ! e.g., 001111...1111
-      elseif( iSeg_miss0 == 1 )then
-        if( iSeg_miss1 == 0 )then
-          call errend(ERROR_CODE__CONDITION, &
-            'iSeg_miss0: '//str(iSeg_miss0)//', iSeg_miss1: '//str(iSeg_miss1)//&
-            ' (nSeg: '//str(ch%nSeg)//')')
-        endif
-        lst_upa(:iSeg_miss1) = lst_upa(iSeg_miss1+1)
-      !---------------------------------------------------------
-      ! Case: Not closed by the valid value
-      ! e.g., 111...110000
-      elseif( iSeg_miss1 == 0 )then
-        lst_upa(iSeg_miss0:ch%nSeg) = lst_upa(iSeg_miss0-1)
-      !---------------------------------------------------------
-      ! Case: Both closed by the valid value
-      ! e.g., 111...110011
-      elseif( iSeg_miss1 > 0 )then
-        if( iSeg_miss0 <= 1 .or. iSeg_miss1 >= ch%nSeg )then
-          call errend(ERROR_CODE__CONDITION, &
-            'iSeg_miss0: '//str(iSeg_miss0)//', iSeg_miss1: '//str(iSeg_miss1)//&
-            ' (nSeg: '//str(ch%nSeg)//')')
-        endif
-        upa0 = lst_upa(iSeg_miss0-1)
-        upa1 = lst_upa(iSeg_miss1+1)
-        do iSeg = iSeg_miss0, iSeg_miss1
-          lst_upa(iSeg) = upa0 + (upa1-upa0) * (iSeg-(iSeg_miss0-1)+1) / (iSeg_miss1-(iSeg_miss0-1)+1)
-        enddo
-        iSeg_miss0 = 0
-        iSeg_miss1 = 0
-      endif
-
-    enddo  ! while iSeg < ch%nSeg
-
-    if( any(lst_upa(:ch%nSeg) == 0.d0) )then
-      call errend(ERROR_CODE__CONDITION, 'Not all missing values were filled.')
-    endif
-
-    !call logext()
   enddo  ! jCh
 
   call logext()
   !-------------------------------------------------------------
+  ! Output
+  !-------------------------------------------------------------
+  f = get_f_model_network_upperarea(modelNetworkName, meshType, resl, id)
+  call logmsg('Writing '//dataPath(f))
+  call mkdir( dirname(f) )
+  open(newunit=un, file=f, form='unformatted', access='sequential', status='replace')
+
+  do jCh = 1, nwk%nCh
+    ch => nwk%channel(jCh)
+    do jSec = 1, ch%nSec
+      sec => nwk%section(ch%iSec(jSec))
+      do jSeg = 1, sec%nSeg
+        seg => nwk%segment(sec%iSeg(jSeg))
+        write(un) seg%upa
+      enddo  ! jSeg
+    enddo  ! jSec
+  enddo  ! jCh
+
+  close(un)
+  !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
-end subroutine calc_segment_upper_area
-!===============================================================
-!
-!===============================================================
-subroutine make_segment_envelope(&
-  lon1, lat1, lon2, lat2, width, ndiv_circle, ndiv_line, &
-  sfc &
-)
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'make_section_surface'
-  real(8), intent(in) :: lon1, lat1, lon2, lat2
-  real(8), intent(in) :: width  ! [m]
-  integer, intent(in) :: ndiv_circle, ndiv_line
-  type(surface_), intent(inout) :: sfc
-
-  real(8) :: lonw, latw, lone, late
-  real(8) :: rlonw, rlatw, rlone, rlate
-  real(8) :: xw, yw, zw, xe, ye, ze
-  real(8) :: theta
-  real(8) :: xh, yh, zh
-  real(8) :: xl, yl, zl
-  real(8) :: xc1, yc1, zc1, xc2, yc2, zc2, xc, yc, zc
-  real(8) :: rlonc, rlatc
-  real(8) :: xt1, yt1, zt1, xt2, yt2, zt2
-  real(8) :: lont1, latt1, lont2, latt2
-  real(8) :: psi
-  real(8) :: dist1, dist2
-  integer :: i
-
-  real(8), pointer :: sfc_west(:,:), sfc_east(:,:), &
-                      sfc_south(:,:), sfc_north(:,:)
-
-  integer :: un
-  logical :: debug_this = .false.
-
-  call logbgn(PRCNAM, MODNAM, '-p -x2')
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  if( debug_this )then
-    open(newunit=un, file='tmp/surface.txt', status='replace')
-  endif
-
-  sfc%n = ndiv_circle + ndiv_line*2
-  allocate(sfc%lon(sfc%n), sfc%lat(sfc%n))
-
-  allocate(sfc_west(1:ndiv_circle/2-1,2))
-  allocate(sfc_east(1:ndiv_circle/2-1,2))
-  allocate(sfc_south(0:ndiv_line,2))
-  allocate(sfc_north(0:ndiv_line,2))
-
-  i = which_is_western(lon1, lon2)
-  selectcase( i )
-  case( 0, 1 )
-    lonw = lon1
-    latw = lat1
-    lone = lon2
-    late = lat2
-  case( 2 )
-    lonw = lon2
-    latw = lat2
-    lone = lon1
-    late = lat1
-  case default
-    call errend(ERROR_CODE__VALUE, 'which_is_western() == '//str(i))
-  endselect
-
-  if( debug_this )then
-    call logmsg('west: '//slonlat(lonw,latw))
-    call logmsg('east: '//slonlat(lone,late))
-  endif
-
-  rlonw = lonw * d2r
-  rlatw = latw * d2r
-  rlone = lone * d2r
-  rlate = late * d2r
-
-  call traperr( spherical_to_cartesian_rad(rlonw, rlatw, xw, yw, zw) )
-  call traperr( spherical_to_cartesian_rad(rlone, rlate, xe, ye, ze) )
-
-  theta = dist_earth(lonw, latw, lone, late) / EARTH_R
-  if( debug_this )then
-    call logmsg('angle b/w west edge and east edge: '//str(theta*r2d))
-  endif
-  !-----------------------------------------------------------
-  ! Angle
-  !-----------------------------------------------------------
-  psi = width / EARTH_R  ![rad]
-  if( debug_this )then
-    call logmsg('psi: '//str(psi*r2d)//' [deg]')
-  endif
-  !-----------------------------------------------------------
-  ! H := normal of plane O-Pw-Pe
-  !-----------------------------------------------------------
-  call calc_cross_product(xw, yw, zw, xe, ye, ze, xh, yh, zh)
-  call normalize_vector(xh, yh, zh)
-  !-------------------------------------------------------------
-  ! Circle 1 (edge=Pw)
-  !
-  ! L := normal of plane O-Pw-S, L = H x Pw
-  ! S = Pw + uH (u>0)
-  !-------------------------------------------------------------
-  call calc_cross_product(xh, yh, zh, xw, yw, zw, xl, yl, zl)
-  call normalize_vector(xl, yl, zl)
-
-  call calc_coords_ortho_2(&
-    xw, yw, zw, xl, yl, zl, psi, &
-    xc1, yc1, zc1, xc2, yc2, zc2 &
-  )
-
-  if( debug_this )then
-    write(un,"(a)") 'circle_west '//str(ndiv_circle/2-1)
-    write(un,"(a)") 'center '//str((/lonw,latw/),'f20.15',' ')
-  endif
-
-  do i = 1, ndiv_circle/2-1
-    call rotate__3d(&
-      xc1, yc1, zc1, xw, yw, zw, rad_360deg*i/ndiv_circle, &
-      xt1, yt1, zt1 &
-    )
-    call traperr( cartesian_to_spherical_deg(xt1, yt1, zt1, lont1, latt1) )
-    sfc_west(i,1) = lont1
-    sfc_west(i,2) = latt1
-
-    if( debug_this )then
-      write(un,"(a)") 'west '//str((/lont1,latt1/),'f20.15',' ')
-    endif
-  enddo
-  !-------------------------------------------------------------
-  ! Circle 2 (edge=Pe)
-  !
-  ! L := normal of plane O-Pe-S, L = H x Pe
-  ! S = Pe - uH (u>0)
-  !-------------------------------------------------------------
-  call calc_cross_product(xh, yh, zh, xe, ye, ze, xl, yl, zl)
-  call normalize_vector(xl, yl, zl)
-
-  call calc_coords_ortho_2(&
-    xe, ye, ze, xl, yl, zl, psi, &
-    xc1, yc1, zc1, xc2, yc2, zc2 &
-  )
-
-  if( debug_this )then
-    write(un,"(a)") 'circle_east '//str(ndiv_circle/2-1)
-    write(un,"(a)") 'center '//str((/lone,late/),'f20.15',' ')
-  endif
-
-  do i = 1, ndiv_circle/2-1
-    call rotate__3d(&
-      xc2, yc2, zc2, xe, ye, ze, rad_360deg*i/ndiv_circle, &
-      xt2, yt2, zt2 &
-    )
-    call traperr( cartesian_to_spherical_deg(xt2, yt2, zt2, lont2, latt2) )
-    sfc_east(i,1) = lont2
-    sfc_east(i,2) = latt2
-
-    if( debug_this )then
-      write(un,"(a)") 'east '//str((/lont2,latt2/),'f20.15',' ')
-    endif
-  enddo
-  !-------------------------------------------------------------
-  ! Line
-  !-------------------------------------------------------------
-  if( debug_this )then
-    call logmsg('lines')
-    write(un,"(a)") 'lines '//str(ndiv_line+1)
-  endif
-
-  do i = 0, ndiv_line
-    if( debug_this )then
-      call logmsg('i = '//str(i))
-    endif
-
-    call rotate__3d(&
-      xw, yw, zw, xh, yh, zh, theta*i/ndiv_line, &
-      xc1, yc1, zc1 &
-    )
-    call rotate__3d(&
-      xe, ye, ze, xh, yh, zh, -theta*(ndiv_line-i)/ndiv_line, &
-      xc2, yc2, zc2 &
-    )
-    xc = (xc1 + xc2) / 2
-    yc = (yc1 + yc2) / 2
-    zc = (zc1 + zc2) / 2
-    call normalize_vector(xc, yc, zc)
-
-    call calc_cross_product(xh, yh, zh, xc, yc, zc, xl, yl, zl)
-    call normalize_vector(xl, yl, zl)
-
-    if( debug_this )then
-      call logmsg('C('//str((/xc,yc,zc/),'es20.13',', ')//')')
-      call logmsg('L('//str((/xl,yl,zl/),'es20.13',', ')//')')
-    endif
-
-    call calc_coords_ortho_2(&
-      xc, yc, zc, xl, yl, zl, psi, &
-      xt1, yt1, zt1, xt2, yt2, zt2 &
-    )
-
-    call traperr( cartesian_to_spherical_deg(xt1, yt1, zt1, lont1, latt1) )
-    call traperr( cartesian_to_spherical_deg(xt2, yt2, zt2, lont2, latt2) )
-
-    if( debug_this )then
-      call traperr( cartesian_to_spherical_rad(xc, yc, zc, rlonc, rlatc) )
-      dist1 = dist_earth(rlonc*r2d, rlatc*r2d, lont1, latt1)
-      dist2 = dist_earth(rlonc*r2d, rlatc*r2d, lont2, latt2)
-      call logmsg('T1'//slonlat(lont1,latt1)//' dist '//str(dist1))
-      call logmsg('T2'//slonlat(lont2,latt2)//' dist '//str(dist2))
-      write(un,"(a)") 'center '//str((/rlonc*r2d,rlatc*r2d/),'f20.15',' ')
-      write(un,"(a)") 'north '//str((/lont1,latt1/),'f20.15',' ')
-      write(un,"(a)") 'south '//str((/lont2,latt2/),'f20.15',' ')
-    endif
-
-    sfc_north(ndiv_line-i,1) = lont1
-    sfc_north(ndiv_line-i,2) = latt1
-    sfc_south(i,1) = lont2
-    sfc_south(i,2) = latt2
-  enddo  ! i
-
-  if( debug_this )then
-    close(un)
-  endif
-
-  sfc%lon(1:ndiv_circle/2-1) = sfc_west(1:ndiv_circle/2-1,1)
-  sfc%lat(1:ndiv_circle/2-1) = sfc_west(1:ndiv_circle/2-1,2)
-  sfc%lon(ndiv_circle/2:ndiv_circle/2+ndiv_line) = sfc_south(0:ndiv_line,1)
-  sfc%lat(ndiv_circle/2:ndiv_circle/2+ndiv_line) = sfc_south(0:ndiv_line,2)
-  sfc%lon(ndiv_circle/2+ndiv_line+1:ndiv_line+ndiv_circle-1) = sfc_east(1:ndiv_circle/2-1,1)
-  sfc%lat(ndiv_circle/2+ndiv_line+1:ndiv_line+ndiv_circle-1) = sfc_east(1:ndiv_circle/2-1,2)
-  sfc%lon(ndiv_line+ndiv_circle:ndiv_line*2+ndiv_circle) = sfc_north(0:ndiv_line,1)
-  sfc%lat(ndiv_line+ndiv_circle:ndiv_line*2+ndiv_circle) = sfc_north(0:ndiv_line,2)
-  !---------------------------------------------------------------
-  call logret(PRCNAM, MODNAM)
-end subroutine make_segment_envelope
-!===============================================================
-!
-!===============================================================
-subroutine calc_coords_ortho_2(&
-  x0, y0, z0, xl, yl, zl, psi, &
-  x1, y1, z1, x2, y2, z2 &
-)
-  implicit none
-  real(8), intent(in) :: x0, y0, z0  ! base point A
-  real(8), intent(in) :: xl, yl, zl  ! normal of plane OAC
-  real(8), intent(in) :: psi  ! [rad]
-  real(8), intent(out) :: x1, y1, z1, x2, y2, z2  ! points C1, C2
-
-  real(8) :: u, v
-
-  u = y0*zl - z0*yl  ! a_H
-  v = z0*xl - x0*zl  ! b_H
-
-  x1 = x0*cos(psi) + u*sin(psi)
-  y1 = y0*cos(psi) + v*sin(psi)
-  z1 = (1.d0 - x1**2 - y1**2)**0.5d0
-
-  x2 = x0*cos(psi) - u*sin(psi)
-  y2 = y0*cos(psi) - v*sin(psi)
-  z2 = (1.d0 - x2**2 - y2**2)**0.5d0
-end subroutine
-!===============================================================
-!
-!===============================================================
-subroutine get_rotate_matrix__3d(n1, n2, n3, theta, r)
-  implicit none
-  real(8), intent(in) :: n1, n2, n3  ! unit vector of the axis
-  real(8), intent(in) :: theta  ! rotation angle [rad]
-  real(8), intent(out) :: r(:,:)  !(3,3)
-
-  real(8) :: s, t
-
-  s = cos(theta)
-  t = sin(theta)
-
-  r(1,1) = n1*n1*(1-s) + s
-  r(1,2) = n1*n2*(1-s) - n3*t
-  r(1,3) = n1*n3*(1-s) + n2*t
-  r(2,1) = n2*n1*(1-s) + n3*t
-  r(2,2) = n2*n2*(1-s) + s
-  r(2,3) = n2*n3*(1-s) - n1*t
-  r(3,1) = n3*n1*(1-s) - n2*t
-  r(3,2) = n3*n2*(1-s) + n1*t
-  r(3,3) = n3*n3*(1-s) + s
-end subroutine get_rotate_matrix__3d
-!===============================================================
-!
-!===============================================================
-subroutine rotate__3d(&
-  xa, ya, za, n1, n2, n3, theta, &
-  xb, yb, zb &
-)
-  implicit none
-  real(8), intent(in) :: xa, ya, za  ! point to rotate
-  real(8), intent(in) :: n1, n2, n3  ! unit vector of rotation axis
-  real(8), intent(in) :: theta  ! rotation angle  ![rad]
-  real(8), intent(out) :: xb, yb, zb  ! rotated point
-
-  real(8) :: r(3,3)
-
-  call get_rotate_matrix__3d(n1, n2, n3, theta, r)
-
-  xb = r(1,1)*xa + r(1,2)*ya + r(1,3)*za
-  yb = r(2,1)*xa + r(2,2)*ya + r(2,3)*za
-  zb = r(3,1)*xa + r(3,2)*ya + r(3,3)*za
-end subroutine rotate__3d
-!===============================================================
-!
-!===============================================================
-subroutine calc_coords_in_direction(&
-  clat, dlon, dlat, dist, lon, lat &
-)
-  implicit none
-  real(8), intent(in) :: clat  ![rad]
-  real(8), intent(in) :: dlon, dlat  ![rad]
-  real(8), intent(in) :: dist  ![m in unit ellips]
-  real(8), intent(out) :: lon, lat  ![rad]
-
-  real(8), parameter :: a = 1.d0  ! semi-major axis
-  real(8), parameter :: e2 = EARTH_E2
-  real(8) :: s, w
-
-  w = 1.d0 - e2 * sin(clat)**2
-
-  if( dlon == 0.d0 )then
-    lat = sign(dist/a * w**3 / (1.d0 - e2), dlat)
-    lon = 0.d0
-  elseif( dlat == 0.d0 )then
-    lat = 0.d0
-    lon = sign(dist/a * w / cos(clat), dlon)
-  else
-    s = dlon / dlat
-    lat = sign(dist/a * ( w / (((1.d0 - e2) / w)**2 + (s*cos(clat))**2) )**0.5d0, dlat)
-    lon = lat * s
-  endif
-end subroutine calc_coords_in_direction
-!===============================================================
-!
-!===============================================================
-subroutine normalize_vector(x, y, z)
-  implicit none
-  real(8), intent(inout) :: x, y, z
-
-  real(8) :: d
-
-  d = (x**2 + y**2 + z**2)**0.5d0
-  x = x / d
-  y = y / d
-  z = z / d
-end subroutine normalize_vector
-!===============================================================
-! Calc. relative coords. of the point C1 such that:
-! - ($clon,$clat) are means of coords. of C1, C2
-! - Distantce b/w C1 and C2 is $dist on the unit ellipsoid
-! - The vector (0,0) - C1 is +90 degree from the vector (0,0) - 
-!   (dlon,dlat)
-!===============================================================
-subroutine calc_coords_ortho(&
-  clat, dlon, dlat, dist, lon, lat &
-)
-  implicit none
-  real(8), intent(in) :: clat  ! [rad]
-  real(8), intent(in) :: dlon, dlat  ! [rad or deg]
-  real(8), intent(in) :: dist  ! [m on the unit ellips]
-  real(8), intent(out) :: lon, lat  ! [rad]
-  
-  call calc_coords_in_direction(&
-    clat, -dlat, dlon, dist, lon, lat &
-  )
-end subroutine calc_coords_ortho
-!===============================================================
-!
-!===============================================================
-subroutine calc_intersection_plane(&
-  xp1, yp1, xp2, yp2, &
-  xq1, yq1, xq2, yq2, &
-  x, y, pstat, qstat &
-)
-  implicit none
-  real(8), intent(in) :: xp1, yp1, xp2, yp2
-  real(8), intent(in) :: xq1, yq1, xq2, yq2
-  real(8), intent(out) :: x, y
-  integer, intent(out) :: pstat, qstat
-
-  real(8) :: ap, bp, cp, aq, bq, cq
-
-  ap =  yp2 - yp1
-  bp = -xp2 + xp1
-  cp = -xp1*yp2 + xp2*yp1
-
-  aq =  yq2 - yq1
-  bq = -xq2 + xq1
-  cq = -xq1*yq2 + xq2*yq1
-
-  if( abs(ap*bq) == abs(aq*bp) )then
-    pstat = -1
-    qstat = -1
-    x = 0.d0
-    y = 0.d0
-  else
-    x = -(cp*bq-cq*bp) / (ap*bq-aq*bp)
-    y = -(cp*aq-cq*ap) / (bp*aq-bq*ap)
-    pstat = get_stat(x, y, xp1, yp1, xp2, yp2)
-    qstat = get_stat(x, y, xq1, yq1, xq2, yq2)
-  endif
-
-contains
-integer function get_stat(x, y, x1, y1, x2, y2) result(res)
-  implicit none
-  real(8), intent(in) :: x, y
-  real(8), intent(in) :: x1, y1, x2, y2
-
-  if( x > max(x1,x2) .or. x < min(x1,x2) .or. &
-      y > max(y1,y2) .or. y < min(y1,y2) )then
-    res = 1
-  else
-    res = 0
-  endif
-end function get_stat
-end subroutine calc_intersection_plane
+end subroutine calcSegmentUpperArea__core
 !===============================================================
 !
 !===============================================================
@@ -2026,7 +1524,9 @@ subroutine copy_network_cmn2local(cmn, nwk)
     cnwknode => cmn%node_(iNode)
     nullify(nwknode%jCh, nwknode%jNode, nwknode%iNode)
     nwknode%lon = cnwknode%lon
+    nwknode%lat = cnwknode%lat
     nwknode%nCh = cnwknode%nCh
+    nwknode%jCh_down = cnwknode%jCh_down
     call cparr(cnwknode%jCh, nwknode%jCh)
     call cparr(cnwknode%jNode, nwknode%jNode)
     call cparr(cnwknode%iNode, nwknode%iNode)

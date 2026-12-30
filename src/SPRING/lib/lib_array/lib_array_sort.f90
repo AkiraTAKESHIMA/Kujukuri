@@ -8,10 +8,10 @@ module lib_array_sort
   public :: sort
   public :: sort2
   public :: argsort
-  public :: sorted
   public :: search
   public :: search2
   public :: search_nearest
+  public :: search2_nearest
   public :: search_linear
   !-------------------------------------------------------------
   ! Interfaces
@@ -61,15 +61,6 @@ module lib_array_sort
     module procedure argsort__dble_arg4
   end interface
 
-  interface sorted
-    module procedure sorted__int1
-    module procedure sorted__int2
-    module procedure sorted__int4
-    module procedure sorted__int8
-    module procedure sorted__real
-    module procedure sorted__dble
-  end interface
-
   interface search
     module procedure search_binary_sorted__int4_loc8
     module procedure search_binary_sorted__int8_loc8
@@ -95,31 +86,35 @@ module lib_array_sort
   end interface
 
   interface search_nearest
-    module procedure search_binary_nearest_sorted__int1_loc8
-    module procedure search_binary_nearest_sorted__int2_loc8
-    module procedure search_binary_nearest_sorted__int4_loc8
-    module procedure search_binary_nearest_sorted__int8_loc8
-    module procedure search_binary_nearest_sorted__real_loc8
-    module procedure search_binary_nearest_sorted__dble_loc8
-    module procedure search_binary_nearest_sorted__int1_loc4
-    module procedure search_binary_nearest_sorted__int2_loc4
-    module procedure search_binary_nearest_sorted__int4_loc4
-    module procedure search_binary_nearest_sorted__int8_loc4
-    module procedure search_binary_nearest_sorted__real_loc4
-    module procedure search_binary_nearest_sorted__dble_loc4
-    module procedure search_binary_nearest_arg__int1_arg8
-    module procedure search_binary_nearest_arg__int2_arg8
-    module procedure search_binary_nearest_arg__int4_arg8
-    module procedure search_binary_nearest_arg__int8_arg8
-    module procedure search_binary_nearest_arg__real_arg8
-    module procedure search_binary_nearest_arg__dble_arg8
-    module procedure search_binary_nearest_arg__int1_arg4
-    module procedure search_binary_nearest_arg__int2_arg4
-    module procedure search_binary_nearest_arg__int4_arg4
-    module procedure search_binary_nearest_arg__int8_arg4
-    module procedure search_binary_nearest_arg__real_arg4
-    module procedure search_binary_nearest_arg__dble_arg4
+    module procedure search_nearest_binary_sorted__int1_loc8
+    module procedure search_nearest_binary_sorted__int2_loc8
+    module procedure search_nearest_binary_sorted__int4_loc8
+    module procedure search_nearest_binary_sorted__int8_loc8
+    module procedure search_nearest_binary_sorted__real_loc8
+    module procedure search_nearest_binary_sorted__dble_loc8
+    module procedure search_nearest_binary_sorted__int1_loc4
+    module procedure search_nearest_binary_sorted__int2_loc4
+    module procedure search_nearest_binary_sorted__int4_loc4
+    module procedure search_nearest_binary_sorted__int8_loc4
+    module procedure search_nearest_binary_sorted__real_loc4
+    module procedure search_nearest_binary_sorted__dble_loc4
+    module procedure search_nearest_binary_arg__int1_arg8
+    module procedure search_nearest_binary_arg__int2_arg8
+    module procedure search_nearest_binary_arg__int4_arg8
+    module procedure search_nearest_binary_arg__int8_arg8
+    module procedure search_nearest_binary_arg__real_arg8
+    module procedure search_nearest_binary_arg__dble_arg8
+    module procedure search_nearest_binary_arg__int1_arg4
+    module procedure search_nearest_binary_arg__int2_arg4
+    module procedure search_nearest_binary_arg__int4_arg4
+    module procedure search_nearest_binary_arg__int8_arg4
+    module procedure search_nearest_binary_arg__real_arg4
+    module procedure search_nearest_binary_arg__dble_arg4
   end interface
+
+  interface search2_nearest
+    module procedure search2_nearest_binary_sorted__int4_loc4
+  end interface search2_nearest
 
   interface search_linear
     module procedure search_linear__int4_loc8
@@ -1608,86 +1603,6 @@ end subroutine argsort__dble_arg4
 !
 !
 !==============================================================
-!
-!==============================================================
-function sorted__int1(array) result(array_sorted)
-  implicit none
-  integer(1), intent(in) :: array(:)
-  integer(1)             :: array_sorted(size(array))
-
-  array_sorted(:) = array(:)
-
-  call sort__int1(array_sorted)
-end function sorted__int1
-!==============================================================
-!
-!==============================================================
-function sorted__int2(array) result(array_sorted)
-  implicit none
-  integer(2), intent(in) :: array(:)
-  integer(2)             :: array_sorted(size(array))
-
-  array_sorted(:) = array(:)
-
-  call sort__int2(array_sorted)
-end function sorted__int2
-!==============================================================
-!
-!==============================================================
-function sorted__int4(array) result(array_sorted)
-  implicit none
-  integer(4), intent(in) :: array(:)
-  integer(4)             :: array_sorted(size(array))
-
-  array_sorted(:) = array(:)
-
-  call sort__int4(array_sorted)
-end function sorted__int4
-!==============================================================
-!
-!==============================================================
-function sorted__int8(array) result(array_sorted)
-  implicit none
-  integer(8), intent(in) :: array(:)
-  integer(8)             :: array_sorted(size(array))
-
-  array_sorted(:) = array(:)
-
-  call sort__int8(array_sorted)
-end function sorted__int8
-!==============================================================
-!
-!==============================================================
-function sorted__real(array) result(array_sorted)
-  implicit none
-  real(4)   , intent(in) :: array(:)
-  real(4)                :: array_sorted(size(array))
-
-  array_sorted(:) = array(:)
-
-  call sort__real(array_sorted)
-end function sorted__real
-!==============================================================
-!
-!==============================================================
-function sorted__dble(array) result(array_sorted)
-  implicit none
-  real(8), intent(in) :: array(:)
-  real(8)             :: array_sorted(size(array))
-
-  array_sorted(:) = array(:)
-
-  call sort__dble(array_sorted)
-end function sorted__dble
-!==============================================================
-!
-!==============================================================
-!
-!
-!
-!
-!
-!==============================================================
 ! Binary search
 !==============================================================
 subroutine search_binary_sorted__int4_loc8(x, arr, loc)
@@ -2118,7 +2033,7 @@ end subroutine search2_binary_sorted__dble_loc4
 ! When arr(ijmax) < x, loc1=ijmax, loc2=ijmax+1
 ! When x < arr(1), loc1=0, loc2=1
 !==============================================================
-subroutine search_binary_nearest_sorted__int1_loc8(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__int1_loc8(x, arr, loc1, loc2)
   implicit none
   integer(1), intent(in) :: x
   integer(1), intent(in) :: arr(:)
@@ -2169,11 +2084,11 @@ subroutine search_binary_nearest_sorted__int1_loc8(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__int1_loc8
+end subroutine search_nearest_binary_sorted__int1_loc8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__int2_loc8(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__int2_loc8(x, arr, loc1, loc2)
   implicit none
   integer(2), intent(in) :: x
   integer(2), intent(in) :: arr(:)
@@ -2224,11 +2139,11 @@ subroutine search_binary_nearest_sorted__int2_loc8(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__int2_loc8
+end subroutine search_nearest_binary_sorted__int2_loc8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__int4_loc8(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__int4_loc8(x, arr, loc1, loc2)
   implicit none
   integer(4), intent(in) :: x
   integer(4), intent(in) :: arr(:)
@@ -2279,11 +2194,11 @@ subroutine search_binary_nearest_sorted__int4_loc8(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__int4_loc8
+end subroutine search_nearest_binary_sorted__int4_loc8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__int8_loc8(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__int8_loc8(x, arr, loc1, loc2)
   implicit none
   integer(8), intent(in) :: x
   integer(8), intent(in) :: arr(:)
@@ -2334,11 +2249,11 @@ subroutine search_binary_nearest_sorted__int8_loc8(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__int8_loc8
+end subroutine search_nearest_binary_sorted__int8_loc8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__real_loc8(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__real_loc8(x, arr, loc1, loc2)
   implicit none
   real(4), intent(in) :: x
   real(4), intent(in) :: arr(:)
@@ -2389,11 +2304,11 @@ subroutine search_binary_nearest_sorted__real_loc8(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__real_loc8
+end subroutine search_nearest_binary_sorted__real_loc8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__dble_loc8(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__dble_loc8(x, arr, loc1, loc2)
   implicit none
   real(8), intent(in) :: x
   real(8), intent(in) :: arr(:)
@@ -2444,11 +2359,11 @@ subroutine search_binary_nearest_sorted__dble_loc8(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__dble_loc8
+end subroutine search_nearest_binary_sorted__dble_loc8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__int1_loc4(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__int1_loc4(x, arr, loc1, loc2)
   implicit none
   integer(1), intent(in) :: x
   integer(1), intent(in) :: arr(:)
@@ -2499,11 +2414,11 @@ subroutine search_binary_nearest_sorted__int1_loc4(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__int1_loc4
+end subroutine search_nearest_binary_sorted__int1_loc4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__int2_loc4(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__int2_loc4(x, arr, loc1, loc2)
   implicit none
   integer(2), intent(in) :: x
   integer(2), intent(in) :: arr(:)
@@ -2554,11 +2469,11 @@ subroutine search_binary_nearest_sorted__int2_loc4(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__int2_loc4
+end subroutine search_nearest_binary_sorted__int2_loc4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__int4_loc4(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__int4_loc4(x, arr, loc1, loc2)
   implicit none
   integer(4), intent(in) :: x
   integer(4), intent(in) :: arr(:)
@@ -2609,11 +2524,11 @@ subroutine search_binary_nearest_sorted__int4_loc4(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__int4_loc4
+end subroutine search_nearest_binary_sorted__int4_loc4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__int8_loc4(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__int8_loc4(x, arr, loc1, loc2)
   implicit none
   integer(8), intent(in) :: x
   integer(8), intent(in) :: arr(:)
@@ -2664,11 +2579,11 @@ subroutine search_binary_nearest_sorted__int8_loc4(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__int8_loc4
+end subroutine search_nearest_binary_sorted__int8_loc4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__real_loc4(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__real_loc4(x, arr, loc1, loc2)
   implicit none
   real(4), intent(in) :: x
   real(4), intent(in) :: arr(:)
@@ -2719,11 +2634,11 @@ subroutine search_binary_nearest_sorted__real_loc4(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__real_loc4
+end subroutine search_nearest_binary_sorted__real_loc4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_sorted__dble_loc4(x, arr, loc1, loc2)
+subroutine search_nearest_binary_sorted__dble_loc4(x, arr, loc1, loc2)
   implicit none
   real(8), intent(in) :: x
   real(8), intent(in) :: arr(:)
@@ -2774,11 +2689,11 @@ subroutine search_binary_nearest_sorted__dble_loc4(x, arr, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_sorted__dble_loc4
+end subroutine search_nearest_binary_sorted__dble_loc4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__int1_arg8(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__int1_arg8(x, arr, arg, loc1, loc2)
   implicit none
   integer(1), intent(in) :: x
   integer(1), intent(in) :: arr(:)
@@ -2830,11 +2745,11 @@ subroutine search_binary_nearest_arg__int1_arg8(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__int1_arg8
+end subroutine search_nearest_binary_arg__int1_arg8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__int2_arg8(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__int2_arg8(x, arr, arg, loc1, loc2)
   implicit none
   integer(2), intent(in) :: x
   integer(2), intent(in) :: arr(:)
@@ -2886,11 +2801,11 @@ subroutine search_binary_nearest_arg__int2_arg8(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__int2_arg8
+end subroutine search_nearest_binary_arg__int2_arg8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__int4_arg8(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__int4_arg8(x, arr, arg, loc1, loc2)
   implicit none
   integer(4), intent(in) :: x
   integer(4), intent(in) :: arr(:)
@@ -2942,11 +2857,11 @@ subroutine search_binary_nearest_arg__int4_arg8(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__int4_arg8
+end subroutine search_nearest_binary_arg__int4_arg8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__int8_arg8(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__int8_arg8(x, arr, arg, loc1, loc2)
   implicit none
   integer(8), intent(in) :: x
   integer(8), intent(in) :: arr(:)
@@ -2998,11 +2913,11 @@ subroutine search_binary_nearest_arg__int8_arg8(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__int8_arg8
+end subroutine search_nearest_binary_arg__int8_arg8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__real_arg8(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__real_arg8(x, arr, arg, loc1, loc2)
   implicit none
   real(4), intent(in) :: x
   real(4), intent(in) :: arr(:)
@@ -3054,11 +2969,11 @@ subroutine search_binary_nearest_arg__real_arg8(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__real_arg8
+end subroutine search_nearest_binary_arg__real_arg8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__dble_arg8(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__dble_arg8(x, arr, arg, loc1, loc2)
   implicit none
   real(8), intent(in) :: x
   real(8), intent(in) :: arr(:)
@@ -3110,11 +3025,11 @@ subroutine search_binary_nearest_arg__dble_arg8(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__dble_arg8
+end subroutine search_nearest_binary_arg__dble_arg8
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__int1_arg4(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__int1_arg4(x, arr, arg, loc1, loc2)
   implicit none
   integer(1), intent(in) :: x
   integer(1), intent(in) :: arr(:)
@@ -3166,11 +3081,11 @@ subroutine search_binary_nearest_arg__int1_arg4(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__int1_arg4
+end subroutine search_nearest_binary_arg__int1_arg4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__int2_arg4(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__int2_arg4(x, arr, arg, loc1, loc2)
   implicit none
   integer(2), intent(in) :: x
   integer(2), intent(in) :: arr(:)
@@ -3222,11 +3137,11 @@ subroutine search_binary_nearest_arg__int2_arg4(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__int2_arg4
+end subroutine search_nearest_binary_arg__int2_arg4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__int4_arg4(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__int4_arg4(x, arr, arg, loc1, loc2)
   implicit none
   integer(4), intent(in) :: x
   integer(4), intent(in) :: arr(:)
@@ -3278,11 +3193,11 @@ subroutine search_binary_nearest_arg__int4_arg4(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__int4_arg4
+end subroutine search_nearest_binary_arg__int4_arg4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__int8_arg4(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__int8_arg4(x, arr, arg, loc1, loc2)
   implicit none
   integer(8), intent(in) :: x
   integer(8), intent(in) :: arr(:)
@@ -3334,11 +3249,11 @@ subroutine search_binary_nearest_arg__int8_arg4(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__int8_arg4
+end subroutine search_nearest_binary_arg__int8_arg4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__real_arg4(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__real_arg4(x, arr, arg, loc1, loc2)
   implicit none
   real(4), intent(in) :: x
   real(4), intent(in) :: arr(:)
@@ -3390,11 +3305,11 @@ subroutine search_binary_nearest_arg__real_arg4(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__real_arg4
+end subroutine search_nearest_binary_arg__real_arg4
 !==============================================================
 !
 !==============================================================
-subroutine search_binary_nearest_arg__dble_arg4(x, arr, arg, loc1, loc2)
+subroutine search_nearest_binary_arg__dble_arg4(x, arr, arg, loc1, loc2)
   implicit none
   real(8), intent(in) :: x
   real(8), intent(in) :: arr(:)
@@ -3446,7 +3361,79 @@ subroutine search_binary_nearest_arg__dble_arg4(x, arr, arg, loc1, loc2)
       right = loc - 1
     endif
   enddo
-end subroutine search_binary_nearest_arg__dble_arg4
+end subroutine search_nearest_binary_arg__dble_arg4
+!==============================================================
+!
+!==============================================================
+!
+!
+!
+!
+!
+!==============================================================
+!
+!==============================================================
+subroutine search2_nearest_binary_sorted__int4_loc4(&
+  x, y, arrx, arry, is, ie, stat &
+)
+  implicit none
+  integer(4), intent(in) :: x, y
+  integer(4), intent(in) :: arrx(:), arry(:)
+  integer(4), intent(out) :: is, ie
+  integer, intent(out) :: stat
+
+  integer :: iis, iie
+
+  stat = 0
+
+  call search_nearest(x, arrx, is, ie)
+  if( ie < 1 .or. is > size(arrx) )then
+    stat = 1
+    return
+  endif
+
+  call search_nearest(y, arry(is:ie), iis, iie)
+  if( iie < 1 .or. iis > ie-is+1 )then
+    stat = 2
+    return
+  endif
+  iis = iis + is - 1
+  iie = iie + is - 1
+  is = iis
+  ie = iie
+end subroutine search2_nearest_binary_sorted__int4_loc4
+!==============================================================
+!
+!==============================================================
+subroutine search2_nearest_binary_sorted__dble_loc4(&
+  x, y, arrx, arry, is, ie, stat &
+)
+  implicit none
+  real(8), intent(in) :: x, y
+  real(8), intent(in) :: arrx(:), arry(:)
+  integer(4), intent(out) :: is, ie
+  integer, intent(out) :: stat
+
+  integer :: iis, iie
+
+  stat = 0
+
+  call search_nearest(x, arrx, is, ie)
+  if( ie < 1 .or. is > size(arrx) )then
+    stat = 1
+    return
+  endif
+
+  call search_nearest(y, arry(is:ie), iis, iie)
+  if( iie < 1 .or. iis > ie-is+1 )then
+    stat = 2
+    return
+  endif
+  iis = iis + is - 1
+  iie = iie + is - 1
+  is = iis
+  ie = iie
+end subroutine search2_nearest_binary_sorted__dble_loc4
 !==============================================================
 !
 !==============================================================

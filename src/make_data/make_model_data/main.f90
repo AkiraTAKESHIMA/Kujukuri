@@ -9,17 +9,19 @@ program main
     MESHTYPE__JFLW
   use mod_model_data, only: &
     makeModelNetworkData, &
-    makeRiverSurface, &
+    calcSegmentUpperArea, &
     makeModelCrossSectionData
+  use mod_surface, only: &
+    makeRiverSurface
   implicit none
   character(CLEN_KEY) :: task
 
-  character(DGT_CATMID_MAX) :: id
   character(CLEN_KEY) :: meshType
   character(CLEN_KEY) :: resl
-  real(8) :: leng
   character(CLEN_PATH) :: modelNetworkName
-  character(CLEN_PATH) :: crossSectionName
+  real(8) :: leng
+  character(DGT_CATMID_MAX) :: id
+  character(CLEN_PATH) :: crossSectionMethod
 
   call logbgn('make_model_data', 'program')
   !-------------------------------------------------------------
@@ -49,42 +51,64 @@ program main
 
     call makeModelNetworkData(modelNetworkName, leng, id)
 
+  ! Main Step 2. Calc. upper area of segments
+  !-------------------------------------------------------------
+  case( 'calcSegmentUpperArea' )
+    call addarg('productName', 's', 'Name of the product of this process')
+    !call addarg('meshType', 's', 'Mesh type {J-FlwDir}')
+    !call addarg('resl', 's', 'Mesh resolution')
+    call addarg('-id', '', '', .false., 'Network id')
+    call parsearg()
+
+    modelNetworkName = arg_char('productName')
+    !meshType = arg_char('meshType')
+    !resl = arg_char('resl')
+    meshType = MESHTYPE__JFLW
+    resl = RESOLUTION__1SEC
+    id = arg_char('-id')
+
+    call calcSegmentUpperArea(&
+      modelNetworkName, meshType, resl, id &
+    )
+
   ! Main Step 2. Make cross section data of model network
   !-------------------------------------------------------------
   case( 'makeModelCrossSectionData' )
     call addarg('modelNetworkName', 's', 'Model network name')
-    call addarg('crossSectionName', 's', 'Name of the river cross section')
+    call addarg('crossSectionMethod', 's', 'Method of the river cross section')
     call addarg('-id', '', '', .false., 'Network id')
     call parsearg()
 
     modelNetworkName = arg_char('modelNetworkName')
-    crossSectionName = arg_char('crossSectionName')
+    crossSectionMethod = arg_char('crossSectionMethod')
     id = arg_char('-id')
 
     call makeModelCrossSectionData(&
-      modelNetworkName, crossSectionName, id &
+      modelNetworkName, crossSectionMethod, id &
     )
 
   ! Main Step 2. Make river surface data
   !-------------------------------------------------------------
   case( 'makeRiverSurface' )
-    !call addarg('meshType', 's', 'Mesh type [J-FlwDir]')
-    !call addarg('resl', 's', 'Mesh resolution')
     call addarg('modelNetworkName', 's', 'Model network name')
-    call addarg('crossSectionName', 's', 'Name of the river cross section')
+    call addarg('crossSectionMethod', 's', 'Method of the river cross section')
+    !call addarg('meshType', 's', 'Mesh type {J-FlwDir}')
+    !call addarg('resl', 's', 'Mesh resolution')
     call addarg('-id', '', '', .false., 'Network id')
     call parsearg()
 
+    modelNetworkName = arg_char('modelNetworkName')
+    crossSectionMethod = arg_char('crossSectionMethod')
     !meshType = arg_char('meshType')
     !resl = arg_char('resl')
     meshType = MESHTYPE__JFLW
     resl = RESOLUTION__1SEC
-    modelNetworkName = arg_char('modelNetworkName')
-    crossSectionName = arg_char('crossSectionName')
     id = arg_char('-id')
 
     call makeRiverSurface(&
-      meshType, resl, modelNetworkName, crossSectionName, id &
+      modelNetworkName, crossSectionMethod, &
+      meshType, resl, &
+      id &
     )
 
   ! 

@@ -636,24 +636,22 @@ end function get_angle_fdr
 !===============================================================
 integer function all_sources_reach_outlet(&
   fdr, &
-  un_report &
+  msg,lst_x, lst_y &
 ) result(res)
   use c2_jflw_const
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'all_sources_reach_outlet'
   integer(1), intent(in) :: fdr(:,:)
-  integer, intent(in), optional :: un_report
-
-  logical :: report
+  character(:), allocatable :: msg
+  integer, pointer :: lst_x(:), lst_y(:)
 
   integer(1), allocatable :: reach(:,:)
   logical(1), allocatable :: passed(:,:)
-  integer :: nx, ny, ix, iy, x, y, xx, yy, x_, y_
-  integer, pointer :: lst_x(:), lst_y(:)
+  integer :: nx, ny, ix, iy, x, y, xx, yy
   integer :: n, i
   integer :: nSource, iSource
 
-  integer :: dgt_xy
+  integer :: un
 
   integer(1), parameter :: REACH__OUTLET = 1
   integer(1), parameter :: REACH__OCEAN = 2
@@ -661,19 +659,14 @@ integer function all_sources_reach_outlet(&
   integer(1), parameter :: REACH__UNKNOWN = 12
   integer(1), parameter :: REACH__MISS = -9
 
-  integer, parameter :: RES__SUCCESS = 0
-  integer, parameter :: RES__OCEAN = 1
-  integer, parameter :: RES__CYCLIC = 2
-
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  report = present(un_report)
+  if( .not. allocated(msg) ) allocate(character(1) :: msg)
 
   nx = size(fdr,1)
   ny = size(fdr,2)
-  dgt_xy = dgt(max(nx,ny))
   allocate(reach(nx,ny))
   allocate(passed(nx,ny))
 
@@ -715,16 +708,14 @@ integer function all_sources_reach_outlet(&
 
   allocate(lst_x(nx+ny))
   allocate(lst_y(nx+ny))
-  res = RES__SUCCESS
+  res = 0
 
   iSource = 0
   loop_outer:&
   do iy = 1, ny
   do ix = 1, nx
     if( reach(ix,iy) /= REACH__SOURCE ) cycle
-
     call add(iSource)
-    !call logmsg('source '//str(iSource)//' ('//str((/ix,iy/),dgt_xy,',')//')')
 
     x = ix
     y = iy
@@ -735,7 +726,6 @@ integer function all_sources_reach_outlet(&
       call get_nextxy(x, y, fdr(x,y), xx, yy)
       x = xx
       y = yy
-      !call logmsg('  -> ('//str((/x,y/),dgt_xy,',')//') reach '//str(reach(x,y)))
 
       if( n == size(lst_x) )then
         call realloc(lst_x, n*2, clear=.false.)
@@ -746,12 +736,9 @@ integer function all_sources_reach_outlet(&
       lst_y(n) = y
 
       if( passed(x,y) )then
-        res = RES__CYCLIC
-        if( report )then
-          write(un_report,"(a)") 'source #'//str(iSource)//&
-            ' cyclic '
-        endif
-        exit
+        res = 1
+        msg = 'source #'//str(iSource)//' is cyclic.'
+        exit loop_outer
       endif
 
       selectcase( reach(x,y) )
@@ -762,43 +749,31 @@ integer function all_sources_reach_outlet(&
       !---------------------------------------------------------
       ! Case: Directly flows into ocean
       case( REACH__OCEAN )
-        res = RES__OCEAN
-        if( report )then
-          x_ = lst_x(n-1)
-          y_ = lst_y(n-1)
-          call logmsg('source #'//str(iSource)//' directly flows into ocean.'//&
-          '\n('//str((/x_,y_/),',')//') fdr: '//str(fdr(x_,y_))//' reach: '//str(reach(x_,y_))//&
-          '\n('//str((/x,y/),',')//') fdr: '//str(fdr(x,y))//' reach: '//str(reach(x,y)), &
-            un_report)
-        endif
-        exit
+        res = 2
+        msg = 'source #'//str(iSource)//' reached OCEAN.'
+        exit loop_outer
       !---------------------------------------------------------
       ! Case: Ongoing
       case( REACH__UNKNOWN )
         continue
       !---------------------------------------------------------
-      ! Case: ERROR (miss, source)
-      case( REACH__MISS, &
-            REACH__SOURCE )
-        call errnew(ERROR_CODE__CONDITION, 'source #'//str(iSource)//&
-          ' ('//str((/ix,iy/),',')//') stopped at ('//&
-          str((/x,y/),',')//') reach: '//str(reach(x,y)))
-        if( n > 1 )then
-          call erradd('up ('//str((/lst_x(n-1),lst_y(n-1)/),',')//&
-            ') fdr: '//str(fdr(lst_x(n-1),lst_y(n-1)))//&
-            ' reach: '//str(reach(lst_x(n-1),lst_y(n-1))))
-        endif
-        call errend()
+      ! Case: ERROR (miss)
+      case( REACH__MISS )
+        res = 3
+        msg = 'source #'//str(iSource)//' reached MISS.'
+        exit loop_outer
+      !---------------------------------------------------------
+      ! Case: ERROR (source)
+      case( REACH__SOURCE )
+        res = 4
+        msg = 'source #'//str(iSource)//' reached SOURCE.'
+        exit loop_outer
       !---------------------------------------------------------
       ! Case: ERROR
       case default
         call errend(ERROR_CODE__VALUE, 'reach=='//str(reach(x,y)))
       endselect
     enddo
-
-    if( res /= RES__SUCCESS )then
-      exit loop_outer
-    endif
 
     do i = 1, n
       reach(lst_x(i),lst_y(i)) = reach(x,y)
@@ -807,163 +782,17 @@ integer function all_sources_reach_outlet(&
   enddo  ! ix
   enddo& ! iy
   loop_outer
+
+  if( res /= 0 )then
+    call realloc(lst_x, n, clear=.false.)
+    call realloc(lst_y, n, clear=.false.)
+  else
+    call realloc(lst_x, 0)
+    call realloc(lst_y, 0)
+  endif
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 end function all_sources_reach_outlet
-!===============================================================
-!
-!===============================================================
-integer function all_sources_reach_outlet_(&
-  fdr, &
-  un_report &
-) result(res)
-  use c2_jflw_const
-  implicit none
-  character(CLEN_PROC), parameter :: PRCNAM = 'all_sources_reach_outlet'
-  integer(1), intent(in) :: fdr(:,:)
-  integer, intent(in), optional :: un_report
-
-  logical :: report
-  integer(1), allocatable :: grid(:,:)
-  logical(1), allocatable :: passed(:,:)
-  integer :: nx, ny, ix, iy, x, y, xx, yy
-  integer :: nSource, iSource
-
-  integer :: dgt_xy
-
-  integer(1), parameter :: GRID__SOURCE  = 1
-  integer(1), parameter :: GRID__REACH   = 2
-  integer(1), parameter :: GRID__UNKNOWN = 3
-  integer(1), parameter :: GRID__OCEAN   = -9
-
-  integer, parameter :: RES__SUCCESS     = 0
-  integer, parameter :: RES__OCEAN       = 1
-  integer, parameter :: RES__CIRCULATION = 2
-  integer, parameter :: RES__UNKNOWN     = 3
-
-  call logbgn(PRCNAM, MODNAM, '-p -x2')
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
-  report = present(un_report)
-
-  res = .true.
-
-  nx = size(fdr,1)
-  ny = size(fdr,2)
-  dgt_xy = dgt(max(nx,ny))
-
-  allocate(grid(nx,ny))
-  allocate(passed(nx,ny))
-
-  grid(:,:) =  GRID__SOURCE
-  do iy = 1, ny
-  do ix = 1, nx
-    selectcase( fdr(ix,iy) )
-    case( 1_8: )
-      call get_nextxy(ix, iy, fdr(ix,iy), xx, yy)
-      grid(xx,yy) = GRID__UNKNOWN
-    case( FDR__MISS )
-      grid(ix,iy) = GRID__OCEAN
-      cycle
-    case( FDR__RIVERMOUTH, FDR__INLAND )
-      grid(ix,iy) = GRID__REACH
-    case default
-      call errend(ERROR_CODE__VALUE, 'fdr=='//str(fdr(ix,iy)))
-    endselect
-  enddo
-  enddo
-
-  nSource = 0
-  do iy = 1, ny
-  do ix = 1, nx
-    if( is_fdr_outlet(fdr(ix,iy)) )then
-      grid(ix,iy) = GRID__REACH
-    endif
-    if( grid(ix,iy) == GRID__SOURCE ) call add(nSource)
-  enddo
-  enddo
-
-  iSource = 0
-  res = RES__SUCCESS
-  do iy = 1, ny
-  do ix = 1, nx
-    if( grid(ix,iy) /= GRID__SOURCE ) cycle
-    call add(iSource)
-if( iSource /= 9854115 ) cycle
-    call logmsg('source '//str(iSource)//' / '//str(nSource)//&
-      ' ('//str((/ix,iy/),dgt_xy,',')//')')
-
-    x = ix
-    y = iy
-    do while( grid(x,y) /= GRID__REACH )
-      passed(x,y) = .true.
-      if( .not. is_fdr_direction(fdr(x,y)) ) exit
-      call get_nextxy(x, y, fdr(x,y), xx, yy)
-      if( passed(xx,yy) )then
-        res = RES__CIRCULATION
-        if( report )then
-          write(un_report,"(a)") 'Source #'//str(iSource)//&
-            ': circulation was detected.'
-        endif
-        call finalize()
-        return
-      endif
-      x = xx
-      y = yy
-    enddo
-
-    if( grid(x,y) == GRID__REACH )then
-      x = ix
-      y = iy
-      do while( grid(x,y) /= GRID__REACH )
-        grid(x,y) = GRID__REACH
-        passed(x,y) = .false.
-        call get_nextxy(x, y, fdr(x,y), xx, yy)
-        x = xx
-        y = yy
-      enddo
-    elseif( fdr(x,y) == FDR__MISS )then
-      res = RES__OCEAN
-      if( report )then
-        write(un_report,"(a)") 'Source #'//str(iSource)//&
-          ': directly reached ocean'
-      endif
-      call finalize()
-      return
-    else
-      res = RES__UNKNOWN
-      if( report )then
-        write(un_report,"(a)") 'Source #'//str(iSource)//&
-          ': unknown error. (x,y)=('//str((/x,y/),',')//&
-          ') fdr='//str(fdr(x,y))//' grid='//str(grid(x,y))
-      endif
-      call finalize()
-      return
-    endif
-
-if( iSource == 1 )then
-  if( any(passed) )then
-    print*, 'passed'
-    stop
-  endif
-endif
-  enddo  ! ix
-  enddo  ! iy
-
-  call finalize()
-!---------------------------------------------------------------
-contains
-!---------------------------------------------------------------
-subroutine finalize()
-  implicit none
-
-  deallocate(grid)
-  deallocate(passed)
-  call logret(PRCNAM, MODNAM)
-end subroutine 
-!---------------------------------------------------------------
-end function all_sources_reach_outlet_
 !===============================================================
 !
 !===============================================================

@@ -394,7 +394,6 @@ subroutine postConnectChannels()
     get_f_tmp_network_entity, &
     get_f_tmp_network_channel
   use mod_util, only: &
-    search_2         , &
     get_entity_length, &
     calc_elv         , &
     get_fmt_network   
@@ -452,6 +451,7 @@ subroutine postConnectChannels()
   type(channel_), pointer :: lst_ch(:), ch
   type(ch_node_), pointer :: chnode
   logical :: is_found
+  integer :: stat
 
   character(CLEN_PATH) :: f
   character(CLEN_PATH) :: f_shp
@@ -730,7 +730,8 @@ if( .false. )then
             plon = part%x(jPt)
             plat = part%y(jPt)
 
-            if( search_2(plon, plat, dcp2%lon, dcp2%lat, jjPts2, jjPte2) /= 0 )then
+            call search2(plon, plat, dcp2%lon, dcp2%lat, jjPts2, jjPte2, stat)
+            if( stat /= 0 )then
               call errend(ERROR_CODE__CONDITION, &
                 'Connection between different networks was detected.')
             endif
@@ -958,9 +959,11 @@ endif
         jPt = jNode2jPt(jNode, part%nPoint)
         plon = part%x(jPt)
         plat = part%y(jPt)
-        if( search_2(plon, plat, nwkdcp%lon, nwkdcp%lat, kPts, kPte) /= 0 )then
+        call search2(plon, plat, nwkdcp%lon, nwkdcp%lat, kPts, kPte, stat)
+        if( stat /= 0 )then
           call errend(ERROR_CODE__CONDITION, &
-            'search_2: (plon,plat) not found in nwkdcp%lon, nwkdcp%lat')
+            'search2: stat = '//str(stat)//&
+          '\n(plon,plat) not found in nwkdcp%lon, nwkdcp%lat.')
         endif
 
         mNode_src      = 0
@@ -1052,11 +1055,11 @@ endif
         plon = part%x(jPt)
         plat = part%y(jPt)
 
-        if( search_2(plon, plat, nwkdcp%lon, nwkdcp%lat, kPts, kPte) /= 0 )then
-          print*,search_2(plon, plat, nwkdcp%lon, nwkdcp%lat, kPts, kPte)
-          
+        call search2(plon, plat, nwkdcp%lon, nwkdcp%lat, kPts, kPte, stat)
+        if( stat /= 0 )then
           call errend(ERROR_CODE__CONDITION, &
-            'search_2: (plon,plat) not found in nwkdcp%lon, nwkdcp%lat.')
+            'search2: stat = '//str(stat)//&
+          '\n(plon,plat) not found in nwkdcp%lon, nwkdcp%lat.')
         endif
 
         do kPt = kPts, kPte
@@ -1410,10 +1413,8 @@ endif
       ch => lst_ch(jCh)
       do jNode = 1, 2
         chnode => ch%node(jNode)
-        if( search_2(chnode%lon, chnode%lat, &
-            dct_node%lon, dct_node%lat, iNodes, iNodee) /= 0 )then
-          cycle
-        endif
+        call search2(chnode%lon, chnode%lat, dct_node%lon, dct_node%lat, iNodes, iNodee, stat)
+        if( stat /= 0 ) cycle
 
         mNode_src = 0
         mNode_out = 0
@@ -1810,9 +1811,8 @@ subroutine make_network_dct_point(nwk)
 
       !-------------------------------------------------------
       ! Case: Node was not found in the global list
-      if( search_2(&
-          part%x(jPt), part%y(jPt), dct_node%lon, dct_node%lat, &
-          iNodes, iNodee) /= 0 )then
+      call search2(part%x(jPt), part%y(jPt), dct_node%lon, dct_node%lat, iNodes, iNodee, stat)
+      if( stat /= 0 )then
         !print*, trim(region_idx2str(tbe%iRegion)), tbe%irEnt, jPt
         !print*, part%x(jPt), part%y(jPt)
         !call errend('Ent('//str(jEnt)//') node('//str(jNode)//'): '//&
@@ -1937,8 +1937,6 @@ subroutine connectChannels_core(&
         region_str2idx     , &
         get_f_stream_shp   , &
         get_f_lst_tiled_idx
-  use mod_util, only: &
-        search_2
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'connectChannels_core'
 
@@ -1982,7 +1980,7 @@ subroutine connectChannels_core(&
   integer :: id_min
   integer :: jPt, jPts, jPte
   real(8) :: plon, plat
-
+  integer :: stat
   integer :: iLoop
 
   character(CLEN_PATH) :: f_lst_tiled_idx, f_shp
@@ -2155,7 +2153,8 @@ subroutine connectChannels_core(&
 
       plon = part%x(iPt)
       plat = part%y(iPt)
-      if( search_2(plon, plat, dcp%lon, dcp%lat, jPts, jPte) /= 0 )then
+      call search2(plon, plat, dcp%lon, dcp%lat, jPts, jPte, stat)
+      if( stat /= 0 )then
         call errend(ERROR_CODE__CONDITION, 'Coordinate was not found in the list.')
       endif
 

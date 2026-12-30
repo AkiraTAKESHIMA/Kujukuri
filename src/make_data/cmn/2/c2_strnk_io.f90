@@ -577,8 +577,8 @@ subroutine read_network_meshisct(meshType, resl, nwk, info)
   integer :: un
 
   info = 0
-  !call logbgn(PRCNAM, MODNAM, '-p -x2')
-  call logbgn(PRCNAM, MODNAM)
+  call logbgn(PRCNAM, MODNAM, '-p -x2')
+  !call logbgn(PRCNAM, MODNAM)
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
@@ -900,7 +900,7 @@ character(CLEN_PATH) function get_f_network_mesh(&
   selectcase( var )
   case( 'domain', 'report' )
     ext = 'txt'
-  case( 'rel', 'isc', 'elv', 'dir', 'upg', 'upa', 'landuse' )
+  case( 'msk', 'isc', 'elv', 'dir', 'upg', 'upa', 'landuse' )
     ext = 'bin'
   case default
     is_ok = .false.

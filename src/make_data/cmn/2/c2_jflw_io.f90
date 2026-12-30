@@ -316,7 +316,8 @@ end subroutine write_basin_domain_for_each
 !===============================================================
 subroutine read_map_from_tile__int1(&
   resl, var, dtype, miss, gxs, gys, &
-  dat, opt_var &
+  dat, &
+  opt_var, echo &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__int1'
@@ -327,8 +328,10 @@ subroutine read_map_from_tile__int1(&
   integer     , intent(in)  :: gxs, gys
   integer(1)  , intent(out) :: dat(gxs:,gys:)
   character(*), intent(in), optional :: opt_var
+  logical, intent(in), optional :: echo
 
   character(CLEN_PATH) :: opt_var_
+  logical :: echo_
 
   integer :: gxe, gye
   integer :: txs, txe, tys, tye
@@ -343,7 +346,9 @@ subroutine read_map_from_tile__int1(&
   !
   !-------------------------------------------------------------
   opt_var_ = ''
+  echo_ = .false.
   if( present(opt_var) ) opt_var_ = opt_var
+  if( present(echo) ) echo_ = echo
 
   gxe = gxs + size(dat,1) - 1
   gye = gys + size(dat,2) - 1
@@ -370,6 +375,7 @@ subroutine read_map_from_tile__int1(&
       f = get_f_map_tile(resl, var, itx, ity, opt_var_)
       if( .not. file_exists(f) ) cycle
 
+      if( echo_ ) call logmsg('Reading '//dataPath(f))
       call rbin(&
         dat(gxs_this:gxe_this,gys_this:gye_this), f, &
         dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8) &
@@ -385,7 +391,7 @@ end subroutine read_map_from_tile__int1
 subroutine read_map_from_tile__int4(&
   resl, var, dtype, miss, gxs, gys, &
   dat, &
-  opt_var &
+  opt_var, echo &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__int4'
@@ -396,9 +402,10 @@ subroutine read_map_from_tile__int4(&
   integer     , intent(in)  :: gxs, gys
   integer(4)  , intent(out) :: dat(gxs:,gys:)
   character(*), intent(in), optional :: opt_var
+  logical, intent(in), optional :: echo
 
   character(CLEN_PATH) :: opt_var_
-
+  logical :: echo_
 
   integer :: gxe, gye
   integer :: txs, txe, tys, tye
@@ -413,7 +420,9 @@ subroutine read_map_from_tile__int4(&
   !
   !-------------------------------------------------------------
   opt_var_ = ''
+  echo_ = .false.
   if( present(opt_var) ) opt_var_ = opt_var
+  if( present(echo) ) echo_ = echo
 
   gxe = gxs + size(dat,1) - 1
   gye = gys + size(dat,2) - 1
@@ -440,6 +449,7 @@ subroutine read_map_from_tile__int4(&
       f = get_f_map_tile(resl, var, itx, ity, opt_var_)
       if( .not. file_exists(f) ) cycle
 
+      if( echo_ ) call logmsg('Reading '//dataPath(f))
       call rbin(&
         dat(gxs_this:gxe_this,gys_this:gye_this), f, &
         dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8) &
@@ -455,7 +465,7 @@ end subroutine read_map_from_tile__int4
 subroutine read_map_from_tile__real(&
   resl, var, dtype, miss, gxs, gys, &
   dat, &
-  opt_var &
+  opt_var, echo &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__real'
@@ -466,8 +476,10 @@ subroutine read_map_from_tile__real(&
   integer     , intent(in)  :: gxs, gys
   real(4)     , intent(out) :: dat(gxs:,gys:)
   character(*), intent(in), optional :: opt_var
+  logical, intent(in), optional :: echo
 
   character(CLEN_PATH) :: opt_var_
+  logical :: echo_
 
   integer :: gxe, gye
   integer :: txs, txe, tys, tye
@@ -482,7 +494,9 @@ subroutine read_map_from_tile__real(&
   !
   !-------------------------------------------------------------
   opt_var_ = ''
+  echo_ = .false.
   if( present(opt_var) ) opt_var_ = opt_var
+  if( present(echo) ) echo_ = echo
 
   gxe = gxs + size(dat,1) - 1
   gye = gys + size(dat,2) - 1
@@ -509,6 +523,7 @@ subroutine read_map_from_tile__real(&
       f = get_f_map_tile(resl, var, itx, ity, opt_var_)
       if( .not. file_exists(f) ) cycle
 
+      if( echo_ ) call logmsg('Reading '//dataPath(f))
       call rbin(&
         dat(gxs_this:gxe_this,gys_this:gye_this), f, &
         dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8) &
@@ -524,7 +539,7 @@ end subroutine read_map_from_tile__real
 subroutine read_map_from_tile__dble(&
   resl, var, dtype, miss, gxs, gys, &
   dat, &
-  opt_var &
+  opt_var, echo &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_map_from_tile__dble'
@@ -535,8 +550,10 @@ subroutine read_map_from_tile__dble(&
   integer     , intent(in)  :: gxs, gys
   real(8)     , intent(out) :: dat(gxs:,gys:)
   character(*), intent(in), optional :: opt_var
+  logical, intent(in), optional :: echo
 
   character(CLEN_PATH) :: opt_var_
+  logical :: echo_
 
   integer :: gxe, gye
   integer :: txs, txe, tys, tye
@@ -551,7 +568,9 @@ subroutine read_map_from_tile__dble(&
   !
   !-------------------------------------------------------------
   opt_var_ = ''
+  echo_ = .false.
   if( present(opt_var) ) opt_var_ = opt_var
+  if( present(echo) ) echo_ = echo
 
   gxe = gxs + size(dat,1) - 1
   gye = gys + size(dat,2) - 1
@@ -578,6 +597,7 @@ subroutine read_map_from_tile__dble(&
       f = get_f_map_tile(resl, var, itx, ity, opt_var_)
       if( .not. file_exists(f) ) cycle
 
+      if( echo_ ) call logmsg('Reading '//dataPath(f))
       call rbin(&
         dat(gxs_this:gxe_this,gys_this:gye_this), f, &
         dtype, sz=int((/MX,MY/),8), lb=int((/xs_this,ys_this/),8) &
@@ -594,7 +614,7 @@ subroutine read_basin_map_from_tile__int1(&
   resl, id, var, dtype, gxs, gys, miss, &
   dat, &
   bsn, &
-  opt_var &
+  opt_var, echo &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__int1'
@@ -607,8 +627,10 @@ subroutine read_basin_map_from_tile__int1(&
   integer(1)  , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in), optional :: bsn(gxs:,gys:)
   character(*), intent(in), optional :: opt_var
+  logical, intent(in), optional :: echo
 
   character(CLEN_PATH) :: opt_var_
+  logical :: echo_
 
   integer(1) :: undef
   integer :: tx, ty
@@ -617,6 +639,8 @@ subroutine read_basin_map_from_tile__int1(&
   integer :: n, i
   integer :: id_
   character :: c_
+
+  character(CLEN_PATH) :: f
   integer :: un
 
   call logbgn(PRCNAM, MODNAM, '-p')
@@ -624,7 +648,9 @@ subroutine read_basin_map_from_tile__int1(&
   !
   !-------------------------------------------------------------
   opt_var_ = ''
+  echo_ = .false.
   if( present(opt_var) ) opt_var_ = opt_var
+  if( present(echo) ) echo_ = echo
 
   undef = miss - 1_1
   dat(:,:) = undef
@@ -649,9 +675,10 @@ subroutine read_basin_map_from_tile__int1(&
       call errend(ERROR_CODE__CONDITION, 'Data are overlapping.')
     endif
 
+    f = get_f_map_tile(resl, var, tx, ty, opt_var_)
+    if( echo_ ) call logmsg('Reading '//dataPath(f))
     call rbin(&
-      dat(lgxs:lgxe,lgys:lgye), &
-      get_f_map_tile(resl, var, tx, ty, opt_var_), &
+      dat(lgxs:lgxe,lgys:lgye), f, &
       dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
     )
   enddo  ! i/
@@ -672,7 +699,7 @@ subroutine read_basin_map_from_tile__int4(&
   resl, id, var, dtype, gxs, gys, miss, &
   dat, &
   bsn, &
-  opt_var &
+  opt_var, echo &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__int4'
@@ -685,8 +712,10 @@ subroutine read_basin_map_from_tile__int4(&
   integer(4)  , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in), optional :: bsn(gxs:,gys:)
   character(*), intent(in), optional :: opt_var
+  logical, intent(in), optional :: echo
 
   character(CLEN_PATH) :: opt_var_
+  logical :: echo_
 
   integer(4) :: undef
   integer :: tx, ty
@@ -695,6 +724,8 @@ subroutine read_basin_map_from_tile__int4(&
   integer :: n, i
   integer :: id_
   character :: c_
+
+  character(CLEN_PATH) :: f
   integer :: un
 
   call logbgn(PRCNAM, MODNAM, '-p')
@@ -702,7 +733,9 @@ subroutine read_basin_map_from_tile__int4(&
   !
   !-------------------------------------------------------------
   opt_var_ = ''
+  echo_ = .false.
   if( present(opt_var) ) opt_var_ = opt_var
+  if( present(echo) ) echo_ = echo
 
   undef = miss - 1
   dat(:,:) = undef
@@ -727,9 +760,10 @@ subroutine read_basin_map_from_tile__int4(&
       call errend(ERROR_CODE__CONDITION, 'Data are overlapping.')
     endif
 
+    f = get_f_map_tile(resl, var, tx, ty, opt_var_)
+    if( echo_ ) call logmsg('Reading '//dataPath(f))
     call rbin(&
-      dat(lgxs:lgxe,lgys:lgye), &
-      get_f_map_tile(resl, var, tx, ty, opt_var_), &
+      dat(lgxs:lgxe,lgys:lgye), f, &
       dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
     )
   enddo  ! i/
@@ -750,7 +784,7 @@ subroutine read_basin_map_from_tile__real(&
   resl, id, var, dtype, gxs, gys, miss, &
   dat, &
   bsn, &
-  opt_var &
+  opt_var, echo &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__real'
@@ -763,8 +797,10 @@ subroutine read_basin_map_from_tile__real(&
   real(4)     , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in), optional :: bsn(gxs:,gys:)
   character(*), intent(in), optional :: opt_var
+  logical, intent(in), optional :: echo
 
   character(CLEN_PATH) :: opt_var_
+  logical :: echo_
 
   real(4) :: undef
   integer :: tx, ty
@@ -773,6 +809,8 @@ subroutine read_basin_map_from_tile__real(&
   integer :: n, i
   integer :: id_
   character :: c_
+
+  character(CLEN_PATH) :: f
   integer :: un
 
   call logbgn(PRCNAM, MODNAM, '-p')
@@ -780,7 +818,9 @@ subroutine read_basin_map_from_tile__real(&
   !
   !-------------------------------------------------------------
   opt_var_ = ''
+  echo_ = .false.
   if( present(opt_var) ) opt_var_ = opt_var
+  if( present(echo) ) echo_ = echo
 
   undef = miss - 1.0
   dat(:,:) = undef
@@ -805,9 +845,10 @@ subroutine read_basin_map_from_tile__real(&
       call errend(ERROR_CODE__CONDITION, 'Data are overlapping.')
     endif
 
+    f = get_f_map_tile(resl, var, tx, ty, opt_var_)
+    if( echo_ ) call logmsg('Reading '//dataPath(f))
     call rbin(&
-      dat(lgxs:lgxe,lgys:lgye), &
-      get_f_map_tile(resl, var, tx, ty, opt_var_), &
+      dat(lgxs:lgxe,lgys:lgye), f, &
       dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
     )
   enddo  ! i/
@@ -828,7 +869,7 @@ subroutine read_basin_map_from_tile__dble(&
   resl, id, var, dtype, gxs, gys, miss, &
   dat, &
   bsn, &
-  opt_var &
+  opt_var, echo &
 )
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'read_basin_map_from_tile__dble'
@@ -841,8 +882,10 @@ subroutine read_basin_map_from_tile__dble(&
   real(8)     , intent(out) :: dat(gxs:,gys:)
   integer(4)  , intent(in), optional :: bsn(gxs:,gys:)
   character(*), intent(in), optional :: opt_var
+  logical, intent(in), optional :: echo
 
   character(CLEN_PATH) :: opt_var_
+  logical :: echo_
 
   real(4) :: undef
   integer :: tx, ty
@@ -851,6 +894,8 @@ subroutine read_basin_map_from_tile__dble(&
   integer :: n, i
   integer :: id_
   character :: c_
+
+  character(CLEN_PATH) :: f
   integer :: un
 
   call logbgn(PRCNAM, MODNAM, '-p')
@@ -858,7 +903,9 @@ subroutine read_basin_map_from_tile__dble(&
   !
   !-------------------------------------------------------------
   opt_var_ = ''
+  echo_ = .false.
   if( present(opt_var) ) opt_var_ = opt_var
+  if( present(echo) ) echo_ = echo
 
   undef = miss - 1.d0
   dat(:,:) = undef
@@ -883,9 +930,10 @@ subroutine read_basin_map_from_tile__dble(&
       call errend(ERROR_CODE__CONDITION, 'Data are overlapping.')
     endif
 
+    f = get_f_map_tile(resl, var, tx, ty, opt_var_)
+    if( echo_ ) call logmsg('Reading '//dataPath(f))
     call rbin(&
-      dat(lgxs:lgxe,lgys:lgye), &
-      get_f_map_tile(resl, var, tx, ty, opt_var_), &
+      dat(lgxs:lgxe,lgys:lgye), f, &
       dtype, sz=int((/MX,MY/),8), lb=int((/xs,ys/),8) &
     )
   enddo  ! i/

@@ -19,23 +19,9 @@ module mod_util
   public :: intersection_hline
   public :: intersection_vline
   public :: calc_elv
-
-  public :: search_2
-  public :: search_nearest_2
-
-  public :: sMeshDomain
   !-------------------------------------------------------------
   ! Interfaces
   !-------------------------------------------------------------
-  interface search_2
-    module procedure search_2__int4
-    module procedure search_2__dble
-  end interface
-
-  interface search_nearest_2
-    module procedure search_nearest_2__int4
-    module procedure search_nearest_2__dble
-  end interface
   !-------------------------------------------------------------
   ! Public types
   !-------------------------------------------------------------
@@ -53,14 +39,6 @@ module mod_util
   character(CLEN_PROC), parameter :: MODNAM = 'mod_util'
   !-------------------------------------------------------------
 contains
-!===============================================================
-!
-!===============================================================
-!
-!
-!
-!
-!
 !===============================================================
 ! Tentative global id: aaaaaaxxyy
 ! a = index of entity, xx = x-index of tile, yy = y-index of tile
@@ -286,170 +264,6 @@ real(8) function calc_elv(&
     endif
   endif
 end function calc_elv
-!===============================================================
-!
-!===============================================================
-!
-!
-!
-!
-!
-!===============================================================
-!
-!===============================================================
-integer function search_2__int4(&
-  x, y, arrx, arry, is, ie &
-) result(info)
-  implicit none
-  integer(4), intent(in) :: x, y
-  integer(4), intent(in) :: arrx(:), arry(:)
-  integer, intent(out) :: is, ie
-
-  integer :: iis, iie, i0
-
-  info = 0
-
-  call search_nearest(x, arrx, is, ie)
-  if( is == 0 .or. ie == size(arrx)+1 )then
-    info = 1
-    return
-  elseif( .not. any(arrx(is:ie) == x) )then
-    info = 2
-    return
-  endif
-
-  call search_nearest(y, arry(is:ie), iis, iie)
-  if( iis == 0 .or. iie == ie-is+2 )then
-    info = 3
-    return
-  elseif( .not. any(arry(iis+is-1:iie+is-1) == y) )then
-    info = 4
-    return
-  endif
-  i0 = is - 1
-  is = iis + i0
-  ie = iie + i0
-end function search_2__int4
-!===============================================================
-!
-!===============================================================
-integer function search_2__dble(&
-  x, y, arrx, arry, is, ie &
-) result(info)
-  implicit none
-  real(8), intent(in) :: x, y
-  real(8), intent(in) :: arrx(:), arry(:)
-  integer, intent(out) :: is, ie
-
-  integer :: iis, iie, i0
-
-  info = 0
-
-  call search_nearest(x, arrx, is, ie)
-  if( is == 0 .or. ie == size(arrx)+1 )then
-    info = 1
-    return
-  elseif( .not. any(arrx(is:ie) == x) )then
-    info = 2
-    return
-  endif
-
-  call search_nearest(y, arry(is:ie), iis, iie)
-  if( iis == 0 .or. iie == ie-is+2 )then
-    info = 3
-    return
-  elseif( .not. any(arry(iis+is-1:iie+is-1) == y) )then
-    info = 4
-    return
-  endif
-  i0 = is - 1
-  is = iis + i0
-  ie = iie + i0
-end function search_2__dble
-!===============================================================
-! arrx and arry has been sorted by (1) x and (2) y
-!===============================================================
-subroutine search_nearest_2__int4(&
-  x, y, arrx, arry, is, ie, stat &
-)
-  implicit none
-  integer(4), intent(in) :: x, y
-  integer(4), intent(in) :: arrx(:), arry(:)
-  integer, intent(out) :: is, ie
-  integer, intent(out) :: stat
-
-  integer :: iis, iie
-
-  stat = 0
-
-  call search_nearest(x, arrx, is, ie)
-  if( ie < 1 .or. is > size(arrx) )then
-    stat = 1
-    return
-  endif
-
-  call search_nearest(y, arry(is:ie), iis, iie)
-  if( iie < 1 .or. iis > ie-is+1 )then
-    stat = 2
-    return
-  endif
-  iis = iis + is - 1
-  iie = iie + is - 1
-  is = iis
-  ie = iie
-end subroutine search_nearest_2__int4
-!===============================================================
-!
-!===============================================================
-subroutine search_nearest_2__dble(&
-  x, y, arrx, arry, is, ie, stat &
-)
-  implicit none
-  real(8), intent(in) :: x, y
-  real(8), intent(in) :: arrx(:), arry(:)
-  integer, intent(out) :: is, ie
-  integer, intent(out) :: stat
-
-  integer :: iis, iie
-
-  stat = 0
-
-  call search_nearest(x, arrx, is, ie)
-  if( ie < 1 .or. is > size(arrx) )then
-    stat = 1
-    return
-  endif
-
-  call search_nearest(y, arry(is:ie), iis, iie)
-  if( iie < 1 .or. iis > ie-is+1 )then
-    stat = 2
-    return
-  endif
-  iis = iis + is - 1
-  iie = iie + is - 1
-  is = iis
-  ie = iie
-end subroutine search_nearest_2__dble
-!===============================================================
-!
-!===============================================================
-!
-!
-!
-!
-!
-!===============================================================
-!
-!===============================================================
-function sMeshDomain(gxs, gxe, gys, gye) result(res)
-  use c2_jflw_const
-  implicit none
-  integer, intent(in) :: gxs, gxe, gys, gye
-  character(:), allocatable :: res
-
-  res = '['//str((/gxs,gxe/),DGT_GXY,':')//&
-        ','//str((/gys,gye/),DGT_GXY,':')//']'
-end function sMeshDomain
 !===============================================================
 !
 !===============================================================

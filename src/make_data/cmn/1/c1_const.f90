@@ -35,7 +35,7 @@ module c1_const
   !character(CLEN_KEY), parameter :: ELVOPT__FILDEP = 'fildep'
   !character(CLEN_KEY), parameter :: DIROPT__FITDIR = 'fitdir'
 
-  character(CLEN_KEY), parameter :: RIVWTH_NAME__TAKESHIMA2025 = 'Takeshima2025'
+  character(CLEN_KEY), parameter :: CRSSCT_METHOD__TAKESHIMA2025 = 'Takeshima2025'
 
   ! Catchment number
   integer, parameter :: CAT_MISS = -9999
