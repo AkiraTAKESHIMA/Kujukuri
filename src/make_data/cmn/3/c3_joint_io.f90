@@ -24,6 +24,8 @@ module c3_joint_io
   ! Model data
   public :: get_f_model_network
   public :: get_f_model_network_upperarea
+  public :: get_f_model_envelope_segment
+  public :: get_f_model_envelope_section
   public :: get_f_model_crosssection
   public :: get_f_model_network_report
   !-------------------------------------------------------------
@@ -140,9 +142,43 @@ character(CLEN_PATH) function get_f_model_network_upperarea(&
 
   f = joinpath(DIR_MODEL, 'network_StrRank', &
     modelNetworkName, 'upa_segment', &
-    'mesh_'//str(meshType), resl, str(id)//'.bin' &
+    str(meshType), resl, str(id)//'.bin' &
   )
 end function get_f_model_network_upperarea
+!===============================================================
+!
+!===============================================================
+character(CLEN_PATH) function get_f_model_envelope_segment(&
+  modelNetworkName, crossSectionMethod, &
+  id &
+) result(f)
+  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_envelope_segment'
+  character(*), intent(in) :: modelNetworkName
+  character(*), intent(in) :: crossSectionMethod
+  character(*), intent(in) :: id
+
+  f = joinpath(DIR_MODEL, 'network_StrRank', &
+    modelNetworkName, 'envelope_segment', crossSectionMethod, &
+    str(id)//'.json' &
+  )
+end function get_f_model_envelope_segment
+!===============================================================
+!
+!===============================================================
+character(CLEN_PATH) function get_f_model_envelope_section(&
+  modelNetworkName, crossSectionMethod, &
+  id &
+) result(f)
+  character(CLEN_PROC), parameter :: PRCNAM = 'get_f_model_envelope_section'
+  character(*), intent(in) :: modelNetworkName
+  character(*), intent(in) :: crossSectionMethod
+  character(*), intent(in) :: id
+
+  f = joinpath(DIR_MODEL, 'network_StrRank', &
+    modelNetworkName, 'envelope_section', crossSectionMethod, &
+    str(id)//'.json' &
+  )
+end function get_f_model_envelope_section
 !===============================================================
 !
 !===============================================================
