@@ -368,7 +368,7 @@ subroutine makeRiverSurface__core(&
 
   do iSec = 1, nwk%nSec
   !do iSec = 269, nwk%nSec
-    !if( iSec /= 612 ) cycle
+    !if( iSec /= 31 ) cycle
     call make_envelope_section(nwk, nwk%section(iSec), un)
   enddo  ! iSec
 
@@ -924,6 +924,10 @@ subroutine make_envelope_section(&
   !-------------------------------------------------------------
   ! Simplify
   !-------------------------------------------------------------
+!print*, ss%n, size(ss%lon)
+!call logmsg(str(ss%lon(ss%n-2:ss%n)))
+!call logmsg(str(ss%lat(ss%n-2:ss%n)))
+
   i = 1
   do while( i < ss%n )
     i2 = next_cyclic(i, ss%n)
@@ -942,12 +946,21 @@ subroutine make_envelope_section(&
     endif
     i = i2
   enddo  ! i
+
+!print*, ss%n, size(ss%lon)
+!call logmsg(str(ss%lon(ss%n-2:ss%n)))
+!call logmsg(str(ss%lat(ss%n-2:ss%n)))
   !-------------------------------------------------------------
   !
   !-------------------------------------------------------------
-  call append_point(ss%lon(1), ss%lat(1), ss%n+1)
+  lonP = ss%lon(1)  ! copy needed since ss%lon may be reallocated
+  latP = ss%lat(1) 
+  call append_point(lonP, latP, ss%n+1)
   call realloc(ss%lon, ss%n, clear=.false.)
   call realloc(ss%lat, ss%n, clear=.false.)
+!print*, ss%n, size(ss%lon)
+!call logmsg(str(ss%lon(ss%n-2:ss%n)))
+!call logmsg(str(ss%lat(ss%n-2:ss%n)))
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
 !---------------------------------------------------------------
