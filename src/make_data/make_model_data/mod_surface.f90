@@ -198,7 +198,9 @@ subroutine makeRiverSurface__core(&
   use c3_joint_const
   use c3_joint_io, only: &
     get_f_model_network, &
-    get_f_model_network_upperarea
+    get_f_model_network_upperarea, &
+    get_f_model_envelope_segment, &
+    get_f_model_envelope_section
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'makeRiverSurface__core'
   character(*), intent(in) :: modelNetworkName
@@ -365,10 +367,28 @@ subroutine makeRiverSurface__core(&
   open(newunit=un, file='tmp/envelope_section.txt', status='replace')
 
   do iSec = 1, nwk%nSec
-    if( iSec /= 6 ) cycle
+  !do iSec = 269, nwk%nSec
+    !if( iSec /= 612 ) cycle
     call make_envelope_section(nwk, nwk%section(iSec), un)
   enddo  ! iSec
 
+  close(un)
+
+  f = get_f_model_envelope_section(modelNetworkName, crossSectionMethod, nwk%id)
+  call logmsg('Writing '//dataPath(f))
+  call mkdir( dirname(f) )
+  open(newunit=un, file=f, status='replace')
+  write(un,"(a)") '['
+  do iSec = 1, nwk%nSec
+    sec => nwk%section(iSec)
+    write(un,"(2x,a)") '{'
+    write(un,"(4x,a)") '"channel_index": '//str(sec%jCh)//','
+    write(un,"(4x,a)") '"section_local_index": '//str(sec%jSec)//','
+    write(un,"(4x,a)") '"lon": ['//str(sec%surface%lon,'f20.15',',')//'],'
+    write(un,"(4x,a)") '"lat": ['//str(sec%surface%lat,'f20.15',',')//']'
+    write(un,"(2x,a)") '}'//jsonComma(iSec,nwk%nSec)
+  enddo  ! iSec/
+  write(un,"(a)") ']'
   close(un)
 
   call logext()
@@ -624,29 +644,43 @@ subroutine make_envelope_section(&
   implicit none
   character(CLEN_PROC), parameter :: PRCNAM = 'make_envelope_section'
   type(network_), intent(inout) :: nwk
-  type(section_), intent(inout) :: sec
+  type(section_), intent(inout), target :: sec
   integer, intent(in) :: un
 
   type(segment_), pointer :: seg, seg2
   type(surface_), pointer :: sfc, sfc2
+  type(surface_), pointer :: ss  ! surface of the section
+  real(8), pointer :: sslon(:), sslat(:)
   integer :: jSeg, jSeg2, jSeg_init, jSeg_prev, jSeg_next
   integer :: iSeg, iSeg2
-  integer :: i, i2, i_start, i_prev
+  integer :: i, i2, i3, i_start, i_start_next, i_prev
   integer :: ii
+  integer :: is, ie
   integer :: stat
   real(8) :: lonA1, latA1, lonA2, latA2, lonB1, latB1, lonB2, latB2
   real(8) :: lonC, latC, lonC0, latC0
   real(8) :: lonP, latP
   real(8) :: d2, d2_bnd, d2_min
   real(8) :: angle, angle2, theta
-  integer :: iter, itermax
+  integer :: iter, itermax, iter_check
 
+  real(8) :: DIST_THRESH = 0.1d0  ! [m]
+
+  logical, parameter :: debug = .false.
   logical :: debug_this
+  integer, parameter :: jSeg_debug = 0
+  integer, parameter :: jSeg2_debug = 0
+  real(8), parameter :: lon_debug = 140.247095d0
+  real(8), parameter :: lat_debug = 35.423607d0
 
   debug_this = .false.
   call logbgn(PRCNAM, MODNAM, '-p -x2')
   !-------------------------------------------------------------
   !
+  !-------------------------------------------------------------
+  ss => sec%surface
+  !-------------------------------------------------------------
+  ! Initialize 
   !-------------------------------------------------------------
   jSeg = sec%nSeg
   jSeg_init = jSeg
@@ -658,10 +692,25 @@ subroutine make_envelope_section(&
 
   seg => nwk%segment(sec%iSeg(jSeg))
   sfc => seg%surface
-  write(un,"(a)") 'section '//str(sec%i)
+  lonP = sfc%lon(1)  ! for log message
+  latP = sfc%lat(1)
+  if( debug )then
+    write(un,"(a)") 'section '//str(sec%i)
+  endif
 
-  itermax = sec%nSeg * 8
-  !itermax = 6
+  ss%n = sec%nSeg * 8
+  allocate(ss%lon(ss%n))
+  allocate(ss%lat(ss%n))
+  allocate(sslon(ss%n))
+  allocate(sslat(ss%n))
+
+  ss%n = 0
+  call append_point(sfc%lon(1), sfc%lat(1), 0)
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  itermax = sec%nSeg * 128
+  iter_check = sec%nSeg * 8
   iter = 0
   do while( iter < itermax )
     call add(iter)
@@ -671,10 +720,12 @@ subroutine make_envelope_section(&
     sfc => seg%surface
     i = i_start
 
-    !call logmsg('seg#'//str(jSeg)//' start from i#'//str(i)//&
-    !  ' (prev: seg#'//str(jSeg_prev)//' i#'//str(i_prev)//')')
+    if( debug )then
+      call logmsg('seg#'//str(jSeg)//' i#'//str(i)//slonlat(sfc%lon(i),sfc%lat(i),12)//&
+        ' P'//slonlat(lonP,latP,12))
+      call setlog('+x2')
+    endif
 
-    loop_find_intersection:&
     do ii = 1, sfc%n-1
       angle = atan2(sfc%lat(i+1)-sfc%lat(i), sfc%lon(i+1)-sfc%lon(i))
 
@@ -686,135 +737,238 @@ subroutine make_envelope_section(&
       endif
 
       d2_min = EARTH_R
-
+      !---------------------------------------------------------
+      ! Search for intersection with other segments
+      !---------------------------------------------------------
       do jSeg2 = 1, sec%nSeg
         if( jSeg2 == jSeg ) cycle
 
-        !debug_this = jSeg == 4 .and. jSeg2 == 3
-        if( debug_this )then
-          call logmsg('i: '//str(i)//' '//slonlat(sfc%lon(i),sfc%lat(i),12))
-        endif
+        debug_this = jSeg == jSeg_debug .and. jSeg2 == jSeg2_debug
 
         iSeg2 = sec%iSeg(jSeg2)
         seg2 => nwk%segment(iSeg2)
         sfc2 => seg2%surface
-  !-------------------------------------------------------------
-  ! Calc. intersection with a segment
-  !-------------------------------------------------------------
-  do i2 = 1, sfc2%n-1
-    if( i == i_start .and. jSeg2 == jSeg_prev .and. i2 == i_prev ) cycle
-    angle2 = atan2(sfc2%lat(i2+1)-sfc2%lat(i2), sfc2%lon(i2+1)-sfc2%lon(i2))
-    theta = angle2 - angle
-    !-----------------------------------------------------------
-    ! Sort for consistency of the results of the subroutine
-    ! calc_intersection_plane
-    !-----------------------------------------------------------
-    if( sfc%lon(i) < sfc2%lon(i2) )then
-      stat = 1
-    elseif( sfc%lon(i) > sfc2%lon(i2) )then
-      stat = -1
-    elseif( sfc%lat(i) < sfc2%lat(i2) )then
-      stat = 1
-    elseif( sfc%lat(i) > sfc2%lat(i2) )then
-      stat = -1
-    else
-      stat = 1
-    endif
+        !-------------------------------------------------------
+        ! Calc. intersection with a segment
+        !-------------------------------------------------------
+        do i2 = 1, sfc2%n-1
+          if( i == i_start .and. jSeg2 == jSeg_prev .and. i2 == i_prev )then
+            !call logmsg('i='//str(i)//' jSeg2#'//str(jSeg2)//' i2#'//str(i2)//' == prev; skipped')
+            cycle
+          endif
 
-    if( stat == 1 )then
-      lonA1 = sfc%lon(i)
-      latA1 = sfc%lat(i)
-      lonA2 = sfc%lon(i+1)
-      latA2 = sfc%lat(i+1)
-      lonB1 = sfc2%lon(i2)
-      latB1 = sfc2%lat(i2)
-      lonB2 = sfc2%lon(i2+1)
-      latB2 = sfc2%lat(i2+1)
-    else
-      lonA1 = sfc2%lon(i2)
-      latA1 = sfc2%lat(i2)
-      lonA2 = sfc2%lon(i2+1)
-      latA2 = sfc2%lat(i2+1)
-      lonB1 = sfc%lon(i)
-      latB1 = sfc%lat(i)
-      lonB2 = sfc%lon(i+1)
-      latB2 = sfc%lat(i+1)
-    endif
-    !-----------------------------------------------------------
-    !
-    !-----------------------------------------------------------
-    call calc_intersection_plane(&
-      0.d0, 0.d0, lonA2-lonA1, latA2-latA1, &
-      lonB1-lonA1, latB1-latA1, lonB2-lonA1, latB2-latA1, &
-      lonC0, latC0, stat &
-    )
+          angle2 = atan2(sfc2%lat(i2+1)-sfc2%lat(i2), sfc2%lon(i2+1)-sfc2%lon(i2))
+          theta = angle2 - angle
+          !-----------------------------------------------------
+          ! Sort for consistency of the results of the subroutine
+          ! calc_intersection_plane
+          !-----------------------------------------------------
+          if( sfc%lon(i) < sfc2%lon(i2) )then
+            stat = 1
+          elseif( sfc%lon(i) > sfc2%lon(i2) )then
+            stat = -1
+          elseif( sfc%lat(i) < sfc2%lat(i2) )then
+            stat = 1
+          elseif( sfc%lat(i) > sfc2%lat(i2) )then
+            stat = -1
+          else
+            stat = 1
+          endif
 
-    if( debug_this .and. &
-        abs(sfc%lon(i) - 140.267991) < 0.000002 .and. &
-        abs(sfc%lat(i) - 35.477354) < 0.000002 )then
-      call logmsg(slonlat(sfc2%lon(i2),sfc2%lat(i2))//' - '//&
-        slonlat(sfc2%lon(i2+1),sfc2%lat(i2+1))//&
-        ' C: '//slonlat(lonC0+lonA1,latC0+latA1)//' stat: '//str(stat))
-    endif
+          if( stat == 1 )then
+            lonA1 = sfc%lon(i)
+            latA1 = sfc%lat(i)
+            lonA2 = sfc%lon(i+1)
+            latA2 = sfc%lat(i+1)
+            lonB1 = sfc2%lon(i2)
+            latB1 = sfc2%lat(i2)
+            lonB2 = sfc2%lon(i2+1)
+            latB2 = sfc2%lat(i2+1)
+          else
+            lonA1 = sfc2%lon(i2)
+            latA1 = sfc2%lat(i2)
+            lonA2 = sfc2%lon(i2+1)
+            latA2 = sfc2%lat(i2+1)
+            lonB1 = sfc%lon(i)
+            latB1 = sfc%lat(i)
+            lonB2 = sfc%lon(i+1)
+            latB2 = sfc%lat(i+1)
+          endif
+          !-----------------------------------------------------
+          ! Calc. coords. of the intersection and judge if it is
+          ! in the appropriate range
+          !-----------------------------------------------------
+          call calc_intersection_plane(&
+            0.d0, 0.d0, lonA2-lonA1, latA2-latA1, &
+            lonB1-lonA1, latB1-latA1, lonB2-lonA1, latB2-latA1, &
+            lonC0, latC0, stat &
+          )
 
-    if( stat /= 0 ) cycle
+          if( debug_this .and. &
+              abs(sfc%lon(i) - lon_debug) < 5d-7 .and. &
+              abs(sfc%lat(i) - lat_debug) < 5d-7 )then
+            call logmsg('i#'//str(i2)//&
+              ' '//slonlat(sfc2%lon(i2),sfc2%lat(i2))//&
+              '-'//slonlat(sfc2%lon(i2+1),sfc2%lat(i2+1))//&
+              ' C'//slonlat(lonC0+lonA1,latC0+latA1)//' '//str(stat))
+            if( stat == 0 )then
+              lonC = lonC0 + lonA1
+              latC = latC0 + latA1
+              d2 = (lonC-sfc%lon(i))**2 + (latC-sfc%lat(i))**2
+              call logmsg('  d2: '//str(d2))
+            endif
+          endif
 
-    lonC = lonC0 + lonA1
-    latC = latC0 + latA1
+          if( stat /= 0 ) cycle
 
-    d2 = (lonC-sfc%lon(i))**2 + (latC-sfc%lat(i))**2
-    if( d2 <= d2_bnd ) cycle  ! closer to the origin than the previous intersection
-    if( d2 > d2_min ) cycle  ! farther from the origin than the intersection already found
+          lonC = lonC0 + lonA1
+          latC = latC0 + latA1
 
-    call logmsg(&
-      'ii '//str(ii)//' d2_bnd '//str(d2_bnd)//' d2_min '//str(d2_min)//&
-    '\n  seg#'//str(jSeg)//' i#'//str(i)//' '//&
-      slonlat(sfc%lon(i),sfc%lat(i))//' - '//slonlat(sfc%lon(i+1),sfc%lat(i+1))//&
-    '\n  seg#'//str(jSeg2)//' i#'//str(i2)//' '//&
-      slonlat(sfc2%lon(i2),sfc2%lat(i2))//' - '//slonlat(sfc2%lon(i2+1),sfc2%lat(i2+1))//&
-    '\n  C'//slonlat(lonC,latC,12)//' d2: '//str(d2)//' (bnd+'//str(d2-d2_bnd)//')')
+          d2 = (lonC-sfc%lon(i))**2 + (latC-sfc%lat(i))**2
+          if( d2 <= d2_bnd ) cycle  ! closer to the origin than the previous intersection
+          if( d2 > d2_min ) cycle  ! farther from the origin than the intersection already found
 
-    lonP = lonC
-    latP = latC
-    d2_min = d2
-    i_start = i2
-    jSeg_next = jSeg2
-  enddo  ! i2
-  !-------------------------------------------------------------
-  !
-  !-------------------------------------------------------------
+          !call logmsg(&
+          !  'ii '//str(ii)//' d2_bnd '//str(d2_bnd)//' d2_min '//str(d2_min)//&
+          !'\n  seg#'//str(jSeg)//' i#'//str(i)//' '//&
+          !  slonlat(sfc%lon(i),sfc%lat(i))//' - '//slonlat(sfc%lon(i+1),sfc%lat(i+1))//&
+          !'\n  seg#'//str(jSeg2)//' i#'//str(i2)//' '//&
+          !  slonlat(sfc2%lon(i2),sfc2%lat(i2))//' - '//slonlat(sfc2%lon(i2+1),sfc2%lat(i2+1))//&
+          !'\n  C'//slonlat(lonC,latC,12)//' d2: '//str(d2)//' (bnd+'//str(d2-d2_bnd)//')')
+          !-----------------------------------------------------
+          ! Update intersection info.
+          !-----------------------------------------------------
+          i_start_next = i2
+          jSeg_next = jSeg2
+          lonP = lonC
+          latP = latC
+          d2_min = d2
+        enddo  ! i2
       enddo  ! jSeg2
 
+      ! Exit if an intersection was found at the appropriate position
       if( d2_min /= EARTH_R )then
         stat = 0
         exit
       endif
 
+      ! Move to the next point
       i = next_cyclic(i, sfc%n-1)
-      write(un,"(a)") str((/sfc%lon(i),sfc%lat(i)/),'f20.15')
-    enddo& ! ii
-    loop_find_intersection
 
-    if( stat /= 0 )then
+      if( debug )then
+        write(un,"(a)") str((/sfc%lon(i),sfc%lat(i)/),'f20.15')
+      endif
+
+      ! Exit if reached the initial point
+      if( jSeg == jSeg_init .and. i == 1 )then
+        stat = -1
+        exit
+      endif
+
+      ! Append the point to the list
+      call append_point(sfc%lon(i), sfc%lat(i), ss%n*2)
+    enddo ! ii
+
+    if( stat > 0 )then
       call errend(ERROR_CODE__CONDITION, 'Intersection was not found.'//&
       '\niSec: '//str(sec%i))
     endif
 
-    write(un,"(a)") str((/lonP,latP/),'f20.15')
-
-    if( jSeg_next == jSeg_init ) exit
+    if( debug )then
+      write(un,"(a)") str((/lonP,latP/),'f20.15')
+      call setlog('-x2')
+    endif
+    !-----------------------------------------------------------
+    ! Exit if reached the beggining point
+    !-----------------------------------------------------------
+    if( stat == -1 ) exit
+    !-----------------------------------------------------------
+    ! Append the point to the list
+    !-----------------------------------------------------------
+    call append_point(lonP, latP, ss%n*2)
+    !-----------------------------------------------------------
+    ! Check if envelope is cycling
+    ! - Failure if it is cycling
+    !-----------------------------------------------------------
+    if( iter == iter_check )then
+      if( size(sslon) < ss%n )then
+        call realloc(sslon, ss%n*2, clear=.true.)
+        call realloc(sslat, ss%n*2, clear=.true.)
+      endif
+      sslon(:ss%n-1) = ss%lon(:ss%n-1)
+      sslat(:ss%n-1) = ss%lat(:ss%n-1)
+      call sort2(sslon(:ss%n-1), sslat(:ss%n-1))
+      call search2(lonP, latP, sslon(:ss%n-1), sslat(:ss%n-1), is, ie, stat)
+      if( stat == 0 )then
+        call errend(ERROR_CODE__CONDITION, &
+          'Failed to construct envelope, cycling unexpectedly.'//&
+        ' iSec: '//str(sec%i))
+      endif
+      call mul(iter_check, 2)
+    endif
+    !-----------------------------------------------------------
+    !
+    !-----------------------------------------------------------
     i_prev = i
+    i_start = i_start_next
     jSeg_prev = jSeg
     jSeg = jSeg_next
-    stat = 1
-  enddo
+  enddo  ! while iter < itermax
 
   if( iter == itermax )then
     call errend(ERROR_CODE__CONDITION, 'Iteration limit.'//&
     '\niSec: '//str(sec%i))
   endif
+
+  deallocate(sslon, sslat)
+  !-------------------------------------------------------------
+  ! Simplify
+  !-------------------------------------------------------------
+  i = 1
+  do while( i < ss%n )
+    i2 = next_cyclic(i, ss%n)
+    i3 = next_cyclic(i2, ss%n)
+    if( dist_earth(ss%lon(i), ss%lat(i), ss%lon(i3), ss%lat(i3)) < DIST_THRESH )then
+      if( dist_earth(ss%lon(i), ss%lat(i), ss%lon(i2), ss%lat(i2)) < DIST_THRESH .and. &
+          dist_earth(ss%lon(i2), ss%lat(i2), ss%lon(i3), ss%lat(i3)) < DIST_THRESH )then
+        !call logmsg('remove i#'//str(i2))
+        if( i2 < ss%n )then
+          ss%lon(i2:ss%n-1) = ss%lon(i3:ss%n)
+          ss%lat(i2:ss%n-1) = ss%lat(i3:ss%n)
+        endif
+        call add(ss%n, -1)
+        cycle
+      endif
+    endif
+    i = i2
+  enddo  ! i
+  !-------------------------------------------------------------
+  !
+  !-------------------------------------------------------------
+  call append_point(ss%lon(1), ss%lat(1), ss%n+1)
+  call realloc(ss%lon, ss%n, clear=.false.)
+  call realloc(ss%lat, ss%n, clear=.false.)
   !-------------------------------------------------------------
   call logret(PRCNAM, MODNAM)
+!---------------------------------------------------------------
+contains
+!---------------------------------------------------------------
+!
+!---------------------------------------------------------------
+subroutine append_point(lon, lat, n_new)
+  implicit none
+  real(8), intent(in) :: lon, lat
+  integer, intent(in) :: n_new
+
+  if( ss%n == size(ss%lon) )then
+    call realloc(ss%lon, n_new, clear=.false.)
+    call realloc(ss%lat, n_new, clear=.false.)
+  endif
+  call add(ss%n)
+  ss%lon(ss%n) = lon
+  ss%lat(ss%n) = lat
+end subroutine append_point
+!---------------------------------------------------------------
 end subroutine make_envelope_section
 !===============================================================
 !
@@ -1295,7 +1449,8 @@ subroutine calc_intersection_plane(&
   cB = -xB1*yB2 + xB2*yB1
 
   if( abs(aA*bB) == abs(aB*bA) )then
-    stat = -1
+    ! parallel
+    stat = 9
     x = 0.d0
     y = 0.d0
   else
